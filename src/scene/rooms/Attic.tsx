@@ -2,9 +2,10 @@ import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
 import { SKY_WORDS } from "../../data/weather";
-import { CornerShade, Cyl, FloorShadow, Rug, Shade } from "../furniture";
+import { CornerShade, Cyl, FloorShadow, Rug } from "../furniture";
 import { EAVE, LOFT_X, PAL, RIDGE, RIDGE_Y, ROOMS, UD, UZ } from "../geometry";
 import { RoomLight } from "../light";
+import { Pendant } from "../lamps";
 import { WindowView } from "../WindowView";
 import { Planks } from "./Hearth";
 import type { RoomProps } from "../types";
@@ -132,7 +133,7 @@ export function Attic({ amb, env, lit, glance, cat }: RoomProps) {
         <Telescope />
         {cat}
         {/* lamp hanging from the ridge */}
-        <Shade at={room.lamp} lit={lit} cord={RIDGE - room.lamp[2] - 0.3} size={0.5} color={PAL.honey} />
+        <Pendant bulb={room.lamp} lit={lit} ceiling={RIDGE - 0.3} r={0.42} />
         <Cyl at={[3.6, -0.9, UZ]} r={0.35} h={0.65} color={PAL.rose} top={shade(PAL.rose, 0.3)} />
       </g>
     </RoomLight>

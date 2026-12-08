@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Box, Face, useLight, useSvgId, useTint } from "../iso/primitives";
-import { C, iso, planeMatrix, S, type P3 } from "../iso/projection";
+import { Box, Decal, Face, useLight, useTint } from "../iso/primitives";
+import { C, hull, iso, planeMatrix, S, type P2, type P3 } from "../iso/projection";
 import { shade } from "../data/color";
 import { PAL } from "./geometry";
 import { direct } from "./lighting";
@@ -28,6 +28,67 @@ export function Cyl({ at, r, h, color, top, raw }: { at: P3; r: number; h: numbe
         stroke="none"
       />
       <ellipse cx={cx} cy={cy - h} rx={rx} ry={ry} fill={lid(top ?? shade(color, 0.18))} />
+      {!raw && h > 0.08 && (
+        <path
+          className="bevel"
+          d={`M${cx - rx * 0.92},${cy - h + ry * 0.38} A${rx},${ry} 0 0 0 ${cx + rx * 0.92},${cy - h + ry * 0.38}`}
+          fill="none"
+          style={{ stroke: lid(shade(top ?? color, 0.45)), strokeWidth: Math.min(0.04, rx * 0.15), opacity: 0.75, strokeLinecap: "round" }}
+        />
+      )}
+      {!raw && h > 0.15 && (
+        <path
+          className="soft"
+          d={`M${cx - rx * 0.55},${cy - h + ry * 0.83} L${cx - rx * 0.55},${cy + ry * 0.83}`}
+          style={{ stroke: left(shade(color, 0.3)), strokeWidth: rx * 0.18, opacity: 0.35, strokeLinecap: "round" }}
+        />
+      )}
+    </g>
+  );
+}
+
+/** Screen points along an ellipse: the projection of a horizontal circle (radius r) centred at a world point. */
+export function ringPts(c: P3, r: number, a0 = 0, a1 = Math.PI * 2, n = 24): P2[] {
+  const [cx, cy] = iso(c);
+  const rx = r * Math.SQRT2 * C;
+  const ry = r * Math.SQRT2 * S;
+  const out: P2[] = [];
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    out.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
+  }
+  return out;
+}
+
+const poly = (ps: readonly P2[]) => "M" + ps.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(" L") + " Z";
+
+/** Outline of a truncated cone standing upright: the hull of its two end circles. */
+export function frustumOutline(at: P3, r0: number, r1: number, h: number): P2[] {
+  return hull([...ringPts(at, r0), ...ringPts([at[0], at[1], at[2] + h], r1)]);
+}
+
+/**
+ * An upright truncated cone (lampshades, lantern roofs, pots). `r0` is the bottom radius, `r1` the
+ * top. Its left and right halves take their own light. `fills` can replace the side paint (for
+ * glowing shades); `open` shows the inside through the top.
+ */
+export function Frustum({ at, r0, r1, h, color, side, inside, open }: { at: P3; r0: number; r1: number; h: number; color: string; side?: string; inside?: string; open?: boolean }) {
+  const light = useLight();
+  const mid: P3 = [at[0], at[1], at[2] + h / 2];
+  const top: P3 = [at[0], at[1], at[2] + h];
+  const left = light.at(mid, [0.3, 1, 0.25]);
+  const right = light.at(mid, [1, 0.3, 0.25]);
+  const outline = frustumOutline(at, r0, r1, h);
+  const rightHalf = [...ringPts(top, r1, 0, Math.PI / 2, 10), ...ringPts(at, r0, 0, Math.PI / 2, 10).reverse()];
+  return (
+    <g>
+      <path d={poly(outline)} fill={side ?? left(color)} />
+      {!side && <path d={poly(rightHalf)} fill={right(shade(color, -0.2))} style={{ stroke: "none" }} />}
+      {open ? (
+        <path d={poly(ringPts(top, r1))} fill={inside ?? light.at(top, [0, 0, 1])(shade(color, -0.4))} />
+      ) : (
+        <path d={poly(ringPts(top, r1))} fill={light.at(top, [0, 0, 1])(shade(color, 0.16))} />
+      )}
     </g>
   );
 }
@@ -41,15 +102,47 @@ export function Blob({ at, r, color, raw, sy = 0.85 }: { at: P3; r: number; colo
 
 export function Rug({ at: [x, y, z], size: [w, d], color, stripe }: { at: P3; size: [number, number]; color: string; stripe?: string }) {
   const lift = z + 0.02;
+  const s2 = stripe ?? shade(color, 0.35);
   return (
     <g className="soft">
       <Face fill={color} points={[[x, y, lift], [x + w, y, lift], [x + w, y + d, lift], [x, y + d, lift]]} />
-      {stripe && (
-        <>
-          <Face fill={stripe} points={[[x + 0.25, y + 0.25, lift], [x + w - 0.25, y + 0.25, lift], [x + w - 0.25, y + 0.45, lift], [x + 0.25, y + 0.45, lift]]} />
-          <Face fill={stripe} points={[[x + 0.25, y + d - 0.45, lift], [x + w - 0.25, y + d - 0.45, lift], [x + w - 0.25, y + d - 0.25, lift], [x + 0.25, y + d - 0.25, lift]]} />
-        </>
-      )}
+      <Decal plane="z" at={[x, y, lift]} size={[w, d]}>
+        <RugWeave w={w} d={d} color={color} stripe={s2} />
+      </Decal>
+    </g>
+  );
+}
+
+function RugWeave({ w, d, color, stripe }: { w: number; d: number; color: string; stripe: string }) {
+  const tint = useTint();
+  const dark = tint(shade(color, -0.3));
+  const lite = tint(stripe);
+  const mid = tint(shade(color, 0.12));
+  const b = 0.22;
+  const diamonds = [];
+  const n = Math.max(2, Math.round((w - 2 * b) / 0.62));
+  const step = (w - 2 * b - 0.3) / n;
+  for (let i = 0; i < n; i++) {
+    const cx = b + 0.15 + step * (i + 0.5);
+    for (const cy of [d / 2 - 0.42, d / 2 + 0.42]) {
+      diamonds.push(<path key={`${i}-${cy}`} d={`M${cx},${cy - 0.22} L${cx + 0.16},${cy} L${cx},${cy + 0.22} L${cx - 0.16},${cy} Z`} fill={lite} opacity={0.75} />);
+      diamonds.push(<path key={`c${i}-${cy}`} d={`M${cx},${cy - 0.09} L${cx + 0.07},${cy} L${cx},${cy + 0.09} L${cx - 0.07},${cy} Z`} fill={dark} />);
+    }
+  }
+  const fringe = [];
+  for (let u = 0.08; u < w - 0.04; u += 0.09) {
+    fringe.push(<line key={`a${u}`} x1={u} y1={0} x2={u + 0.01} y2={-0.14} />);
+    fringe.push(<line key={`b${u}`} x1={u} y1={d} x2={u - 0.01} y2={d + 0.14} />);
+  }
+  return (
+    <g>
+      <rect x={0.06} y={0.06} width={w - 0.12} height={d - 0.12} fill="none" stroke={dark} strokeWidth={0.05} />
+      <rect x={b} y={b} width={w - 2 * b} height={d - 2 * b} fill="none" stroke={lite} strokeWidth={0.07} opacity={0.85} />
+      <rect x={b + 0.1} y={b + 0.1} width={w - 2 * b - 0.2} height={d - 2 * b - 0.2} fill={mid} opacity={0.35} />
+      <line x1={b + 0.15} y1={d / 2} x2={w - b - 0.15} y2={d / 2} stroke={lite} strokeWidth={0.04} strokeDasharray="0.08 0.06" opacity={0.7} />
+      {diamonds}
+      <rect x={0} y={0} width={w} height={d} fill="url(#weave)" opacity={0.5} />
+      <g stroke={lite} strokeWidth={0.025} opacity={0.8}>{fringe}</g>
     </g>
   );
 }
@@ -112,7 +205,14 @@ export function Books({ at: [x, y, z], colors, depth = 0.6, tall = 0.8 }: { at: 
       {colors.map((c, i) => {
         const w = 0.16 + ((i * 37) % 5) * 0.025;
         const h = tall - ((i * 53) % 4) * 0.08;
-        const el = <Box key={i} at={[cx, y, z]} size={[w, depth, h]} color={c} />;
+        const el = (
+          <g key={i}>
+            <Box at={[cx, y, z]} size={[w, depth, h]} color={c} />
+            <Decal plane="y" at={[cx, y + depth, z + h]} size={[w, h]}>
+              <Spine w={w} h={h} color={c} kind={i % 3} />
+            </Decal>
+          </g>
+        );
         cx += w + 0.015;
         return el;
       })}
@@ -120,58 +220,69 @@ export function Books({ at: [x, y, z], colors, depth = 0.6, tall = 0.8 }: { at: 
   );
 }
 
-export function Plant({ at, pot = PAL.brick, leaf = PAL.moss, scale = 1 }: { at: P3; pot?: string; leaf?: string; scale?: number }) {
-  const [x, y, z] = at;
-  const ph = 0.55 * scale;
+function Spine({ w, h, color, kind }: { w: number; h: number; color: string; kind: number }) {
+  const tint = useTint();
+  const band = tint(kind === 1 ? "#E9C77A" : shade(color, -0.35));
+  const label = tint(shade(color, 0.45));
   return (
-    <g>
-      <Cyl at={at} r={0.32 * scale} h={ph} color={pot} />
-      <Blob at={[x - 0.15 * scale, y + 0.1, z + ph + 0.45 * scale]} r={0.42 * scale} color={shade(leaf, -0.12)} />
-      <Blob at={[x + 0.2 * scale, y - 0.1, z + ph + 0.65 * scale]} r={0.4 * scale} color={leaf} />
-      <Blob at={[x, y + 0.2, z + ph + 0.3 * scale]} r={0.36 * scale} color={shade(leaf, 0.12)} />
+    <g className="decal-shape">
+      <rect x={0} y={0.07} width={w} height={0.035} fill={band} />
+      <rect x={0} y={h - 0.1} width={w} height={0.035} fill={band} />
+      {kind !== 2 && <rect x={w * 0.22} y={h * 0.3} width={w * 0.56} height={h * 0.22} rx={0.01} fill={label} opacity={0.8} />}
+      {kind === 2 && <rect x={0} y={0.14} width={w} height={0.02} fill={band} />}
+      <rect x={0} y={0} width={w * 0.18} height={h} fill={tint(shade(color, 0.25))} opacity={0.4} />
     </g>
   );
 }
 
-/**
- * Lampshade. Lit, it is a light source: the fabric glows from inside, hottest at the rim, the bulb
- * shows through the top, and a tight glare sits around it. Hanging if `cord` is given.
- */
-export function Shade({ at, lit, color = PAL.honey, cord, size = 0.55 }: { at: P3; lit: boolean; color?: string; cord?: number; size?: number }) {
+export function Plant({ at, pot = PAL.brick, leaf = PAL.moss, scale = 1 }: { at: P3; pot?: string; leaf?: string; scale?: number }) {
   const light = useLight();
-  const id = useSvgId("sh");
-  const t = light.at(at, [0.4, 0.6, 0.7]);
-  const [x, y] = iso(at);
-  const w = size;
-  const body = `M${x - w * 0.45},${y - w * 0.7} L${x + w * 0.45},${y - w * 0.7} L${x + w},${y} Q${x},${y + w * 0.3} ${x - w},${y} Z`;
-  const amb = light.env ? (light.env.ambient[0] + light.env.ambient[1] + light.env.ambient[2]) / 3 : 1;
-  const glare = Math.max(0.25, 1 - amb * 0.75);
+  const [x, y, z] = at;
+  const ph = 0.55 * scale;
+  const r = 0.32 * scale;
+  const [bx, by] = iso([x, y, z + ph]);
+  const t = light.at([x, y, z + ph + 0.6 * scale], [0.4, 0.5, 0.75]);
+  // leaves: angle (screen, degrees from up), length, width, tone; drawn back to front
+  // broad, rounded leaves on short stems (a rubber plant), drawn back to front
+  const spec: [number, number, number, number][] = [
+    [-128, 0.62, 0.3, -0.22], [132, 0.6, 0.3, -0.2], [-80, 0.78, 0.34, -0.1], [84, 0.74, 0.34, -0.06],
+    [-38, 0.9, 0.36, 0.02], [30, 0.88, 0.36, 0.06], [-4, 1.0, 0.36, 0.12], [-58, 0.55, 0.28, 0.16], [60, 0.52, 0.28, 0.2],
+  ];
+  const leaves = spec.map(([a, len, wd, tone], i) => {
+    const L = len * scale;
+    const W = wd * scale;
+    const rad = (a * Math.PI) / 180;
+    const ux = Math.sin(rad);
+    const uy = -Math.cos(rad) * 0.85 + 0.1;
+    const nx = -uy;
+    const ny = ux;
+    const sx = bx + ux * L * 0.3;
+    const sy = by + uy * L * 0.3 - 0.05 * scale;
+    const tx = sx + ux * L * 0.75;
+    const ty = sy + uy * L * 0.75 + Math.abs(ux) * 0.12 * L;
+    const P = (f: number, g: number) => `${sx + (tx - sx) * f + nx * W * g},${sy + (ty - sy) * f + ny * W * g}`;
+    const fill = t(shade(leaf, tone));
+    const rib = t(shade(leaf, tone + 0.3));
+    const edge = t(shade(leaf, tone - 0.25));
+    return (
+      <g key={i}>
+        <path d={`M${bx},${by} Q${(bx + sx) / 2 + nx * 0.03},${(by + sy) / 2} ${sx},${sy}`} fill="none" style={{ stroke: edge, strokeWidth: 0.03 * scale }} />
+        <path d={`M${sx},${sy} C${P(0.15, 0.75)} ${P(0.7, 0.6)} ${tx},${ty} C${P(0.7, -0.6)} ${P(0.15, -0.75)} ${sx},${sy} Z`} fill={fill} />
+        <path d={`M${sx},${sy} C${P(0.15, -0.75)} ${P(0.7, -0.6)} ${tx},${ty} L${P(0.98, 0)} C${P(0.6, -0.1)} ${P(0.2, -0.1)} ${sx},${sy} Z`} fill={edge} opacity={0.35} />
+        <path d={`M${sx},${sy} L${tx},${ty}`} fill="none" style={{ stroke: rib, strokeWidth: 0.016 * scale, opacity: 0.8 }} />
+        <path d={`M${P(0.2, 0.5)} Q${P(0.45, 0.45)} ${P(0.62, 0.4)}`} fill="none" style={{ stroke: t("#FFFFFF"), strokeWidth: 0.02 * scale, opacity: 0.12, strokeLinecap: "round" }} />
+      </g>
+    );
+  });
+  const [px, py] = iso([x, y, z + ph]);
+  const rx = r * Math.SQRT2 * C;
+  const ry = r * Math.SQRT2 * S;
   return (
     <g>
-      {cord !== undefined && <line x1={x} y1={y - cord} x2={x} y2={y - size * 0.7} stroke={t(PAL.plum)} strokeWidth={0.04} />}
-      {lit ? (
-        <>
-          <defs>
-            <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={shade(color, -0.05)} />
-              <stop offset="0.6" stopColor={shade(color, 0.3)} />
-              <stop offset="1" stopColor="#FFF4DA" />
-            </linearGradient>
-            <radialGradient id={`${id}g`}>
-              <stop offset="0" stopColor="#FFF1CC" stopOpacity={0.95} />
-              <stop offset="0.3" stopColor="#FFD58A" stopOpacity={0.45} />
-              <stop offset="0.65" stopColor="#FFB45A" stopOpacity={0.12} />
-              <stop offset="1" stopColor="#FFA040" stopOpacity={0} />
-            </radialGradient>
-          </defs>
-          <path d={body} fill={`url(#${id}s)`} />
-          <ellipse cx={x} cy={y - w * 0.7} rx={w * 0.45} ry={w * 0.14} fill="#FFF8E8" className="soft" />
-          <ellipse cx={x} cy={y + w * 0.06} rx={w * 0.95} ry={w * 0.12} fill="#FFF6E0" opacity={0.85} className="soft" />
-          <circle className="bloom" cx={x} cy={y - w * 0.25} r={w * 2.4} fill={`url(#${id}g)`} opacity={glare} />
-        </>
-      ) : (
-        <path d={body} fill={t(shade(color, -0.25))} />
-      )}
+      <Cyl at={at} r={r * 0.85} h={ph * 0.8} color={pot} />
+      <Cyl at={[x, y, z + ph * 0.8]} r={r} h={ph * 0.2} color={shade(pot, 0.06)} />
+      <ellipse cx={px} cy={py} rx={rx * 0.82} ry={ry * 0.82} fill={t(PAL.soil)} className="soft" />
+      <g className="soft">{leaves}</g>
     </g>
   );
 }

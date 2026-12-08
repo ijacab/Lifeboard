@@ -174,6 +174,59 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
             <stop offset="0.55" stopColor="#1E1428" stopOpacity={0.26} />
             <stop offset="1" stopColor="#1E1428" stopOpacity={0} />
           </radialGradient>
+          {/* surface textures, in world units, laid over lit colour as light/dark overlays */}
+          {/* glowing lamp parts (emissive, shared by every lamp) */}
+          <linearGradient id="glow-side" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F2B865" />
+            <stop offset="0.55" stopColor="#FFD996" />
+            <stop offset="1" stopColor="#FFF1D0" />
+          </linearGradient>
+          <linearGradient id="glow-lantern" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#F6C47E" />
+            <stop offset="0.45" stopColor="#FFF4D8" />
+            <stop offset="1" stopColor="#F0B46A" />
+          </linearGradient>
+          <radialGradient id="glow-in" cx="0.5" cy="0.6" r="0.6">
+            <stop offset="0" stopColor="#FFFDF4" />
+            <stop offset="0.6" stopColor="#FFE6AE" />
+            <stop offset="1" stopColor="#F2B466" />
+          </radialGradient>
+          <radialGradient id="glow-bloom">
+            <stop offset="0" stopColor="#FFF1CC" stopOpacity={0.8} />
+            <stop offset="0.3" stopColor="#FFD58A" stopOpacity={0.35} />
+            <stop offset="0.65" stopColor="#FFB45A" stopOpacity={0.1} />
+            <stop offset="1" stopColor="#FFA040" stopOpacity={0} />
+          </radialGradient>
+          <radialGradient id="candle-glow">
+            <stop offset="0" stopColor="#FFE2A0" stopOpacity={0.55} />
+            <stop offset="0.4" stopColor="#FFB860" stopOpacity={0.18} />
+            <stop offset="1" stopColor="#FFA040" stopOpacity={0} />
+          </radialGradient>
+          <pattern id="weave" width={0.08} height={0.08} patternUnits="userSpaceOnUse">
+            <rect width={0.04} height={0.04} fill="#000" opacity={0.18} />
+            <rect x={0.04} y={0.04} width={0.04} height={0.04} fill="#000" opacity={0.18} />
+            <rect x={0.04} width={0.04} height={0.04} fill="#fff" opacity={0.06} />
+          </pattern>
+          <pattern id="fabric" width={0.06} height={0.06} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width={0.06} height={0.025} fill="#000" opacity={0.1} />
+            <rect width={0.025} height={0.06} fill="#fff" opacity={0.05} />
+          </pattern>
+          <pattern id="knit" width={0.1} height={0.12} patternUnits="userSpaceOnUse">
+            <path d="M0,0 L0.05,0.08 L0.1,0" fill="none" stroke="#000" strokeOpacity={0.25} strokeWidth={0.018} />
+            <path d="M0,0.04 L0.05,0.12 L0.1,0.04" fill="none" stroke="#fff" strokeOpacity={0.15} strokeWidth={0.014} />
+          </pattern>
+          <pattern id="brick" width={0.5} height={0.24} patternUnits="userSpaceOnUse">
+            <rect width={0.5} height={0.24} fill="#000" opacity={0.22} />
+            <rect x={0.02} y={0.02} width={0.46} height={0.1} rx={0.015} fill="#fff" opacity={0.08} />
+            <rect x={-0.23} y={0.14} width={0.46} height={0.09} rx={0.015} fill="#fff" opacity={0.05} />
+            <rect x={0.27} y={0.14} width={0.46} height={0.09} rx={0.015} fill="#fff" opacity={0.11} />
+          </pattern>
+          <pattern id="paper" width={0.6} height={0.6} patternUnits="userSpaceOnUse">
+            <path d="M0.15,0.2 q0.05,-0.1 0.1,0 q-0.05,0.08 -0.1,0 M0.2,0.2 v0.08" fill="none" stroke="#fff" strokeOpacity={0.18} strokeWidth={0.015} />
+            <path d="M0.45,0.5 q0.05,-0.1 0.1,0 q-0.05,0.08 -0.1,0 M0.5,0.5 v0.08" fill="none" stroke="#fff" strokeOpacity={0.18} strokeWidth={0.015} />
+            <circle cx={0.45} cy={0.15} r={0.012} fill="#000" opacity={0.15} />
+            <circle cx={0.15} cy={0.45} r={0.012} fill="#000" opacity={0.15} />
+          </pattern>
         </defs>
         <LightCtx.Provider value={ext}>
           <Backdrop amb={amb} />

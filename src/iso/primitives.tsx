@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, type ReactNode, type SVGProps } from "react";
-import { planeMatrix, pts, type P3 } from "./projection";
+import { iso, planeMatrix, pts, type P3 } from "./projection";
 import { shade } from "../data/color";
 import { UNLIT, type Lighting } from "../scene/lighting";
 
@@ -22,12 +22,13 @@ export function useSvgId(prefix: string): string {
 
 type PolyProps = Omit<SVGProps<SVGPolygonElement>, "points" | "fill">;
 
-export function Face({ points, fill, raw, ...rest }: { points: P3[]; fill: string; raw?: boolean } & PolyProps) {
+export function Face({ points, fill, raw, round, ...rest }: { points: P3[]; fill: string; raw?: boolean; round?: number } & PolyProps) {
   const light = useLight();
   const id = useSvgId("f");
-  if (raw) return <polygon points={pts(...points)} fill={fill} {...rest} />;
+  const rs = (paint: string) => (round ? { style: { stroke: paint, strokeWidth: round, strokeLinejoin: "round" as const } } : {});
+  if (raw) return <polygon points={pts(...points)} fill={fill} {...rs(fill)} {...rest} />;
   const f = light.face(fill, points);
-  if (!f.gradient) return <polygon points={pts(...points)} fill={f.fill} {...rest} />;
+  if (!f.gradient) return <polygon points={pts(...points)} fill={f.fill} {...rs(f.fill)} {...rest} />;
   const g = f.gradient;
   return (
     <>
@@ -38,7 +39,7 @@ export function Face({ points, fill, raw, ...rest }: { points: P3[]; fill: strin
           ))}
         </radialGradient>
       </defs>
-      <polygon points={pts(...points)} fill={`url(#${id})`} {...rest} />
+      <polygon points={pts(...points)} fill={`url(#${id})`} {...rs(`url(#${id})`)} {...rest} />
     </>
   );
 }
@@ -55,26 +56,53 @@ export interface BoxProps {
   raw?: boolean;
 }
 
-/** A solid block. Draws the three faces the viewer can see: top, front-left (+y) and front-right (+x). */
+/**
+ * A solid block. Draws the three faces the viewer can see: top, front-left (+y) and front-right (+x).
+ * Hard blocks get a thin catch-light along their three near edges (a small bevel); soft ones
+ * (cushions) are drawn with rounded, slightly swollen corners instead.
+ */
 export function Box({ at: [x, y, z], size: [w, d, h], color, top, left, right, soft, raw }: BoxProps) {
+  const light = useLight();
   const cls = soft ? "soft" : undefined;
+  const round = soft ? Math.min(0.16, Math.min(w, d, h) * 0.5) : undefined;
+  const bevel = !soft && !raw && Math.min(w, d, h) > 0.05;
+  const T = top ?? shade(color, 0.16);
+  const hi = bevel ? light.at([x + w, y + d, z + h], [0.5, 0.5, 0.7])(shade(T, 0.32)) : "";
+  const lo = bevel ? light.at([x + w, y + d, z], [0.5, 0.5, 0])(shade(color, -0.45)) : "";
+  const bw = Math.min(0.045, Math.min(w, d, h) * 0.3);
+  const A = iso([x, y + d, z + h]);
+  const B = iso([x + w, y + d, z + h]);
+  const Cc = iso([x + w, y, z + h]);
+  const D = iso([x + w, y + d, z]);
   return (
     <g className={cls}>
       <Face
         raw={raw}
+        round={round}
         fill={left ?? color}
         points={[[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]]}
       />
       <Face
         raw={raw}
+        round={round}
         fill={right ?? shade(color, -0.22)}
         points={[[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]]}
       />
       <Face
         raw={raw}
-        fill={top ?? shade(color, 0.16)}
+        round={round}
+        fill={T}
         points={[[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]]}
       />
+      {bevel && (
+        <g style={{ strokeLinecap: "round" }} className="bevel">
+          <path d={`M${A[0]},${A[1]} L${B[0]},${B[1]} L${Cc[0]},${Cc[1]}`} fill="none" style={{ stroke: hi, strokeWidth: bw, opacity: 0.85 }} />
+          <path d={`M${B[0]},${B[1] + bw * 0.6} L${D[0]},${D[1] - bw}`} fill="none" style={{ stroke: hi, strokeWidth: bw * 0.7, opacity: 0.5 }} />
+          {z < 0.05 && h > 0.25 && (
+            <path d={`M${iso([x, y + d, z])[0]},${iso([x, y + d, z])[1]} L${D[0]},${D[1]} L${iso([x + w, y, z])[0]},${iso([x + w, y, z])[1]}`} fill="none" style={{ stroke: lo, strokeWidth: bw * 1.4, opacity: 0.5 }} />
+          )}
+        </g>
+      )}
     </g>
   );
 }

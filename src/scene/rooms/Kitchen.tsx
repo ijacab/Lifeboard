@@ -1,8 +1,9 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Chair, CornerShade, Cyl, FloorShadow, Plant, Rug, Shade, Table, WallShelf } from "../furniture";
+import { Chair, CornerShade, Cyl, FloorShadow, Plant, Rug, Table, WallShelf } from "../furniture";
 import { GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
 import { RoomLight } from "../light";
+import { Pendant } from "../lamps";
 import { WindowView } from "../WindowView";
 import type { RoomProps } from "../types";
 
@@ -144,7 +145,7 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         <Plant at={[3.35, 2.75, 1.79]} scale={0.28} leaf={PAL.rose} />
         <Chair at={[2.5, 3.75, 0]} back="y1" color={PAL.walnut} />
 
-        <Shade at={room.lamp} lit={lit} cord={3.85 - room.lamp[2]} />
+        <Pendant bulb={room.lamp} lit={lit} ceiling={GH} />
         <Plant at={[4.6, 4.9, 0]} scale={1.1} pot={PAL.cream} />
         <Box at={[2.75, 0, 3.85]} size={[0.3, GD, 0.3]} color={PAL.walnut} />
       </g>

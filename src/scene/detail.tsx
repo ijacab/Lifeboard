@@ -1,0 +1,146 @@
+import { Decal, useLight, useTint } from "../iso/primitives";
+import { hull, iso, type P2, type P3 } from "../iso/projection";
+import { shade } from "../data/color";
+import { PAL } from "./geometry";
+
+/** A small deterministic random, so the drawing is the same every frame. */
+export function rnd(seed: number): () => number {
+  let s = seed * 9301 + 49297;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+/** Wood grain: gentle wavy lines along a board's length, in decal units. */
+export function Grain({ w, h, color, seed = 1, along = "u", density = 0.09 }: { w: number; h: number; color: string; seed?: number; along?: "u" | "v"; density?: number }) {
+  const tint = useTint();
+  const r = rnd(seed);
+  const len = along === "u" ? w : h;
+  const across = along === "u" ? h : w;
+  const lines = [];
+  for (let a = density * 0.6; a < across; a += density * (0.7 + r() * 0.6)) {
+    const amp = 0.012 + r() * 0.025;
+    const ph = r() * len;
+    let d = "";
+    const n = Math.max(4, Math.round(len / 0.25));
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * len;
+      const o = a + Math.sin((t + ph) * 3.1) * amp + Math.sin((t + ph) * 7.3) * amp * 0.4;
+      d += (i ? " L" : "M") + (along === "u" ? `${t},${o}` : `${o},${t}`);
+    }
+    const dark = r() > 0.35;
+    lines.push(<path key={a} d={d} fill="none" stroke={tint(shade(color, dark ? -0.28 : 0.2))} strokeWidth={0.018 + r() * 0.016} opacity={0.6} />);
+  }
+  // a knot or two
+  const knots = [];
+  if (len > 1.2) {
+    for (let k = 0; k < 1 + (seed % 2); k++) {
+      const kx = r() * len;
+      const ky = r() * across;
+      const [cx, cy] = along === "u" ? [kx, ky] : [ky, kx];
+      knots.push(<ellipse key={k} cx={cx} cy={cy} rx={along === "u" ? 0.07 : 0.03} ry={along === "u" ? 0.03 : 0.07} fill="none" stroke={tint(shade(color, -0.3))} strokeWidth={0.014} opacity={0.6} />);
+    }
+  }
+  return (
+    <g className="decal-shape">
+      {lines}
+      {knots}
+    </g>
+  );
+}
+
+/** A pattern from the scene's shared defs laid over a rectangle of a wall, floor or side. */
+export function Texture({ plane, at, size, pattern, opacity = 1 }: { plane: "x" | "y" | "z"; at: P3; size: [number, number]; pattern: string; opacity?: number }) {
+  return (
+    <Decal plane={plane} at={at} size={size}>
+      <rect className="decal-shape" width={size[0]} height={size[1]} fill={`url(#${pattern})`} opacity={opacity} />
+    </Decal>
+  );
+}
+
+/** A log lying along y, its cut end toward the viewer. `at` is the middle of its back end. */
+export function Log({ at: [x, y, z], r, len, seed = 1 }: { at: P3; r: number; len: number; seed?: number }) {
+  const light = useLight();
+  const ring: P2[] = [];
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    ring.push(iso([x + Math.cos(a) * r, y, z + Math.sin(a) * r]));
+    ring.push(iso([x + Math.cos(a) * r, y + len, z + Math.sin(a) * r]));
+  }
+  const body = hull(ring);
+  const bark = light.at([x + r, y + len / 2, z], [0.7, 0.7, 0.3])(shade(PAL.soil, -0.05));
+  const barkHi = light.at([x, y + len / 2, z + r], [0.3, 0.4, 0.9])(shade(PAL.soil, 0.2));
+  const top = iso([x, y, z + r * 0.85]);
+  const topF = iso([x, y + len, z + r * 0.85]);
+  const rr = rnd(seed);
+  return (
+    <g>
+      <path d={"M" + body.map((p) => p.join(",")).join(" L") + " Z"} fill={bark} />
+      <path className="soft" d={`M${top[0]},${top[1]} L${topF[0]},${topF[1]}`} style={{ stroke: barkHi, strokeWidth: r * 0.5, opacity: 0.6, strokeLinecap: "round" }} />
+      <Decal plane="y" at={[x - r, y + len, z + r]} size={[2 * r, 2 * r]}>
+        <LogEnd r={r} jitter={rr() * 0.3} />
+      </Decal>
+    </g>
+  );
+}
+
+function LogEnd({ r, jitter }: { r: number; jitter: number }) {
+  const tint = useTint();
+  return (
+    <g>
+      <circle cx={r} cy={r} r={r} fill={tint(shade(PAL.pine, 0.05))} />
+      <circle cx={r} cy={r} r={r * 0.97} fill="none" stroke={tint(shade(PAL.soil, -0.1))} strokeWidth={r * 0.12} />
+      {[0.72, 0.48, 0.25].map((k) => (
+        <circle key={k} className="decal-shape" cx={r + jitter * r * 0.2} cy={r} r={r * k} fill="none" stroke={tint(shade(PAL.pine, -0.25))} strokeWidth={0.012} opacity={0.8} />
+      ))}
+      <path className="decal-shape" d={`M${r},${r} l${r * 0.5},${-r * 0.35}`} stroke={tint(shade(PAL.pine, -0.35))} strokeWidth={0.012} />
+    </g>
+  );
+}
+
+/** A candle with a small flame (unlit flame colour, it is its own light). */
+export function Candle({ at, h = 0.3, lit = true }: { at: P3; h?: number; lit?: boolean }) {
+  const light = useLight();
+  const [x, y] = iso([at[0], at[1], at[2] + h]);
+  const t = light.at([at[0], at[1], at[2] + h / 2], [0.5, 0.6, 0.4]);
+  const [bx, by] = iso(at);
+  const rx = 0.07 * Math.SQRT2 * 0.866;
+  const ry = 0.07 * Math.SQRT2 * 0.5;
+  return (
+    <g>
+      <path d={`M${bx - rx},${by - h} L${bx - rx},${by} A${rx},${ry} 0 0 0 ${bx + rx},${by} L${bx + rx},${by - h} Z`} fill={t(PAL.cream)} />
+      <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={t(shade(PAL.cream, 0.1))} />
+      <line x1={x} y1={y} x2={x} y2={y - 0.05} stroke={PAL.plum} strokeWidth={0.012} />
+      {lit && (
+        <g className="soft">
+          <circle cx={x} cy={y - 0.12} r={0.28} fill="url(#candle-glow)" />
+          <path d={`M${x},${y - 0.2} C${x + 0.04},${y - 0.12} ${x + 0.035},${y - 0.05} ${x},${y - 0.04} C${x - 0.035},${y - 0.05} ${x - 0.04},${y - 0.12} ${x},${y - 0.2} Z`} fill="#FFD98A" />
+          <ellipse cx={x} cy={y - 0.07} rx={0.012} ry={0.02} fill="#FFF8E0" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+/** A small landscape painting in a frame, drawn flat on a wall (decal units). */
+export function Painting({ w, h }: { w: number; h: number }) {
+  const tint = useTint();
+  const f = 0.07;
+  const iw = w - 2 * f;
+  const ih = h - 2 * f;
+  return (
+    <g>
+      <rect x={0} y={0} width={w} height={h} fill={tint(PAL.walnut)} />
+      <rect x={0.015} y={0.015} width={w - 0.03} height={h - 0.03} fill="none" stroke={tint("#E9C77A")} strokeWidth={0.012} opacity={0.7} className="decal-shape" />
+      <g transform={`translate(${f},${f})`} className="decal-shape">
+        <rect width={iw} height={ih} fill={tint("#9BB3C9")} />
+        <rect y={ih * 0.0} width={iw} height={ih * 0.35} fill={tint("#C9B9D6")} opacity={0.6} />
+        <circle cx={iw * 0.72} cy={ih * 0.3} r={ih * 0.1} fill={tint("#F6E2B0")} />
+        <path d={`M0,${ih * 0.62} Q${iw * 0.3},${ih * 0.38} ${iw * 0.55},${ih * 0.58} T${iw},${ih * 0.5} V${ih} H0 Z`} fill={tint(PAL.sage)} />
+        <path d={`M0,${ih * 0.78} Q${iw * 0.4},${ih * 0.6} ${iw},${ih * 0.76} V${ih} H0 Z`} fill={tint(PAL.moss)} />
+        <path d={`M${iw * 0.2},${ih * 0.72} l0.03,-0.12 l0.03,0.12 Z M${iw * 0.3},${ih * 0.7} l0.025,-0.1 l0.025,0.1 Z`} fill={tint(shade(PAL.moss, -0.35))} />
+      </g>
+    </g>
+  );
+}

@@ -40,6 +40,8 @@ export const PAL = {
   rose: "#C98A9A",
   teal: "#5F8C8A",
   cream: "#F2E6C9",
+  linen: "#E9DFCF",
+  washi: "#F3EBDB",
 };
 
 export interface RoomDef {

@@ -1,8 +1,9 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Blob, Books, Chair, CornerShade, Cyl, FloorShadow, Paper, Plant, Rug, Shade, Table } from "../furniture";
+import { Blob, Books, Chair, CornerShade, Cyl, FloorShadow, Paper, Plant, Rug, Table } from "../furniture";
 import { EAVE, LOFT_X, PAL, ROOMS, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
+import { DeskLamp } from "../lamps";
 import { WindowView } from "../WindowView";
 import { Planks } from "./Hearth";
 import type { RoomProps } from "../types";
@@ -65,9 +66,7 @@ function Desk({ lit }: { lit: boolean }) {
       <Table at={[4.95, Y0 + 0.05, UZ]} size={[2.4, 1.05]} h={1.45} color={PAL.oak} />
       <Box at={[6.45, Y0 + 0.15, UZ + 0.85]} size={[0.75, 0.85, 0.45]} color={shade(PAL.oak, -0.06)} />
       {/* lamp */}
-      <Cyl at={[5.55, -4.45, UZ + 1.45]} r={0.16} h={0.05} color={PAL.iron} />
-      <Box at={[5.52, -4.48, UZ + 1.5]} size={[0.06, 0.06, 0.45]} color={PAL.iron} />
-      <Shade at={room.lamp} lit={lit} size={0.48} color={PAL.honey} />
+      <DeskLamp bulb={room.lamp} base={[5.25, -4.75, UZ + 1.45]} lit={lit} />
       {/* papers, a book and a mug */}
       <Box at={[6.0, -4.55, UZ + 1.45]} size={[0.62, 0.45, 0.03]} color={PAL.cream} />
       <Box at={[6.05, -4.5, UZ + 1.48]} size={[0.5, 0.38, 0.02]} color="#FBF7EF" />
