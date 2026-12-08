@@ -30,6 +30,8 @@ interface Props {
   lit: Record<RoomId, boolean>;
   open: SheetRoom | null;
   catHappy: boolean;
+  /** On a slow device: fewer gradients. */
+  lowPower?: boolean;
   describe: (room: SheetRoom) => string;
   onOpen: (room: SheetRoom) => void;
   onClose: () => void;
@@ -69,22 +71,22 @@ function lampAt(room: RoomId): P3 {
 }
 
 /** Sky light plus every lamp that is on, and the tea light. Outside, the lamps reach out more weakly through the open rooms. */
-export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>): { inside: LightEnv; outside: LightEnv } {
+export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower = false): { inside: LightEnv; outside: LightEnv } {
   const ambient = ambientFor(amb.phase, amb.sky);
   const lamps: Light[] = (Object.keys(LAMPS) as RoomId[])
     .filter((r) => lit[r])
     .map((r) => ({ at: lampAt(r), color: LAMP_WARM, ...LAMPS[r] }));
   const candle: Light = { at: CANDLE_AT, color: FIRE_GLOW, power: amb.dark * 0.5, kind: "omni" };
   return {
-    inside: { ambient, lights: amb.dark > 0.3 ? [...lamps, candle] : lamps },
-    outside: { ambient, lights: lamps.map((l) => ({ ...l, power: l.power * 0.45 })) },
+    inside: { ambient, lights: amb.dark > 0.3 ? [...lamps, candle] : lamps, lowPower },
+    outside: { ambient, lights: lamps.map((l) => ({ ...l, power: l.power * 0.45 })), lowPower },
   };
 }
 
 /** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
 const FLAT: Rect = { x: -6, y: -13.5, w: 23, h: 22 };
 
-export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onClose, onLamp, onPet }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const size = useSize(wrap);
@@ -128,28 +130,28 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
   const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} />;
   const catIn = (room: string) => (spot.room === room ? cat : null);
   const litKey = (Object.keys(lit) as RoomId[]).map((r) => (lit[r] ? 1 : 0)).join("");
-  const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit), [amb.phase, amb.sky, amb.dark, litKey]);
+  const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit, lowPower), [amb.phase, amb.sky, amb.dark, litKey, lowPower]);
   const ext = useMemo(() => makeLighting(outside, [5, 3, 0]), [outside]);
   const [catX, catY] = iso(spot.at);
 
-  const press = (fn: () => void) => (e: KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      fn();
-    }
-  };
-
-  return (
-    <div ref={wrap} className="scene-wrap">
-      <svg
-        ref={svg}
-        className={`scene sky-${amb.sky} phase-${amb.phase}`}
-        viewBox={viewBoxString(target ?? SCENE)}
-        preserveAspectRatio="xMidYMid meet"
-        role="group"
-        aria-label="Your apartment"
-        onClick={() => open && onClose()}
-      >
+  // Everything drawn, apart from the tap areas. It doesn't change when a room opens or closes, so
+  // opening one only moves the camera; on a slow device redrawing it all would stall the glide.
+  const worldKey = [
+    amb.now.getHours(),
+    amb.now.getMinutes(),
+    amb.phase,
+    amb.sky,
+    amb.dark,
+    amb.windDir,
+    amb.temp,
+    litKey,
+    catHappy,
+    lowPower,
+    JSON.stringify(glance),
+  ].join("|");
+  const world = useMemo(
+    () => (
+      <>
         <rect x={-200} y={-200} width={400} height={400} fill="transparent" />
         <defs>
           {/* soft darkening in corners and under furniture */}
@@ -270,6 +272,30 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
         <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
         <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
 
+      </>
+    ),
+    [worldKey, env, ext],
+  );
+
+  const press = (fn: () => void) => (e: KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fn();
+    }
+  };
+
+  return (
+    <div ref={wrap} className="scene-wrap">
+      <svg
+        ref={svg}
+        className={`scene sky-${amb.sky} phase-${amb.phase}`}
+        viewBox={viewBoxString(target ?? SCENE)}
+        preserveAspectRatio="xMidYMid meet"
+        role="group"
+        aria-label="Your apartment"
+        onClick={() => open && onClose()}
+      >
+        {world}
         {/* hit areas */}
         <g className="hits">
           {ROOMS.map((r) => (

@@ -6,13 +6,13 @@ function seeded(i: number, salt: number): number {
 }
 
 /** Rain, snow, fog and lightning laid over the whole view in screen space. */
-export function Precipitation({ sky, dark }: { sky: Sky; dark: number }) {
+export function Precipitation({ sky, dark, lowPower = false }: { sky: Sky; dark: number; lowPower?: boolean }) {
   const wet = sky === "rain" || sky === "drizzle" || sky === "storm";
-  const n = sky === "drizzle" ? 70 : sky === "snow" ? 110 : 150;
+  const n = Math.round((sky === "drizzle" ? 70 : sky === "snow" ? 110 : 150) * (lowPower ? 0.4 : 1));
   return (
     <div className="precip" aria-hidden="true">
       {(wet || sky === "snow") && (
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={wet ? "rain" : "snow"}>
+        <svg viewBox="0 -100 100 200" preserveAspectRatio="none" className={wet ? "rain" : "snow"}>
           <g className="fall">
           {[0, 1].map((copy) => (
             <g key={copy} transform={`translate(0 ${copy * -100})`}>

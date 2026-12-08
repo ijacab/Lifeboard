@@ -24,6 +24,12 @@ npm run build    # static files in dist/
 
 To see the apartment in any weather or at any hour, add `?weather=snow&time=21:00` to the address. The weather can be `clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `snow` or `storm`.
 
+### On a hallway screen
+
+Turn on **Hallway display** in the living room (or add `?kiosk=1` to the address). The time, the next plan, what's left to do and the weather show in large type. The room buttons fade after 20 seconds without a touch; the first tap only wakes the screen. Everything drifts a few pixels over a couple of hours so nothing burns into the panel, and the screen dims during quiet hours (23:00 to 06:30 unless you change them). It also runs in low-power mode, which suits a Raspberry Pi: fewer gradients and blends, no idle animation, and lighter rain. Add `?lowpower=0` to turn that off, or `?lowpower=1` to use it without the hallway display.
+
+On a Raspberry Pi, open it full screen with `chromium-browser --kiosk --noerrdialogs --disable-session-crashed-bubble <address>?kiosk=1`.
+
 Pushing to `main` builds the site and publishes it with GitHub Pages (see `.github/workflows/deploy.yml`). Turn Pages on in the repository settings with "GitHub Actions" as the source.
 
 ## How it's built

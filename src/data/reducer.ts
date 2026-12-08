@@ -6,7 +6,7 @@ export const initialState: AppState = {
   version: 1,
   tasks: [],
   events: [],
-  settings: { unit: "c", clock: "24" },
+  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30" },
   lamps: {},
 };
 

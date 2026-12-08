@@ -23,6 +23,8 @@ export interface Light {
 export interface LightEnv {
   ambient: RGB;
   lights: Light[];
+  /** On a slow device: only the largest, most visibly lit faces get a gradient. */
+  lowPower?: boolean;
 }
 
 /** About 2700 K, a household bulb behind a fabric shade. */
@@ -166,7 +168,7 @@ export function faceFill(env: LightEnv, hex: string, pts: P3[]): FaceFill {
   if (ai !== 2 && L.kind !== "omni") foot[2] -= 0.25 * h;
   const f2 = local(axis, foot);
   const R = Math.max(...pts.map((p) => Math.hypot(local(axis, p)[0] - f2[0], local(axis, p)[1] - f2[1])));
-  if (R < 0.6) return flat; // too small for the falloff across it to show
+  if (R < (env.lowPower ? 1.2 : 0.6)) return flat; // too small for the falloff across it to show
 
   // Sample outward from the bright spot: across the floor toward the face's middle, sideways on a wall.
   let u: P3;
@@ -190,7 +192,7 @@ export function faceFill(env: LightEnv, hex: string, pts: P3[]): FaceFill {
     const v = hexc.slice(1).match(/../g)!.map((x) => parseInt(x, 16));
     return v[0] + v[1] + v[2];
   };
-  if (Math.abs(sum(at(Math.min(1, near / R))) - sum(stops[stops.length - 1].color)) < 18) return flat;
+  if (Math.abs(sum(at(Math.min(1, near / R))) - sum(stops[stops.length - 1].color)) < (env.lowPower ? 40 : 18)) return flat;
 
   const origin: P3 = [ai === 0 ? plane : 0, ai === 1 ? plane : 0, ai === 2 ? plane : 0];
   return { fill: flat.fill, gradient: { cx: f2[0], cy: f2[1], r: R, transform: planeMatrix(axis, origin), stops } };

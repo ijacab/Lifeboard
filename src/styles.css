@@ -291,11 +291,15 @@ body {
   overflow: hidden;
 }
 
+/* Two screens tall, starting one screen up. The whole layer slides down one screen and loops; moving
+   the element itself (not shapes inside it) lets the browser composite it instead of repainting. */
 .precip svg {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: -100%;
   width: 100%;
-  height: 100%;
+  height: 200%;
+  will-change: transform;
 }
 
 .precip .rain g {
@@ -309,7 +313,7 @@ body {
   stroke-width: 1.2px;
 }
 
-.precip .rain .fall {
+.precip svg.rain {
   animation: pour 0.9s linear infinite;
 }
 
@@ -317,17 +321,16 @@ body {
   fill: rgba(255, 255, 255, 0.85);
 }
 
-.precip .snow .fall {
+.precip svg.snow {
   animation: pour 14s linear infinite;
 }
 
-/* The layer is two screens tall; sliding it one screen (100 user units) loops seamlessly. */
 @keyframes pour {
   from {
     transform: translateY(0);
   }
   to {
-    transform: translateY(100px);
+    transform: translateY(50%);
   }
 }
 
@@ -1139,4 +1142,155 @@ kbd {
   50% {
     opacity: 0.15;
   }
+}
+
+/* ---------- hallway display ---------- */
+
+/* burn-in care: the picture, the glance panel and the buttons drift a few pixels, slowly */
+.is-kiosk .scene-wrap,
+.is-kiosk .glance {
+  transform: translate(var(--dx, 0), var(--dy, 0));
+  transition: transform 4s ease-in-out;
+}
+
+.is-kiosk .room-nav {
+  transform: translate(calc(-50% + var(--dx, 0)), var(--dy, 0));
+}
+
+.is-kiosk .topbar {
+  display: none;
+}
+
+.room-nav {
+  transition: left 0.5s, bottom 0.5s, opacity 0.6s;
+}
+
+.is-idle .room-nav {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glance {
+  position: absolute;
+  top: 22px;
+  left: 26px;
+  max-width: min(34vw, 420px);
+  color: #fbf7ef;
+  text-shadow: 0 1px 8px rgba(10, 12, 30, 0.45);
+  pointer-events: none;
+}
+
+/* a soft, cheap shade behind the text so clouds and the moon don't fight it */
+.glance::before {
+  content: "";
+  position: absolute;
+  inset: -60px -90px -60px -60px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(12, 14, 34, 0.38), rgba(12, 14, 34, 0));
+}
+
+.glance p {
+  margin: 0;
+}
+
+.glance-time {
+  font-size: clamp(3rem, 7.5vw, 5.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-date {
+  margin-top: 6px !important;
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  opacity: 0.9;
+}
+
+.glance-facts {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: clamp(1.1rem, 2.1vw, 1.55rem);
+}
+
+.glance-facts li {
+  display: grid;
+  gap: 1px;
+}
+
+.glance-facts em {
+  font-style: normal;
+  opacity: 0.8;
+}
+
+.glance-label {
+  font-size: 0.6em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+/* on a tall screen the panel sits over the sky above the flat */
+@media (max-aspect-ratio: 9/10) {
+  .glance {
+    max-width: none;
+    right: 26px;
+  }
+}
+
+.dim {
+  position: absolute;
+  inset: -20px;
+  background: #000;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.quiet-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.quiet-hours label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+}
+
+.quiet-hours input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* ---------- low power (a Raspberry Pi and the like) ---------- */
+
+.low-power .scene *,
+.low-power .scene *::before,
+.low-power .scene *::after {
+  animation: none !important;
+}
+
+.low-power .bloom {
+  mix-blend-mode: normal;
+  opacity: 0.6;
+}
+
+.low-power .topbar,
+.low-power .room-nav,
+.low-power .sheet {
+  backdrop-filter: none;
+}
+
+.low-power .room-nav {
+  background: rgba(251, 247, 239, 0.95);
 }

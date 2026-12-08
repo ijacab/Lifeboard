@@ -15,6 +15,8 @@ import { TasksSheet } from "./sheets/TasksSheet";
 import { CalendarSheet } from "./sheets/CalendarSheet";
 import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
+import { Glance } from "./Glance";
+import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "nook"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
@@ -41,6 +43,18 @@ export function App() {
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
   const autoFor = useCallback((room: RoomId) => (room === "nook" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
   const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
+
+  // the hallway display
+  const flags = useMemo(() => readKioskFlags(window.location.search), []);
+  const kiosk = flags.kiosk ?? state.settings.kiosk;
+  const lowPower = flags.lowPower ?? kiosk;
+  const { idle, touchedAt } = useIdle(kiosk);
+  const dimmed = kiosk && dimmedAt(amb.now, state.settings.dimFrom, state.settings.dimTo) && Date.now() - touchedAt > WAKE_MS;
+  const drift = kiosk ? driftAt(realNow) : { x: 0, y: 0 };
+  // A touch on a sleeping screen only wakes it; it doesn't also open whatever was under the finger.
+  const sleeping = useRef(false);
+  sleeping.current = kiosk && wakeOnly(idle, dimmed);
+  const swallow = useRef(false);
 
   const [open, setOpen] = useState<SheetRoom | null>(roomFromHash);
   const [happy, setHappy] = useState(false);
@@ -104,8 +118,23 @@ export function App() {
 
   return (
     <div
-      className={`app${open ? " has-sheet" : ""}${amb.dark > 0.45 ? " is-dark" : ""}`}
-      style={{ ["--sky-top" as string]: paint.top, ["--sky-bottom" as string]: paint.bottom }}
+      className={`app${open ? " has-sheet" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
+      style={{
+        ["--sky-top" as string]: paint.top,
+        ["--sky-bottom" as string]: paint.bottom,
+        ["--dx" as string]: `${drift.x}px`,
+        ["--dy" as string]: `${drift.y}px`,
+      }}
+      onPointerDownCapture={() => {
+        swallow.current = sleeping.current;
+      }}
+      onClickCapture={(e) => {
+        if (swallow.current) {
+          e.stopPropagation();
+          e.preventDefault();
+          swallow.current = false;
+        }
+      }}
     >
       <h1 className="sr-only">Lifeboard</h1>
       <Scene
@@ -114,13 +143,15 @@ export function App() {
         lit={lit}
         open={open}
         catHappy={happy}
+        lowPower={lowPower}
         describe={describe}
         onOpen={openRoom}
         onClose={close}
         onLamp={toggleLamp}
         onPet={cheer}
       />
-      <Precipitation sky={amb.sky} dark={amb.dark} />
+      <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
+      {kiosk && !open && <Glance time={time} facts={glance} sky={SKY_WORDS[amb.sky]} />}
 
       <header className="topbar">
         <p className="brand">Lifeboard</p>
@@ -151,6 +182,7 @@ export function App() {
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
         </Sheet>
       )}
+      {dimmed && <div className="dim" aria-hidden="true" />}
     </div>
   );
 }

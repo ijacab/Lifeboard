@@ -35,6 +35,11 @@ export interface Settings {
   clock: "12" | "24";
   /** A chosen town. When missing, the browser location is used. */
   place?: Place;
+  /** Hallway display: big glance info, controls that hide when idle, drift and night dimming. */
+  kiosk: boolean;
+  /** Quiet hours for the hallway display, "HH:MM". Dimmed from `dimFrom` until `dimTo`. */
+  dimFrom: string;
+  dimTo: string;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

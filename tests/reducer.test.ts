@@ -63,6 +63,6 @@ describe("storage", () => {
 
   it("fills settings added later", () => {
     const old = { version: 1, tasks: [], events: [], settings: { unit: "f" } };
-    expect(load(JSON.stringify(old)).settings).toEqual({ unit: "f", clock: "24" });
+    expect(load(JSON.stringify(old)).settings).toEqual({ unit: "f", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30" });
   });
 });
