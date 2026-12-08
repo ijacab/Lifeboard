@@ -1,6 +1,6 @@
 # Lifeboard
 
-A small apartment at the top of a city tower that keeps your day. Each room is a part of your life you can step into:
+A three-storey apartment at the top of a city tower that keeps your day. Each room is a part of your life you can step into:
 
 | Room | Key | What it holds | What it shows from outside |
 | --- | --- | --- | --- |
@@ -8,6 +8,7 @@ A small apartment at the top of a city tower that keeps your day. Each room is a
 | Kitchen | `2` | Calendar: month view, plans for each day | Today on the fridge calendar, the next plan on the letter board |
 | Balcony | `3` | Weather: now, the next hours, the week, and the place | The thermometer, and the weather itself falling on it |
 | Living room | `4` | Units, clock, lamps, backups | The clock on the wall |
+| Bedroom | `5` | The hallway display and its quiet hours | The bedside clock |
 
 The apartment follows the real world. The sky, sun and moon move with your local sunrise and sunset, and the weather outside (rain, snow, fog, storms) is the weather where you are. Lamps come on at dusk and on grey days. Switch one by hand and it stays that way until the light changes. The cat moves around the flat with the time and the weather. Pet it, or finish a task, and it's pleased.
 
@@ -26,7 +27,7 @@ To see the apartment in any weather or at any hour, add `?weather=snow&time=21:0
 
 ### On a hallway screen
 
-Turn on **Hallway display** in the living room (or add `?kiosk=1` to the address). The time, the next plan, what's left to do and the weather show in large type. The room buttons fade after 20 seconds without a touch; the first tap only wakes the screen. Everything drifts a few pixels over a couple of hours so nothing burns into the panel, and the screen dims during quiet hours (23:00 to 06:30 unless you change them). It also runs in low-power mode, which suits a Raspberry Pi: fewer gradients and blends, no idle animation, and lighter rain. Add `?lowpower=0` to turn that off, or `?lowpower=1` to use it without the hallway display.
+Turn on **Hallway display** in the bedroom (or add `?kiosk=1` to the address). The time, the next plan, what's left to do and the weather show in large type. The room buttons fade after 20 seconds without a touch; the first tap only wakes the screen. Everything drifts a few pixels over a couple of hours so nothing burns into the panel, and the screen dims during quiet hours (23:00 to 06:30 unless you change them). It also runs in low-power mode, which suits a Raspberry Pi: fewer gradients and blends, no idle animation, and lighter rain. Add `?lowpower=0` to turn that off, or `?lowpower=1` to use it without the hallway display.
 
 On a Raspberry Pi, open it full screen with `chromium-browser --kiosk --noerrdialogs --disable-session-crashed-bubble <address>?kiosk=1`.
 
@@ -35,6 +36,6 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 ## How it's built
 
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
-- `src/scene`: the apartment. `geometry.ts` lays out the duplex: the lower floor in front, the upper floor set back above it, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
+- `src/scene`: the apartment. `geometry.ts` lays out the three floors, each set back one room behind and above the one below, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
 - `src/data`: state and its reducer, dates, the calendar source, daylight, and weather.
 - `src/sheets`: the panel each room opens.
