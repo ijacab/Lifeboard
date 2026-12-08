@@ -50,6 +50,12 @@ describe("lamps", () => {
     s = reducer(s, { type: "lamp/resetAll" });
     expect(lampOn(s, "study", true)).toBe(true);
   });
+
+  it("gives an older save's bedroom lamp the automatic state", () => {
+    const old = load(JSON.stringify({ ...initialState, lamps: { study: { on: true, autoWas: false } } }));
+    expect(lampOn(old, "bedroom", true)).toBe(true);
+    expect(lampOn(old, "bedroom", false)).toBe(false);
+  });
 });
 
 describe("storage", () => {

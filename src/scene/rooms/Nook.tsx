@@ -53,7 +53,6 @@ export function Nook({ env, lit, cat }: Omit<RoomProps, "glance">) {
       <g className="room" data-room="nook">
         <Face fill={shade(PAL.concrete, 0.08)} points={[[x0, -UD, UZ + 0.01], [TOWER.x1, -UD, UZ + 0.01], [TOWER.x1, 0, UZ + 0.01], [x0, 0, UZ + 0.01]]} />
         <Texture plane="z" at={[x0, -UD, UZ + 0.012]} size={[TOWER.x1 - x0, UD]} pattern="pavers" />
-        <GlassRail from={[x0, -UD - 0.2, UZ]} len={TOWER.x1 - x0} axis="x" />
         <Box at={[x0, -UD, UZ]} size={[TOWER.x1 - x0 - 0.1, 0.55, 0.55]} color={PAL.concrete} />
         <Bamboo at={[12.2, -UD + 0.28, UZ + 0.55]} h={2.6} seed={11} />
         <Bamboo at={[13.6, -UD + 0.28, UZ + 0.55]} h={2.2} seed={13} n={4} />

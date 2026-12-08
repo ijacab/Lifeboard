@@ -10,6 +10,7 @@ const LAMPS: { id: RoomId; name: string }[] = [
   { id: "attic", name: "Balcony lantern" },
   { id: "hearth", name: "Living room paper lamp" },
   { id: "nook", name: "Terrace stone lantern" },
+  { id: "bedroom", name: "Bedroom bedside lamp" },
 ];
 
 function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
@@ -88,39 +89,6 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
       </section>
 
       <section className="group">
-        <h3>Hallway display</h3>
-        <p className="muted small">
-          For a screen you mostly glance at: big time, plans and weather; the buttons fade when nobody touches it; the picture moves a few pixels now and then so nothing burns in; and it dims during quiet hours.
-        </p>
-        <ul className="switches">
-          <li>
-            <span>Hallway display</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.kiosk}
-              className="switch"
-              onClick={() => dispatch({ type: "settings/set", patch: { kiosk: !settings.kiosk } })}
-            >
-              <span className="sr-only">Hallway display</span>
-            </button>
-          </li>
-        </ul>
-        {settings.kiosk && (
-          <div className="quiet-hours">
-            <label>
-              Dim from
-              <input type="time" value={settings.dimFrom} onChange={(e) => dispatch({ type: "settings/set", patch: { dimFrom: e.target.value } })} />
-            </label>
-            <label>
-              until
-              <input type="time" value={settings.dimTo} onChange={(e) => dispatch({ type: "settings/set", patch: { dimTo: e.target.value } })} />
-            </label>
-          </div>
-        )}
-      </section>
-
-      <section className="group">
         <h3>Lamps</h3>
         <p className="muted small">Lamps come on at dusk and on grey days. One you switch by hand stays that way until the light changes.</p>
         <ul className="switches">
@@ -173,9 +141,9 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
         <dl className="keys">
           <div>
             <dt>
-              <kbd>1</kbd>–<kbd>4</kbd>
+              <kbd>1</kbd>–<kbd>5</kbd>
             </dt>
-            <dd>Study, Kitchen, Balcony, Living room</dd>
+            <dd>Study, Kitchen, Balcony, Living room, Bedroom</dd>
           </div>
           <div>
             <dt>

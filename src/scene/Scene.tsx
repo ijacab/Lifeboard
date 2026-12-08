@@ -6,7 +6,7 @@ import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
-import { Backdrop, GroundShell, Rooftop, TowerBody, UpperShell } from "./Tower";
+import { BackVolume, Backdrop, GroundShell, RoofDeck, Rooftop, TopShell, TowerBody, UpperShell } from "./Tower";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
 import { Balcony } from "./rooms/Balcony";
@@ -14,6 +14,8 @@ import { CANDLE_AT, Living } from "./rooms/Living";
 import { Kitchen } from "./rooms/Kitchen";
 import { NOOK_LAMP, Nook } from "./rooms/Nook";
 import { Study } from "./rooms/Study";
+import { BATH_LIGHT, Bath } from "./rooms/Bath";
+import { Bedroom } from "./rooms/Bedroom";
 import type { Glance } from "./types";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
@@ -22,6 +24,7 @@ export const ROOM_LABEL: Record<RoomId, string> = {
   attic: "Balcony",
   hearth: "Living room",
   nook: "Sky terrace",
+  bedroom: "Bedroom",
 };
 
 interface Props {
@@ -64,6 +67,7 @@ const LAMPS: Record<RoomId, { power: number; kind: LightKind }> = {
   study: { power: 1.8, kind: "desk" },
   attic: { power: 5, kind: "shade" },
   nook: { power: 2.4, kind: "omni" },
+  bedroom: { power: 3, kind: "shade" },
 };
 
 function lampAt(room: RoomId): P3 {
@@ -76,6 +80,8 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   const lamps: Light[] = (Object.keys(LAMPS) as RoomId[])
     .filter((r) => lit[r])
     .map((r) => ({ at: lampAt(r), color: LAMP_WARM, ...LAMPS[r] }));
+  // the bath's wall light comes on with the bedside lamp
+  if (lit.bedroom) lamps.push({ at: BATH_LIGHT, color: LAMP_WARM, power: 1.5, kind: "omni" });
   const candle: Light = { at: CANDLE_AT, color: FIRE_GLOW, power: amb.dark * 0.5, kind: "omni" };
   return {
     inside: { ambient, lights: amb.dark > 0.3 ? [...lamps, candle] : lamps, lowPower },
@@ -84,7 +90,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
 }
 
 /** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
-const FLAT: Rect = { x: -6, y: -13.5, w: 23, h: 22 };
+const FLAT: Rect = { x: -6.3, y: -19.9, w: 26, h: 28.6 };
 
 export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -260,7 +266,14 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         <LightCtx.Provider value={ext}>
           <Backdrop amb={amb} />
           <TowerBody amb={amb} />
-          <Rooftop amb={amb} />
+          <Rooftop />
+          <TopShell />
+          <RoofDeck amb={amb} />
+        </LightCtx.Provider>
+        <Bath amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={null} />
+        <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />
+        <LightCtx.Provider value={ext}>
+          <BackVolume amb={amb} />
           <UpperShell />
         </LightCtx.Provider>
         <Balcony amb={amb} env={env} lit={lit.attic} glance={glance} cat={null} />

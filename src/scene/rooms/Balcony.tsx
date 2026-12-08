@@ -108,7 +108,6 @@ export function Balcony({ amb, env, lit, glance, cat }: RoomProps) {
         {/* grey porcelain pavers */}
         <Face fill={wet ? "#8F949A" : "#B5B2AD"} points={[[0, Y0, UZ], [X1, Y0, UZ], [X1, 0, UZ], [0, 0, UZ]]} />
         <Texture plane="z" at={[0, Y0, UZ + 0.003]} size={[X1, UD]} pattern="pavers" />
-        <GlassRail from={[0.1, Y0 - 0.25, UZ]} len={X1 - 0.1} axis="x" />
         <GlassRail from={[-0.25, Y0 + 0.2, UZ]} len={UD - 0.2} axis="y" />
         <Thermometer level={glance.tempLevel} temp={glance.temp} />
         <AirCon />

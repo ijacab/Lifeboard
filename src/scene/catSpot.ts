@@ -1,9 +1,9 @@
 import type { Ambience } from "../data/environment";
 import type { P3 } from "../iso/projection";
 import type { CatPose } from "./Cat";
-import { UZ } from "./geometry";
+import { TZ, UZ } from "./geometry";
 
-export type CatRoom = "kitchen" | "hearth" | "nook" | "study";
+export type CatRoom = "kitchen" | "hearth" | "nook" | "study" | "bedroom";
 
 export interface CatSpot {
   room: CatRoom;
@@ -12,12 +12,14 @@ export interface CatSpot {
 }
 
 const SPOTS = {
-  // the sofa cushion, the dining bench, the terrace bench, the study's floor cushion
+  // the sofa cushion, the dining bench, the terrace bench, the study's floor cushion, the bed
   pouf: { room: "hearth", at: [7.15, 2.95, 0.68], pose: "sleep" },
   chair: { room: "kitchen", at: [2.2, 4.1, 0.82], pose: "sit" },
   bench: { room: "nook", at: [11.4, -4.1, UZ + 0.85], pose: "sit" },
   benchNap: { room: "nook", at: [11.6, -4.1, UZ + 0.85], pose: "sleep" },
   beanbag: { room: "study", at: [5.8, -2.05, UZ + 0.26], pose: "sleep" },
+  // curled up at the foot of the bed, late at night
+  bed: { room: "bedroom", at: [7.55, -7.3, TZ + 0.78], pose: "sleep" },
 } satisfies Record<string, CatSpot>;
 
 const WET = ["drizzle", "rain", "storm", "snow", "fog"];
@@ -26,7 +28,7 @@ const WET = ["drizzle", "rain", "storm", "snow", "fog"];
 export function catSpot(amb: Ambience): CatSpot {
   const hour = amb.now.getHours();
   const warm = amb.temp === undefined || amb.temp >= 12;
-  if (amb.phase === "night") return SPOTS.pouf;
+  if (amb.phase === "night") return hour >= 22 || hour < 6 ? SPOTS.bed : SPOTS.pouf;
   if (WET.includes(amb.sky)) return SPOTS.pouf;
   if (hour < 11) return SPOTS.chair;
   if ((amb.phase === "golden" || amb.phase === "dusk") && warm) return SPOTS.bench;

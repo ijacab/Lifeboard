@@ -2,9 +2,9 @@ import { boxCorners, bounds, hull, iso, type P2, type P3, type Rect } from "../i
 import type { SheetRoom } from "../data/types";
 
 /**
- * A duplex at the top of a tower. The lower floor sits in front; the upper floor sits one
- * room-depth behind and above it, so neither hides the other in an isometric view. The tower
- * carries on down below them, and the city spreads out behind.
+ * A three-storey flat at the top of a tower. Each floor sits one room-depth behind and above the
+ * one below it, so none hides another in an isometric view. The tower carries on down below
+ * them, and the city spreads out behind.
  */
 export const W = 10; // width along x
 export const GD = 5.5; // ground storey depth (y 0..GD)
@@ -17,8 +17,13 @@ export const WALL = 0.35; // wall thickness
 export const KITCHEN_X = 5.2; // kitchen | living split
 export const LOFT_X = 4.6; // balcony | study split
 export const LEDGE_X = 14.5; // far edge of the sky terrace beside the upper floor
-/** The tower's footprint: the duplex, its terraces, and everything below them. */
-export const TOWER = { x0: -WALL, x1: LEDGE_X + 0.3, y0: -UD - WALL, y1: GD + 0.3 };
+export const TD = 5; // top storey depth (y -UD-TD..-UD)
+export const TY = -UD - TD; // back wall of the top storey
+export const TZ = CEIL + SLAB; // top floor level
+export const TCEIL = TZ + 4.0; // top ceiling
+export const BATH_X = 3.8; // bath | bedroom split
+/** The tower's footprint: the flat, its terraces, and everything below them. */
+export const TOWER = { x0: -WALL, x1: LEDGE_X + 0.3, y0: TY - WALL, y1: GD + 0.3 };
 
 export const PAL = {
   indigo: "#26305A",
@@ -73,7 +78,7 @@ export const ROOMS: RoomDef[] = [
     name: "Study",
     hullPts: boxCorners(LOFT_X, -UD, UZ, W, 0, CEIL),
     frame: boxCorners(LOFT_X, -UD, UZ, W, 0, CEIL + 0.3),
-    lamp: [7.95, -4.35, UZ + 2.2],
+    lamp: [5.35, -4.35, UZ + 2.2],
     key: "1",
   },
   {
@@ -100,6 +105,14 @@ export const ROOMS: RoomDef[] = [
     lamp: [9.55, 1.75, 1.45],
     key: "4",
   },
+  {
+    id: "bedroom",
+    name: "Bedroom",
+    hullPts: boxCorners(0, TY, TZ, W, -UD, TCEIL),
+    frame: boxCorners(0, TY, TZ, W, -UD, TCEIL + 0.3),
+    lamp: [8.82, -9.6, TZ + 1.2],
+    key: "5",
+  },
 ];
 
 export function roomHull(r: RoomDef): P2[] {
@@ -110,5 +123,5 @@ export function roomFrame(r: RoomDef): Rect {
   return bounds(r.frame.map(iso));
 }
 
-/** The whole scene: the duplex with sky and city around it. */
-export const SCENE: Rect = { x: -5.5, y: -13.2, w: 23, h: 21.5 };
+/** The whole scene: the flat with sky and city around it. */
+export const SCENE: Rect = { x: -6, y: -19.6, w: 25.5, h: 28 };

@@ -1,7 +1,7 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
-import { CornerShade, Cyl, FloorShadow, Plant, Rug } from "../furniture";
+import { CornerShade, Cyl, FloatingStair, FloorShadow, Plant, Rug } from "../furniture";
 import { Candle, Grain, Planks, Texture } from "../detail";
 import { GD, GH, KITCHEN_X, PAL, ROOMS, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
@@ -70,33 +70,6 @@ function BackWall() {
         <Shoji w={1.0} h={3.15} />
       </Decal>
       <Box at={[X0, 0, 0]} size={[W - X0, 0.04, 0.12]} color={shade(PAL.white, -0.08)} />
-    </g>
-  );
-}
-
-function Stair() {
-  const tint = useTint();
-  const { x0, run, rise, steps, depth } = STAIR;
-  const treads = [];
-  for (let i = 0; i < steps; i++) {
-    const x = x0 + i * run;
-    const z = rise * (i + 1);
-    treads.push(<Box key={i} at={[x, 0.03, z - 0.08]} size={[run + 0.03, depth, 0.08]} color={PAL.lightOak} />);
-  }
-  // a slim steel handrail on posts
-  const railZ = 0.95;
-  const a = iso([x0 + run * 0.5, depth - 0.04, rise + railZ]);
-  const b = iso([x0 + run * (steps - 0.5), depth - 0.04, rise * steps + railZ]);
-  const posts = [1, 5, 9].map((i) => {
-    const p = iso([x0 + run * (i + 0.5), depth - 0.04, rise * (i + 1)]);
-    const q = iso([x0 + run * (i + 0.5), depth - 0.04, rise * (i + 1) + railZ]);
-    return <line key={i} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} style={{ stroke: tint(PAL.charcoal), strokeWidth: 0.035 }} />;
-  });
-  return (
-    <g>
-      {treads}
-      {posts}
-      <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} style={{ stroke: tint(PAL.charcoal), strokeWidth: 0.045, strokeLinecap: "round" }} />
     </g>
   );
 }
@@ -212,7 +185,7 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
         <Box at={[X0, 0, 0]} size={[0.2, 1.3, GH]} color={PAL.white} />
         <Clock {...glance.clock} />
         <Sideboard />
-        <Stair />
+        <FloatingStair at={[STAIR.x0, 0.03, 0]} along="x" run={STAIR.run} rise={STAIR.rise} steps={STAIR.steps} depth={STAIR.depth} />
 
         <Rug at={[5.85, 2.4, 0]} size={[3.75, 2.85]} color="#D8CDBB" stripe={PAL.indigo2} />
         <FloorShadow at={[6.05, 2.0, 0]} size={[3.1, 1.3]} h={1.2} />

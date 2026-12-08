@@ -15,12 +15,13 @@ import { TasksSheet } from "./sheets/TasksSheet";
 import { CalendarSheet } from "./sheets/CalendarSheet";
 import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
+import { NightSheet } from "./sheets/NightSheet";
 import { Glance } from "./Glance";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 
-const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "nook"];
+const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "nook", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
-const KICKER: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Home" };
+const KICKER: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Home", bedroom: "Night" };
 
 function roomFromHash(): SheetRoom | null {
   const h = window.location.hash.slice(1) as SheetRoom;
@@ -110,6 +111,10 @@ export function App() {
         return `Balcony: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
       case "hearth":
         return "Living room: settings and lamps";
+      case "bedroom":
+        return state.settings.kiosk
+          ? `Bedroom: hallway display on, dims ${state.settings.dimFrom}–${state.settings.dimTo}`
+          : "Bedroom: hallway display and quiet hours";
     }
   };
 
@@ -180,6 +185,7 @@ export function App() {
           {open === "kitchen" && <CalendarSheet now={amb.now} />}
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
+          {open === "bedroom" && <NightSheet />}
         </Sheet>
       )}
       {dimmed && <div className="dim" aria-hidden="true" />}

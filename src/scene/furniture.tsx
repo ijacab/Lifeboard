@@ -356,3 +356,56 @@ export function Paper({ x, y, w, h, color, rot = 0 }: { x: number; y: number; w:
   const tint = useTint();
   return <rect x={x} y={y} width={w} height={h} fill={tint(color)} transform={`rotate(${rot} ${x + w / 2} ${y + h / 2})`} className="decal-shape" />;
 }
+
+/**
+ * An open stair of oak treads. `along` is the way it climbs: "x" (fixed into a back wall, the
+ * treads reaching toward the viewer) or "-y" (climbing away from the viewer on a steel stringer,
+ * with a glass balustrade on its open side). `at` is the near corner of the bottom tread's footprint.
+ */
+export function FloatingStair({ at: [x0, y0, z0], along, run, rise, steps, depth, color = PAL.lightOak }: { at: P3; along: "x" | "-y"; run: number; rise: number; steps: number; depth: number; color?: string }) {
+  const light = useLight();
+  const steel = light.at([x0, y0, z0 + (rise * steps) / 2], [0.5, 0.5, 0.5])(PAL.charcoal);
+  const railZ = 0.95;
+  const line = (a: P3, b: P3, w: number, key?: number | string) => {
+    const [ax, ay] = iso(a);
+    const [bx, by] = iso(b);
+    return <line key={key} x1={ax} y1={ay} x2={bx} y2={by} style={{ stroke: steel, strokeWidth: w, strokeLinecap: "round" }} />;
+  };
+  if (along === "x") {
+    const treads = [];
+    for (let i = 0; i < steps; i++) treads.push(<Box key={i} at={[x0 + i * run, y0, z0 + rise * (i + 1) - 0.08]} size={[run + 0.03, depth, 0.08]} color={color} />);
+    const ry = y0 + depth - 0.07;
+    return (
+      <g>
+        {treads}
+        {[1, 5, 9].filter((i) => i < steps).map((i) => line([x0 + run * (i + 0.5), ry, z0 + rise * (i + 1)], [x0 + run * (i + 0.5), ry, z0 + rise * (i + 1) + railZ], 0.035, i))}
+        {line([x0 + run * 0.5, ry, z0 + rise + railZ], [x0 + run * (steps - 0.5), ry, z0 + rise * steps + railZ], 0.045)}
+      </g>
+    );
+  }
+  // climbing toward -y: far treads first
+  const treads = [];
+  for (let i = steps - 1; i >= 0; i--) {
+    const y = y0 - (i + 1) * run;
+    treads.push(<Box key={i} at={[x0, y, z0 + rise * (i + 1) - 0.08]} size={[depth, run + 0.03, 0.08]} color={color} />);
+  }
+  const xc = x0 + depth / 2;
+  const xe = x0 + depth;
+  const yTop = y0 - steps * run;
+  const glass: P3[] = [
+    [xe, y0 - run * 0.5, z0 + rise + 0.05],
+    [xe, yTop + run * 0.5, z0 + rise * steps + 0.05],
+    [xe, yTop + run * 0.5, z0 + rise * steps + railZ],
+    [xe, y0 - run * 0.5, z0 + rise + railZ],
+  ];
+  return (
+    <g>
+      {/* a folded steel stringer under the middle of the treads */}
+      <Face fill={PAL.charcoal} points={[[xc - 0.06, y0, z0], [xc - 0.06, yTop, z0 + rise * steps - 0.08], [xc - 0.06, yTop, z0 + rise * steps - 0.3], [xc - 0.06, y0 - 0.25, z0]]} />
+      {treads}
+      <Face raw fill="#CFE3EA" points={glass} opacity={0.16} className="soft" />
+      {line(glass[3], glass[2], 0.045)}
+      {line(glass[0], glass[1], 0.03)}
+    </g>
+  );
+}

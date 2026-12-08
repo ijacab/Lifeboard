@@ -80,9 +80,11 @@ describe("overrides and the cat", () => {
     expect(readOverrides("?weather=lava&time=9pm")).toEqual({ sky: undefined, time: undefined });
   });
 
-  it("sends the cat to the fire at night and in the rain", () => {
+  it("sends the cat to the sofa in the evening and the rain, and to bed late at night", () => {
     const now = new Date(2026, 11, 8, 12);
-    expect(catSpot(ambience(now, undefined, { time: "23:00", sky: "clear" })).room).toBe("hearth");
+    expect(catSpot(ambience(now, undefined, { time: "20:30", sky: "clear" })).room).toBe("hearth");
+    expect(catSpot(ambience(now, undefined, { time: "23:00", sky: "clear" })).room).toBe("bedroom");
+    expect(catSpot(ambience(now, undefined, { time: "03:00", sky: "rain" })).room).toBe("bedroom");
     expect(catSpot(ambience(now, undefined, { time: "13:00", sky: "rain" })).room).toBe("hearth");
     expect(catSpot(ambience(now, undefined, { time: "08:00", sky: "clear" })).room).toBe("kitchen");
   });

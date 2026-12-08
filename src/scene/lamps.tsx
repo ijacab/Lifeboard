@@ -80,6 +80,21 @@ export function FloorLamp({ bulb, lit, floor = 0, color = PAL.linen }: { bulb: P
   );
 }
 
+/** A bedside lamp: a round ceramic base with a neck, and a linen drum shade around the bulb. */
+export function TableLamp({ bulb, lit, table, color = PAL.linen, base = "#D9CBB8" }: { bulb: P3; lit: boolean; table: number; color?: string; base?: string }) {
+  const h = 0.34;
+  const bottom: P3 = [bulb[0], bulb[1], bulb[2] - h * 0.45];
+  return (
+    <g>
+      <Cyl at={[bulb[0], bulb[1], table]} r={0.13} h={0.04} color={shade(base, -0.15)} />
+      <Frustum at={[bulb[0], bulb[1], table + 0.04]} r0={0.15} r1={0.09} h={0.3} color={base} />
+      <Cyl at={[bulb[0], bulb[1], table + 0.34]} r={0.025} h={bottom[2] + 0.05 - table - 0.34} color={PAL.iron} />
+      <OpenShade bottom={bottom} r0={0.27} r1={0.22} h={h} color={color} lit={lit} bulb={bulb} />
+      {lit && <Bloom at={bulb} r={1.1} />}
+    </g>
+  );
+}
+
 /**
  * A pendant dome over a table, hanging from the ceiling on a cord. Closed at the top, so lit it
  * glows through the shade and spills from the rim.
