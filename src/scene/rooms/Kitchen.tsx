@@ -31,7 +31,7 @@ function FloorTiles() {
 /** A felt letter board on the wall with the next plan spelled out in white letters. */
 function LetterBoard({ next }: { next?: { when: string; title: string } }) {
   const tint = useTint();
-  const title = next ? (next.title.length > 13 ? next.title.slice(0, 12) + "…" : next.title) : "";
+  const title = next ? (next.title.length > 14 ? next.title.slice(0, 13) + "…" : next.title) : "";
   return (
     <Decal plane="y" at={[0.25, 0.02, 3.55]} size={[1.85, 1.05]}>
       <rect x={-0.06} y={-0.06} width={1.97} height={1.17} rx={0.03} fill={tint(PAL.lightOak)} />
@@ -47,12 +47,12 @@ function LetterBoard({ next }: { next?: { when: string; title: string } }) {
             <text x={0.13} y={0.36} fontSize={0.2} opacity={0.75}>
               {next.when}
             </text>
-            <text x={0.13} y={0.72} fontSize={0.27}>
+            <text x={0.13} y={0.72} fontSize={0.22}>
               {title}
             </text>
           </>
         ) : (
-          <text x={0.13} y={0.6} fontSize={0.25}>
+          <text x={0.13} y={0.6} fontSize={0.19}>
             Nothing planned
           </text>
         )}

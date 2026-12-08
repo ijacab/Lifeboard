@@ -93,7 +93,7 @@ function CityDefs({ paint }: { paint: SkyPaint }) {
       {lit(1.5, 2.0, "city-lit-mid", 5)}
       {lit(2.6, 3.4, "city-lit-near", 7)}
       <pattern id="city-glass" width={0.4} height={0.5} patternUnits="userSpaceOnUse">
-        <rect y={0.1} width={0.4} height={0.26} fill="#FFFFFF" opacity={0.13} />
+        <rect y={0.1} width={0.4} height={0.26} fill="#FFFFFF" opacity={0.07} />
       </pattern>
       <linearGradient id="city-haze" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor={paint.bottom} stopOpacity={0} />

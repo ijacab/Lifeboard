@@ -124,10 +124,10 @@ function RugWeave({ w, d, color, stripe }: { w: number; d: number; color: string
   const step = (w - 2 * b - 0.3) / n;
   for (let i = 0; i < n; i++) {
     const cx = b + 0.15 + step * (i + 0.5);
-    for (const cy of [d / 2 - 0.42, d / 2 + 0.42]) {
-      diamonds.push(<path key={`${i}-${cy}`} d={`M${cx},${cy - 0.22} L${cx + 0.16},${cy} L${cx},${cy + 0.22} L${cx - 0.16},${cy} Z`} fill={lite} opacity={0.75} />);
-      diamonds.push(<path key={`c${i}-${cy}`} d={`M${cx},${cy - 0.09} L${cx + 0.07},${cy} L${cx},${cy + 0.09} L${cx - 0.07},${cy} Z`} fill={dark} />);
-    }
+    if (i % 2 === 0) continue;
+    const cy = d / 2;
+    diamonds.push(<path key={`${i}`} d={`M${cx},${cy - 0.17} L${cx + 0.12},${cy} L${cx},${cy + 0.17} L${cx - 0.12},${cy} Z`} fill={lite} opacity={0.55} />);
+    diamonds.push(<path key={`c${i}`} d={`M${cx},${cy - 0.07} L${cx + 0.05},${cy} L${cx},${cy + 0.07} L${cx - 0.05},${cy} Z`} fill={dark} opacity={0.8} />);
   }
   const fringe = [];
   for (let u = 0.08; u < w - 0.04; u += 0.09) {
@@ -139,7 +139,8 @@ function RugWeave({ w, d, color, stripe }: { w: number; d: number; color: string
       <rect x={0.06} y={0.06} width={w - 0.12} height={d - 0.12} fill="none" stroke={dark} strokeWidth={0.05} />
       <rect x={b} y={b} width={w - 2 * b} height={d - 2 * b} fill="none" stroke={lite} strokeWidth={0.07} opacity={0.85} />
       <rect x={b + 0.1} y={b + 0.1} width={w - 2 * b - 0.2} height={d - 2 * b - 0.2} fill={mid} opacity={0.35} />
-      <line x1={b + 0.15} y1={d / 2} x2={w - b - 0.15} y2={d / 2} stroke={lite} strokeWidth={0.04} strokeDasharray="0.08 0.06" opacity={0.7} />
+      <line x1={b + 0.15} y1={d / 2 - 0.32} x2={w - b - 0.15} y2={d / 2 - 0.32} stroke={lite} strokeWidth={0.035} strokeDasharray="0.08 0.06" opacity={0.5} />
+      <line x1={b + 0.15} y1={d / 2 + 0.32} x2={w - b - 0.15} y2={d / 2 + 0.32} stroke={lite} strokeWidth={0.035} strokeDasharray="0.08 0.06" opacity={0.5} />
       {diamonds}
       <rect x={0} y={0} width={w} height={d} fill="url(#weave)" opacity={0.5} />
       <g stroke={lite} strokeWidth={0.025} opacity={0.8}>{fringe}</g>
