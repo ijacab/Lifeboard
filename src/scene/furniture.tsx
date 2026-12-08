@@ -149,41 +149,125 @@ function RugWeave({ w, d, color, stripe }: { w: number; d: number; color: string
 }
 
 export function Table({ at: [x, y, z], size: [w, d], h, color }: { at: P3; size: [number, number]; h: number; color: string }) {
-  const leg = 0.18;
-  const top = 0.16;
+  const leg = 0.13;
+  const top = 0.1;
+  const apron = 0.14;
+  const legC = shade(color, -0.1);
+  const i = 0.12;
   return (
     <g>
-      <Box at={[x + 0.1, y + 0.1, z]} size={[leg, leg, h - top]} color={shade(color, -0.1)} />
-      <Box at={[x + w - 0.1 - leg, y + 0.1, z]} size={[leg, leg, h - top]} color={shade(color, -0.1)} />
-      <Box at={[x + 0.1, y + d - 0.1 - leg, z]} size={[leg, leg, h - top]} color={shade(color, -0.1)} />
-      <Box at={[x + w - 0.1 - leg, y + d - 0.1 - leg, z]} size={[leg, leg, h - top]} color={shade(color, -0.1)} />
+      <Box at={[x + i, y + i, z]} size={[leg, leg, h - top]} color={legC} />
+      <Box at={[x + w - i - leg, y + i, z]} size={[leg, leg, h - top]} color={legC} />
+      {/* an apron rail just under the top, set back from its edge */}
+      <Box at={[x + i, y + i, z + h - top - apron]} size={[w - 2 * i, d - 2 * i, apron]} color={shade(color, -0.06)} />
+      <Box at={[x + i, y + d - i - leg, z]} size={[leg, leg, h - top]} color={legC} />
+      <Box at={[x + w - i - leg, y + d - i - leg, z]} size={[leg, leg, h - top]} color={legC} />
       <Box at={[x, y, z + h - top]} size={[w, d, top]} color={color} />
     </g>
   );
 }
 
-/** A chair. `back` names the side the backrest is on: x0/y0 are away from the viewer, x1/y1 toward. */
-export function Chair({ at: [x, y, z], back, color }: { at: P3; back: "x0" | "x1" | "y0" | "y1"; color: string }) {
-  const s = 0.9;
-  const seat = 1.0;
-  const leg = 0.14;
-  const t = 0.16;
-  const rest = {
-    x0: <Box at={[x, y, z + seat]} size={[t, s, 1.0]} color={color} />,
-    x1: <Box at={[x + s - t, y, z + seat]} size={[t, s, 1.0]} color={color} />,
-    y0: <Box at={[x, y, z + seat]} size={[s, t, 1.0]} color={color} />,
-    y1: <Box at={[x, y + s - t, z + seat]} size={[s, t, 1.0]} color={color} />,
-  }[back];
+/**
+ * A slim oak chair: tapered legs joined by stretchers, a seat with a fabric pad, and a back of two
+ * uprights, a curved top rail and slats. `back` names the side the backrest is on: x0/y0 are away
+ * from the viewer, x1/y1 toward.
+ */
+export function Chair({ at: [x, y, z], back, color, pad = PAL.linen }: { at: P3; back: "x0" | "x1" | "y0" | "y1"; color: string; pad?: string }) {
+  const s = 0.85;
+  const seat = 0.95;
+  const leg = 0.075;
+  const t = 0.07;
+  const legC = shade(color, -0.12);
+  const along = back === "y0" || back === "y1" ? "x" : "y";
+  const bx = back === "x1" ? x + s - t : x;
+  const by = back === "y1" ? y + s - t : y;
+  const top = z + seat + 0.08;
+  const H = 0.95;
+  const rest = (
+    <g>
+      {[0.28, 0.5].map((f) =>
+        along === "x" ? (
+          <Box key={f} at={[bx + s * f, by + 0.015, top]} size={[0.06, t - 0.03, H - 0.2]} color={shade(color, -0.05)} />
+        ) : (
+          <Box key={f} at={[bx + 0.015, by + s * f, top]} size={[t - 0.03, 0.06, H - 0.2]} color={shade(color, -0.05)} />
+        ),
+      )}
+      {along === "x" ? (
+        <>
+          <Box at={[bx, by, top]} size={[leg, t, H]} color={legC} />
+          <Box at={[bx + s - leg, by, top]} size={[leg, t, H]} color={legC} />
+          <Box at={[bx - 0.03, by - 0.01, top + H - 0.2]} size={[s + 0.06, t + 0.02, 0.2]} color={color} soft />
+        </>
+      ) : (
+        <>
+          <Box at={[bx, by, top]} size={[t, leg, H]} color={legC} />
+          <Box at={[bx, by + s - leg, top]} size={[t, leg, H]} color={legC} />
+          <Box at={[bx - 0.01, by - 0.03, top + H - 0.2]} size={[t + 0.02, s + 0.06, 0.2]} color={color} soft />
+        </>
+      )}
+    </g>
+  );
   const behind = back === "x0" || back === "y0";
+  const lx = [x + 0.04, x + s - leg - 0.04];
+  const ly = [y + 0.04, y + s - leg - 0.04];
   return (
     <g>
       {behind && rest}
-      <Box at={[x + 0.05, y + 0.05, z]} size={[leg, leg, seat]} color={shade(color, -0.15)} />
-      <Box at={[x + s - leg - 0.05, y + 0.05, z]} size={[leg, leg, seat]} color={shade(color, -0.15)} />
-      <Box at={[x + 0.05, y + s - leg - 0.05, z]} size={[leg, leg, seat]} color={shade(color, -0.15)} />
-      <Box at={[x + s - leg - 0.05, y + s - leg - 0.05, z]} size={[leg, leg, seat]} color={shade(color, -0.15)} />
-      <Box at={[x, y, z + seat]} size={[s, s, 0.14]} color={color} />
+      <Box at={[lx[0], ly[0], z]} size={[leg, leg, seat]} color={legC} />
+      <Box at={[lx[1], ly[0], z]} size={[leg, leg, seat]} color={legC} />
+      <Box at={[lx[0], ly[0], z + 0.3]} size={[0.03, s - 0.1, 0.05]} color={legC} />
+      <Box at={[lx[0], ly[1], z]} size={[leg, leg, seat]} color={legC} />
+      <Box at={[lx[0], ly[1] + 0.02, z + 0.3]} size={[s - 0.1, 0.03, 0.05]} color={legC} />
+      <Box at={[lx[1], ly[1], z]} size={[leg, leg, seat]} color={legC} />
+      <Box at={[lx[1] + 0.02, ly[0], z + 0.3]} size={[0.03, s - 0.1, 0.05]} color={legC} />
+      <Box at={[x, y, z + seat]} size={[s, s, 0.08]} color={color} />
+      <Cushion at={[x + 0.07, y + 0.07, z + seat + 0.08]} size={[s - 0.14, s - 0.14, 0.07]} color={pad} />
       {!behind && rest}
+    </g>
+  );
+}
+
+/**
+ * Something soft and stuffed: a rounded box whose top swells in the middle, with piping along its
+ * near edges and, if `tuft`, a button in the centre with stitched dimples around it.
+ */
+export function Cushion({ at: [x, y, z], size: [w, d, h], color, tuft, crease }: { at: P3; size: P3; color: string; tuft?: boolean; crease?: boolean }) {
+  const light = useLight();
+  const topC = light.at([x + w / 2, y + d / 2, z + h], [0, 0, 1]);
+  const frontC = light.at([x + w / 2, y + d, z + h / 2], [0, 1, 0]);
+  const inset = Math.min(w, d) * 0.2;
+  const swell: P3[] = [
+    [x + inset, y + inset, z + h],
+    [x + w - inset, y + inset, z + h],
+    [x + w - inset, y + d - inset, z + h],
+    [x + inset, y + d - inset, z + h],
+  ];
+  const A = iso([x + 0.03, y + d, z + h]);
+  const B = iso([x + w, y + d, z + h]);
+  const Cc = iso([x + w, y + 0.03, z + h]);
+  const pipe = { stroke: topC(shade(color, 0.35)), strokeWidth: Math.min(0.025, h * 0.3), opacity: 0.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const [mx, my] = iso([x + w / 2, y + d / 2, z + h]);
+  const dimple = (u: number, v: number, k: number) => {
+    const [px, py] = iso([x + w * u, y + d * v, z + h]);
+    return <circle key={k} cx={px} cy={py} r={0.018} fill={topC(shade(color, -0.3))} opacity={0.5} />;
+  };
+  return (
+    <g className="soft">
+      <Box at={[x, y, z]} size={[w, d, h]} color={color} soft />
+      <path d={`M${swell.map((p) => iso(p).join(",")).join(" L")} Z`} fill={topC(shade(color, 0.3))} opacity={0.22} style={{ stroke: topC(shade(color, 0.3)), strokeWidth: inset * 0.9, strokeLinejoin: "round", strokeOpacity: 0.22 }} />
+      <path d={`M${A[0]},${A[1]} L${B[0]},${B[1]} L${Cc[0]},${Cc[1]}`} fill="none" style={pipe} />
+      {crease && (() => {
+        const [p0, p1] = iso([x + w * 0.5, y + d, z + h * 0.92]);
+        const [q0, q1] = iso([x + w * 0.5, y + d, z + h * 0.45]);
+        return <path d={`M${p0},${p1} Q${p0 + 0.04},${(p1 + q1) / 2} ${q0},${q1}`} fill="none" style={{ stroke: frontC(shade(color, -0.3)), strokeWidth: 0.02, opacity: 0.55, strokeLinecap: "round" }} />;
+      })()}
+      {tuft && (
+        <>
+          {[[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]].map(([u, v], k) => dimple(u, v, k))}
+          <circle cx={mx} cy={my} r={0.03} fill={topC(shade(color, -0.35))} />
+          <circle cx={mx - 0.008} cy={my - 0.008} r={0.012} fill={topC(shade(color, 0.3))} />
+        </>
+      )}
     </g>
   );
 }

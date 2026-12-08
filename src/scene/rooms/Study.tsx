@@ -164,7 +164,7 @@ export function Study({ env, lit, glance, cat }: RoomProps) {
         <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
         <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={1.1} />
         <Desk lit={lit} />
-        <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.charcoal} />
+        <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
 
         {/* a floor cushion and a low side table by the glass doors */}
         <Box at={[5.3, -2.55, UZ + 0.02]} size={[0.95, 0.95, 0.16]} color={PAL.indigo2} soft />

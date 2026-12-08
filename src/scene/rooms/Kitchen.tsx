@@ -1,4 +1,5 @@
-import { Box, Decal, Face, useTint } from "../../iso/primitives";
+import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
+import { iso, type P3 } from "../../iso/projection";
 import { shade } from "../../data/color";
 import { Chair, CornerShade, Cyl, FloorShadow, Plant, Table } from "../furniture";
 import { Grain, Texture } from "../detail";
@@ -82,6 +83,22 @@ function FridgeCalendar({ month, day, weekday }: { month: string; day: string; w
   );
 }
 
+/** A slim black gooseneck tap: a round stem curving over into the sink. */
+function Tap({ at: [x, y, z] }: { at: P3 }) {
+  const steel = useLight().at([x, y, z + 0.4], [0.5, 0.5, 0.6])(PAL.charcoal);
+  const [ax, ay] = iso([x, y, z + 0.42]);
+  const [cx, cy] = iso([x, y + 0.12, z + 0.6]);
+  const [bx, by] = iso([x, y + 0.28, z + 0.32]);
+  return (
+    <g>
+      <Cyl at={[x, y, z]} r={0.045} h={0.06} color={PAL.charcoal} />
+      <Cyl at={[x, y, z + 0.06]} r={0.025} h={0.36} color={PAL.charcoal} />
+      <path d={`M${ax},${ay} Q${cx},${cy} ${bx},${by}`} fill="none" style={{ stroke: steel, strokeWidth: 0.045, strokeLinecap: "round" }} />
+      <Box at={[x + 0.03, y - 0.01, z + 0.18]} size={[0.12, 0.03, 0.03]} color={PAL.charcoal} />
+    </g>
+  );
+}
+
 function Counter() {
   const tint = useTint();
   const w = 3.45;
@@ -114,8 +131,7 @@ function Counter() {
         ))}
       </Decal>
       {/* tap */}
-      <Box at={[0.68, 0.08, TOP + 0.04]} size={[0.06, 0.06, 0.38]} color={PAL.charcoal} />
-      <Box at={[0.68, 0.08, TOP + 0.38]} size={[0.06, 0.3, 0.05]} color={PAL.charcoal} />
+      <Tap at={[0.71, 0.12, TOP + 0.04]} />
       {/* rice cooker, kettle, chopping board, utensil pot */}
       <Cyl at={[1.55, 0.45, TOP + 0.04]} r={0.24} h={0.28} color="#F1EEE8" />
       <Cyl at={[1.55, 0.45, TOP + 0.32]} r={0.2} h={0.06} color="#D9D4CC" />
@@ -133,15 +149,33 @@ function Counter() {
   );
 }
 
+/** A tall fridge: two doors with a reveal between them, recessed handles, a kick plate and a couple of magnets. */
 function Fridge() {
   const tint = useTint();
+  const w = 1.1;
+  const h = 3.6;
+  const split = 1.25;
   return (
     <g>
-      <Box at={[3.6, 0, 0]} size={[1.1, 0.85, 3.6]} color="#ECEAE6" />
-      <Decal plane="y" at={[3.6, 0.851, 3.6]} size={[1.1, 3.6]}>
-        <line x1={0} y1={1.25} x2={1.1} y2={1.25} stroke={tint("#BDBAB4")} strokeWidth={0.02} />
-        <rect x={0.08} y={1.4} width={0.04} height={0.5} rx={0.02} fill={tint("#A9A6A0")} />
-        <rect x={0.08} y={0.4} width={0.04} height={0.5} rx={0.02} fill={tint("#A9A6A0")} />
+      <Box at={[3.6, 0, 0]} size={[w, 0.85, h]} color="#ECEAE6" right="#D3D0CB" />
+      <Decal plane="y" at={[3.6, 0.851, h]} size={[w, h]}>
+        {/* the gap between the doors, and a soft sheen down the door faces */}
+        <rect x={0} y={split - 0.015} width={w} height={0.03} fill={tint("#8E8A84")} />
+        <rect className="decal-shape" x={0.62} y={0.05} width={0.22} height={h - 0.2} fill="#FFFFFF" opacity={0.09} />
+        {/* recessed pull channels along the hinge-free edge */}
+        {[
+          [split - 0.6, 0.45],
+          [split + 0.12, 0.8],
+        ].map(([y0, len]) => (
+          <g key={y0}>
+            <rect x={0.06} y={y0} width={0.06} height={len} rx={0.03} fill={tint("#9C9892")} />
+            <rect x={0.105} y={y0 + 0.03} width={0.015} height={len - 0.06} rx={0.007} fill={tint("#FFFFFF")} opacity={0.7} />
+          </g>
+        ))}
+        <rect x={0} y={h - 0.14} width={w} height={0.14} fill={tint("#4A4850")} />
+        {/* two magnets */}
+        <circle cx={0.82} cy={split + 0.45} r={0.045} fill={tint(PAL.terracotta)} />
+        <rect x={0.5} y={split + 0.7} width={0.12} height={0.08} rx={0.02} fill={tint(PAL.matcha)} />
       </Decal>
     </g>
   );
@@ -169,8 +203,10 @@ function Bench() {
   return (
     <g>
       <Box at={[1.0, 3.9, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[1.1, 4.05, 0.22]} size={[1.6, 0.08, 0.07]} color={shade(PAL.lightOak, -0.15)} />
       <Box at={[2.7, 3.9, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
       <Box at={[0.9, 3.85, 0.72]} size={[2.0, 0.5, 0.1]} color={PAL.lightOak} />
+      <Texture plane="z" at={[0.9, 3.85, 0.821]} size={[2.0, 0.5]} pattern="slats" opacity={0.25} />
     </g>
   );
 }
@@ -197,8 +233,8 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
 
         <FloorShadow at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} />
         <FloorShadow at={[0.9, 3.85, 0]} size={[2.0, 0.5]} h={0.8} />
-        <Chair at={[1.0, 1.55, 0]} back="y0" color={PAL.ash} />
-        <Chair at={[2.0, 1.55, 0]} back="y0" color={PAL.ash} />
+        <Chair at={[1.0, 1.55, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
+        <Chair at={[2.0, 1.55, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
         <Table at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} color={PAL.lightOak} />
         <Decal plane="z" at={[0.9, 2.4, 1.451]} size={[2.0, 1.2]}>
           <Grain w={2.0} h={1.2} color={PAL.lightOak} seed={5} density={0.08} />

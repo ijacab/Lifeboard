@@ -229,3 +229,80 @@ export function Planks({ x0, x1, y0, y1, z, color = PAL.oak, width = 0.55 }: { x
   );
 }
 
+
+/** Screen points around a circle standing on a wall: in the x-z plane ("y" walls) or the y-z plane ("x" walls). */
+function wallRing(plane: "x" | "y", [cx, cy, cz]: P3, r: number, n = 28): P2[] {
+  const out: P2[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const p: P3 = plane === "y" ? [cx + r * Math.cos(a), cy, cz + r * Math.sin(a)] : [cx, cy - r * Math.cos(a), cz + r * Math.sin(a)];
+    out.push(iso(p));
+  }
+  return out;
+}
+
+const path = (ps: readonly P2[]) => "M" + ps.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(" L") + " Z";
+
+/**
+ * A disc standing off a wall by `depth` (clock cases, mirrors, plates): its side band, lit from
+ * the room, and its front face. `c` is the centre on the wall's surface.
+ */
+export function WallDisc({ plane, c, r, depth, color, face }: { plane: "x" | "y"; c: P3; r: number; depth: number; color: string; face?: string }) {
+  const light = useLight();
+  const out: P3 = plane === "y" ? [c[0], c[1] + depth, c[2]] : [c[0] + depth, c[1], c[2]];
+  const side = light.at(out, plane === "y" ? [0.7, 0.3, 0.3] : [0.3, 0.7, 0.3]);
+  const front = light.at(out, plane === "y" ? [0, 1, 0] : [1, 0, 0]);
+  const band = hull([...wallRing(plane, c, r), ...wallRing(plane, out, r)]);
+  return (
+    <g>
+      <path d={path(band)} fill={side(shade(color, -0.25))} />
+      <path d={path(wallRing(plane, out, r))} fill={front(face ?? color)} />
+    </g>
+  );
+}
+
+/**
+ * A wall clock that stands off the wall: a soft shadow, the case's rim with a catch-light, a
+ * recessed dial with raised hands, and a glint on the glass. Shows the real time.
+ */
+export function WallClock({ c, r, h, m, rim = PAL.charcoal }: { c: P3; r: number; h: number; m: number; rim?: string }) {
+  const tint = useTint();
+  const depth = 0.1;
+  const ma = (m / 60) * 360;
+  const ha = ((h % 12) / 12) * 360 + m / 2;
+  const front: P3 = [c[0], c[1] + depth, c[2]];
+  const dial = r * 0.86;
+  const hand = (len: number, w: number, a: number, k: string, dark: string) => (
+    <g key={k}>
+      <line x1={r} y1={r + 0.035} x2={r} y2={r + 0.035 - len} stroke="#000" strokeOpacity={0.16} strokeWidth={w} strokeLinecap="round" transform={`rotate(${a} ${r} ${r + 0.035})`} className="decal-shape" />
+      <line x1={r} y1={r} x2={r} y2={r - len} stroke={dark} strokeWidth={w} strokeLinecap="round" transform={`rotate(${a} ${r} ${r})`} />
+    </g>
+  );
+  return (
+    <g>
+      {/* contact shadow on the wall, below and behind the case */}
+      <Decal plane="y" at={[c[0] - r, c[1] + 0.005, c[2] + r - 0.07]} size={[2 * r, 2 * r]}>
+        <circle className="decal-shape" cx={r + 0.02} cy={r + 0.06} r={r * 1.02} fill="#1E1428" opacity={0.16} />
+      </Decal>
+      <WallDisc plane="y" c={c} r={r} depth={depth} color={rim} />
+      <Decal plane="y" at={[front[0] - r, front[1] + 0.001, front[2] + r]} size={[2 * r, 2 * r]}>
+        {/* a bright edge where the rim turns toward the light */}
+        <path className="decal-shape" d={`M${r - r * 0.95 * Math.cos(0.6)},${r - r * 0.95 * Math.sin(0.6)} A${r * 0.95},${r * 0.95} 0 0 1 ${r + r * 0.95 * Math.cos(0.6)},${r - r * 0.95 * Math.sin(0.6)}`} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.018} strokeLinecap="round" />
+        <circle cx={r} cy={r} r={dial} fill={tint("#F7F3EC")} />
+        {/* the dial sits in the case: a shade along its upper rim */}
+        <path className="decal-shape" d={`M${r - dial},${r} A${dial},${dial} 0 0 1 ${r + dial},${r} A${dial},${dial * 0.82} 0 0 0 ${r - dial},${r} Z`} fill="#000" opacity={0.08} />
+        {Array.from({ length: 60 }, (_, i) => {
+          const major = i % 5 === 0;
+          if (!major && r < 0.3) return null;
+          return <rect key={i} x={r - (major ? 0.012 : 0.005)} y={r - dial + 0.03} width={major ? 0.024 : 0.01} height={i % 15 === 0 ? 0.09 : major ? 0.055 : 0.025} fill={tint(PAL.charcoal)} transform={`rotate(${i * 6} ${r} ${r})`} />;
+        })}
+        {hand(dial * 0.52, 0.045, ha, "h", tint(PAL.charcoal))}
+        {hand(dial * 0.8, 0.028, ma, "m", tint(PAL.charcoal))}
+        <circle cx={r} cy={r} r={0.035} fill={tint(PAL.terracotta)} />
+        <circle cx={r} cy={r} r={0.013} fill={tint("#F7F3EC")} />
+        {/* a glint across the glass */}
+        <path className="decal-shape" d={`M${r - dial * 0.75},${r - dial * 0.2} A${dial * 0.8},${dial * 0.8} 0 0 1 ${r + dial * 0.1},${r - dial * 0.78}`} fill="none" stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={0.035} strokeLinecap="round" />
+      </Decal>
+    </g>
+  );
+}

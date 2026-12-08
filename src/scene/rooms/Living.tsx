@@ -1,8 +1,8 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
-import { CornerShade, Cyl, FloatingStair, FloorShadow, Plant, Rug } from "../furniture";
-import { Candle, Grain, Planks, Texture } from "../detail";
+import { CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Plant, Rug } from "../furniture";
+import { Candle, Grain, Planks, Texture, WallClock } from "../detail";
 import { GD, GH, KITCHEN_X, PAL, ROOMS, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
 import { PaperLantern } from "../lamps";
@@ -16,24 +16,6 @@ export const CANDLE_AT: P3 = [8.15, 4.05, 0.85];
 
 /** The open stair: oak treads fixed into the back wall, climbing to the floor above. */
 const STAIR = { x0: 6.75, run: 0.27, rise: UZ / 13, steps: 12, depth: 0.95 };
-
-function Clock({ h, m }: { h: number; m: number }) {
-  const tint = useTint();
-  const ma = (m / 60) * 360;
-  const ha = ((h % 12) / 12) * 360 + m / 2;
-  return (
-    <Decal plane="y" at={[5.75, 0.01, 3.75]} size={[0.8, 0.8]}>
-      <circle cx={0.4} cy={0.4} r={0.42} fill={tint(PAL.charcoal)} />
-      <circle cx={0.4} cy={0.4} r={0.38} fill={tint("#F7F3EC")} />
-      {Array.from({ length: 12 }, (_, i) => (
-        <rect key={i} x={0.39} y={0.06} width={0.02} height={i % 3 === 0 ? 0.08 : 0.04} fill={tint(PAL.charcoal)} transform={`rotate(${i * 30} 0.4 0.4)`} />
-      ))}
-      <line x1={0.4} y1={0.4} x2={0.4} y2={0.2} stroke={tint(PAL.charcoal)} strokeWidth={0.04} strokeLinecap="round" transform={`rotate(${ha} 0.4 0.4)`} />
-      <line x1={0.4} y1={0.4} x2={0.4} y2={0.1} stroke={tint(PAL.charcoal)} strokeWidth={0.025} strokeLinecap="round" transform={`rotate(${ma} 0.4 0.4)`} />
-      <circle cx={0.4} cy={0.4} r={0.03} fill={tint(PAL.terracotta)} />
-    </Decal>
-  );
-}
 
 /** A shoji screen: a light timber frame, a grid of thin bars, and paper the light shows through. */
 export function Shoji({ w, h, glow = 0 }: { w: number; h: number; glow?: number }) {
@@ -114,26 +96,32 @@ function BranchSpray({ at }: { at: P3 }) {
 
 function Sofa() {
   const c = PAL.linen;
-  const legs = [[6.15, 2.05], [9.0, 2.05], [6.15, 3.15], [9.0, 3.15]];
+  const throwC = PAL.matcha;
   return (
     <g>
-      {legs.map(([x, y]) => (
-        <Box key={`${x}${y}`} at={[x, y, 0]} size={[0.08, 0.08, 0.14]} color={PAL.ash} />
-      ))}
-      {/* back, base, seat cushions, arms */}
-      <Box at={[6.05, 2.0, 0.14]} size={[3.1, 0.38, 1.05]} color={shade(c, -0.06)} soft />
-      <Box at={[6.05, 2.0, 0.14]} size={[3.1, 1.3, 0.34]} color={shade(c, -0.03)} soft />
-      <Texture plane="y" at={[6.05, 3.3, 0.48]} size={[3.1, 0.34]} pattern="fabric" />
-      <Box at={[6.05, 2.0, 0.14]} size={[0.3, 1.3, 0.66]} color={c} soft />
-      <Box at={[6.38, 2.38, 0.48]} size={[1.18, 0.9, 0.2]} color={shade(c, 0.05)} soft />
-      <Box at={[7.6, 2.38, 0.48]} size={[1.18, 0.9, 0.2]} color={shade(c, 0.05)} soft />
-      <Texture plane="z" at={[6.4, 2.4, 0.68]} size={[2.35, 0.85]} pattern="fabric" />
-      {/* cushions: indigo and mustard */}
-      <Box at={[6.5, 2.4, 0.68]} size={[0.55, 0.16, 0.5]} color={PAL.indigo2} soft />
-      <Texture plane="y" at={[6.5, 2.56, 1.18]} size={[0.55, 0.5]} pattern="weave" opacity={0.7} />
-      <Box at={[8.3, 2.4, 0.68]} size={[0.52, 0.16, 0.48]} color={PAL.honey} soft />
-      <Box at={[8.85, 2.0, 0.14]} size={[0.3, 1.3, 0.66]} color={c} soft />
-      <Texture plane="x" at={[9.15, 3.3, 0.8]} size={[1.3, 0.66]} pattern="fabric" />
+      {/* a dark oak plinth, set in so the sofa seems to float */}
+      <Box at={[6.2, 2.15, 0]} size={[2.8, 1.0, 0.1]} color={shade(PAL.oak, -0.2)} />
+      {/* frame: back and base */}
+      <Box at={[6.05, 2.0, 0.1]} size={[3.1, 0.34, 1.1]} color={shade(c, -0.07)} soft />
+      <Box at={[6.05, 2.0, 0.1]} size={[3.1, 1.3, 0.36]} color={shade(c, -0.04)} soft />
+      <Texture plane="y" at={[6.05, 3.3, 0.46]} size={[3.1, 0.36]} pattern="fabric" />
+      {/* the left arm, then the seat and back cushions it sits beside */}
+      <Box at={[6.05, 2.0, 0.1]} size={[0.32, 1.3, 0.72]} color={c} soft />
+      <Cushion at={[6.38, 2.34, 0.46]} size={[1.22, 0.95, 0.22]} color={shade(c, 0.04)} />
+      <Cushion at={[7.62, 2.34, 0.46]} size={[1.22, 0.95, 0.22]} color={shade(c, 0.04)} />
+      <Texture plane="z" at={[6.45, 2.6, 0.681]} size={[2.32, 0.64]} pattern="fabric" opacity={0.7} />
+      <Cushion at={[6.4, 2.32, 0.68]} size={[1.2, 0.3, 0.58]} color={shade(c, 0.02)} />
+      <Cushion at={[7.64, 2.32, 0.68]} size={[1.2, 0.3, 0.58]} color={shade(c, 0.02)} />
+      {/* scatter cushions: indigo and mustard */}
+      <Cushion at={[6.48, 2.64, 0.68]} size={[0.55, 0.17, 0.5]} color={PAL.indigo2} crease />
+      <Texture plane="y" at={[6.5, 2.81, 1.14]} size={[0.5, 0.42]} pattern="weave" opacity={0.5} />
+      <Cushion at={[8.22, 2.64, 0.68]} size={[0.52, 0.17, 0.48]} color={PAL.honey} crease />
+      {/* the right arm, with a knitted throw over it */}
+      <Box at={[8.83, 2.0, 0.1]} size={[0.32, 1.3, 0.72]} color={c} soft />
+      <Texture plane="x" at={[9.15, 3.3, 0.8]} size={[1.3, 0.7]} pattern="fabric" />
+      <Box at={[8.8, 2.45, 0.8]} size={[0.38, 0.6, 0.06]} color={throwC} soft />
+      <Face fill={throwC} points={[[9.18, 2.45, 0.86], [9.18, 3.05, 0.86], [9.18, 3.0, 0.3], [9.18, 2.5, 0.22]]} round={0.03} />
+      <Texture plane="x" at={[9.185, 3.05, 0.86]} size={[0.6, 0.6]} pattern="knit" opacity={0.6} />
     </g>
   );
 }
@@ -165,13 +153,8 @@ function LowTable() {
   );
 }
 
-function Zabuton({ at: [x, y, z], color }: { at: P3; color: string }) {
-  return (
-    <g>
-      <Box at={[x, y, z]} size={[0.78, 0.78, 0.13]} color={color} soft />
-      <Texture plane="z" at={[x + 0.04, y + 0.04, z + 0.13]} size={[0.7, 0.7]} pattern="weave" opacity={0.6} />
-    </g>
-  );
+function Zabuton({ at, color }: { at: P3; color: string }) {
+  return <Cushion at={at} size={[0.78, 0.78, 0.14]} color={color} tuft />;
 }
 
 export function Living({ env, lit, glance, cat }: RoomProps) {
@@ -183,7 +166,7 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
         <BackWall />
         <CornerShade x0={X0} x1={W} y0={0} y1={GD} z={0} h={GH} left={false} />
         <Box at={[X0, 0, 0]} size={[0.2, 1.3, GH]} color={PAL.white} />
-        <Clock {...glance.clock} />
+        <WallClock c={[6.15, 0.01, 3.35]} r={0.42} h={glance.clock.h} m={glance.clock.m} />
         <Sideboard />
         <FloatingStair at={[STAIR.x0, 0.03, 0]} along="x" run={STAIR.run} rise={STAIR.rise} steps={STAIR.steps} depth={STAIR.depth} />
 

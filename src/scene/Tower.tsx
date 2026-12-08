@@ -4,7 +4,7 @@ import { skyPaint, sunProgress, type SkyPaint } from "../data/daylight";
 import { mix, shade } from "../data/color";
 import { Box, Decal, Face, useTint } from "../iso/primitives";
 import { iso, type P3 } from "../iso/projection";
-import { Cyl, Plant } from "./furniture";
+import { Cushion, Cyl, Frustum, Plant } from "./furniture";
 import { Bamboo, Texture } from "./detail";
 import { CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TCEIL, TOWER, TY, TZ, UD, UZ, W, WALL } from "./geometry";
 
@@ -286,12 +286,37 @@ export function GlassRail({ from, len, axis, h = 1.1 }: { from: P3; len: number;
   const [x, y, z] = from;
   const end: P3 = axis === "x" ? [x + len, y, z] : [x, y + len, z];
   const pts: P3[] = [from, end, [end[0], end[1], z + h], [x, y, z + h]];
+  const n = Math.max(1, Math.round(Math.abs(len) / 1.4));
+  const posts = Array.from({ length: n + 1 }, (_, i) => (len * i) / n).map((t) => (t === len ? t - Math.sign(len) * 0.05 : t));
   return (
     <g>
       <Face raw fill="#BFD9E3" points={pts} opacity={0.22} className="soft" />
       <Face raw fill="#FFFFFF" points={[[x, y, z + h * 0.55], [end[0], end[1], z + h * 0.55], [end[0], end[1], z + h * 0.62], [x, y, z + h * 0.62]]} opacity={0.12} className="soft" />
-      <Box at={axis === "x" ? [x, y - 0.04, z + h] : [x - 0.04, y, z + h]} size={axis === "x" ? [len, 0.08, 0.06] : [0.08, len, 0.06]} color={PAL.charcoal} />
       <Box at={axis === "x" ? [x, y - 0.04, z] : [x - 0.04, y, z]} size={axis === "x" ? [len, 0.08, 0.08] : [0.08, len, 0.08]} color={PAL.charcoal} />
+      {/* slim posts holding the panes, then the handrail on top */}
+      {posts.map((t) => (
+        <Box key={t} at={axis === "x" ? [x + t - 0.025, y - 0.025, z + 0.08] : [x - 0.025, y + t - 0.025, z + 0.08]} size={[0.05, 0.05, h - 0.08]} color={PAL.charcoal} />
+      ))}
+      <Box at={axis === "x" ? [x, y - 0.045, z + h] : [x - 0.045, y, z + h]} size={axis === "x" ? [len, 0.09, 0.05] : [0.09, len, 0.05]} color="#9C9A97" top="#D9D6D0" />
+    </g>
+  );
+}
+
+/** A low teak lounge chair with thick outdoor cushions, its back to the plinth wall. */
+function LoungeChair({ at: [x, y, z] }: { at: P3 }) {
+  const teak = "#9A6B45";
+  const s = 1.05;
+  return (
+    <g>
+      <Box at={[x, y, z]} size={[s, 0.12, 0.95]} color={shade(teak, -0.05)} />
+      <Box at={[x, y, z]} size={[0.1, s, 0.32]} color={teak} />
+      <Box at={[x - 0.02, y, z + 0.32]} size={[0.14, s, 0.05]} color={shade(teak, 0.1)} />
+      <Box at={[x + 0.1, y + 0.12, z + 0.16]} size={[s - 0.2, s - 0.12, 0.08]} color={shade(teak, 0.05)} />
+      <Cushion at={[x + 0.12, y + 0.12, z + 0.68]} size={[s - 0.24, 0.22, 0.5]} color="#E6DED2" />
+      <Cushion at={[x + 0.1, y + 0.14, z + 0.24]} size={[s - 0.2, s - 0.16, 0.18]} color="#E6DED2" />
+      <Cushion at={[x + 0.3, y + 0.32, z + 0.42]} size={[0.42, 0.14, 0.34]} color={PAL.terracotta} crease />
+      <Box at={[x + s - 0.1, y, z]} size={[0.1, s, 0.32]} color={teak} />
+      <Box at={[x + s - 0.12, y, z + 0.32]} size={[0.14, s, 0.05]} color={shade(teak, 0.1)} />
     </g>
   );
 }
@@ -310,7 +335,10 @@ function LowerTerrace() {
       <Bamboo at={[W + 0.9, 0.55, z + 0.55]} h={2.6} seed={3} />
       <Bamboo at={[W + 2.5, 0.55, z + 0.55]} h={3.1} seed={5} />
       <Plant at={[x1 - 0.7, 0.7, z]} scale={0.95} pot={PAL.terracotta} />
-      <Cyl at={[W + 2.6, 2.9, z]} r={0.36} h={0.6} color={PAL.concrete} />
+      <LoungeChair at={[W + 1.6, 2.3, z]} />
+      {/* a glazed ceramic garden stool, used as a side table */}
+      <Frustum at={[W + 2.95, 3.0, z]} r0={0.26} r1={0.3} h={0.5} color="#5F8C8A" />
+      <Cyl at={[W + 2.95, 3.0, z + 0.5]} r={0.07} h={0.1} color="#EDE6DA" />
       <GlassRail from={[x1, 0, z]} len={GD} axis="y" />
       <GlassRail from={[W, GD, z]} len={x1 - W} axis="x" />
     </g>
