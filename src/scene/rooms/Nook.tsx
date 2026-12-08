@@ -1,8 +1,8 @@
-import { Box, Face } from "../../iso/primitives";
+import { Box, Face, useLight } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import type { P3 } from "../../iso/projection";
-import { Blob, Cyl, FloorShadow, Plant } from "../furniture";
-import { Bamboo, Texture } from "../detail";
+import { hull, iso, type P2, type P3 } from "../../iso/projection";
+import { Cushion, Cyl, FloorShadow, Plant, ringPts } from "../furniture";
+import { Bamboo, Texture, rnd } from "../detail";
 import { LEDGE_X, PAL, TOWER, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
 import { StoneLantern } from "../lamps";
@@ -19,10 +19,46 @@ function Bench() {
   const y = -4.5;
   return (
     <g>
-      <Box at={[x + 0.1, y + 0.15, UZ]} size={[0.2, 0.5, 0.72]} color={PAL.concrete} />
-      <Box at={[x + 1.7, y + 0.15, UZ]} size={[0.2, 0.5, 0.72]} color={PAL.concrete} />
-      <Box at={[x, y, UZ + 0.72]} size={[2.0, 0.8, 0.13]} color={PAL.ash} />
-      <Box at={[x + 0.2, y + 0.1, UZ + 0.85]} size={[0.6, 0.6, 0.1]} color={PAL.indigo2} soft />
+      <Box at={[x + 0.1, y + 0.15, UZ]} size={[0.24, 0.5, 0.72]} color={PAL.concrete} />
+      <Box at={[x + 1.66, y + 0.15, UZ]} size={[0.24, 0.5, 0.72]} color={PAL.concrete} />
+      <Box at={[x, y, UZ + 0.72]} size={[2.0, 0.8, 0.12]} color={PAL.ash} />
+      <Texture plane="z" at={[x, y, UZ + 0.841]} size={[2.0, 0.8]} pattern="slats" opacity={0.55} />
+      <Cushion at={[x + 0.18, y + 0.1, UZ + 0.84]} size={[0.62, 0.62, 0.1]} color={PAL.indigo2} tuft />
+    </g>
+  );
+}
+
+/**
+ * A garden rock: an irregular boulder with a lit crown, a shaded flank, a patch of moss, a shadow
+ * at its foot, and rings raked in the gravel around it.
+ */
+function Rock({ at, r, h, seed, color = "#B9B2A8" }: { at: P3; r: number; h: number; seed: number; color?: string }) {
+  const light = useLight();
+  const rand = rnd(seed);
+  const n = 9;
+  const jit = Array.from({ length: n }, () => 0.75 + rand() * 0.4);
+  const ring = (z: number, k: number): P2[] =>
+    jit.map((j, i) => {
+      const a = (i / n) * Math.PI * 2 + seed;
+      return iso([at[0] + Math.cos(a) * r * j * k, at[1] + Math.sin(a) * r * j * k, z]);
+    });
+  const base = ring(at[2], 1);
+  const crown = ring(at[2] + h, 0.55);
+  const shape = hull([...base, ...crown]);
+  const top = light.at([at[0], at[1], at[2] + h], [0.3, 0.3, 0.9]);
+  const side = light.at([at[0], at[1], at[2] + h / 2], [0.6, 0.6, 0.2]);
+  const d = (ps: P2[]) => "M" + ps.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(" L") + " Z";
+  const [cx, cy] = iso([at[0], at[1], at[2] + h * 0.75]);
+  return (
+    <g>
+      {[1.5, 1.9].map((k) => (
+        <path key={k} className="soft" d={d(ringPts(at, r * k, 0, Math.PI * 2, 28))} fill="none" style={{ stroke: "#FFFFFF", strokeOpacity: 0.35, strokeWidth: 0.025 }} />
+      ))}
+      <ellipse className="soft" cx={iso(at)[0] + 0.06} cy={iso(at)[1] + 0.04} rx={r * 1.45} ry={r * 0.75} fill="#1E1428" opacity={0.22} />
+      <path d={d(shape)} fill={side(shade(color, -0.25))} />
+      <path d={d(hull([...crown, ...ring(at[2] + h * 0.45, 0.9).slice(4, 9)]))} fill={top(color)} />
+      <ellipse cx={cx - r * 0.25} cy={cy - h * 0.15} rx={r * 0.35} ry={r * 0.16} fill={top("#FFFFFF")} opacity={0.18} className="soft" />
+      <ellipse cx={cx + r * 0.3} cy={cy + h * 0.1} rx={r * 0.3} ry={r * 0.14} fill={top(PAL.moss)} opacity={0.75} className="soft" />
     </g>
   );
 }
@@ -39,8 +75,8 @@ function GravelGarden() {
       <Box at={[x0 - 0.08, y0 - 0.08, UZ]} size={[x1 - x0 + 0.16, y1 - y0 + 0.16, 0.05]} color={PAL.concrete} />
       <Face fill="#DAD6CE" points={[[x0, y0, z + 0.03], [x1, y0, z + 0.03], [x1, y1, z + 0.03], [x0, y1, z + 0.03]]} />
       <Texture plane="z" at={[x0, y0, z + 0.035]} size={[x1 - x0, y1 - y0]} pattern="gravel" />
-      <Blob at={[12.75, -1.85, z + 0.2]} r={0.32} sy={0.6} color="#C2BCB4" />
-      <Blob at={[13.55, -1.05, z + 0.15]} r={0.22} sy={0.6} color="#CFC9C1" />
+      <Rock at={[12.75, -1.85, z + 0.035]} r={0.36} h={0.38} seed={3} />
+      <Rock at={[13.6, -1.0, z + 0.035]} r={0.24} h={0.24} seed={7} color="#C6BFB5" />
       <Plant at={[13.85, -2.25, z]} scale={0.55} pot={PAL.charcoal} leaf={shade(PAL.moss, -0.15)} />
     </g>
   );

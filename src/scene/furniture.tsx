@@ -100,20 +100,20 @@ export function Blob({ at, r, color, raw, sy = 0.85 }: { at: P3; r: number; colo
   return <ellipse className="soft" cx={x} cy={y} rx={r} ry={r * sy} fill={raw ? color : light.at(at, [0.4, 0.5, 0.75])(color)} />;
 }
 
-export function Rug({ at: [x, y, z], size: [w, d], color, stripe }: { at: P3; size: [number, number]; color: string; stripe?: string }) {
+export function Rug({ at: [x, y, z], size: [w, d], color, stripe, plain }: { at: P3; size: [number, number]; color: string; stripe?: string; plain?: boolean }) {
   const lift = z + 0.02;
   const s2 = stripe ?? shade(color, 0.35);
   return (
     <g className="soft">
       <Face fill={color} points={[[x, y, lift], [x + w, y, lift], [x + w, y + d, lift], [x, y + d, lift]]} />
       <Decal plane="z" at={[x, y, lift]} size={[w, d]}>
-        <RugWeave w={w} d={d} color={color} stripe={s2} />
+        <RugWeave w={w} d={d} color={color} stripe={s2} plain={plain} />
       </Decal>
     </g>
   );
 }
 
-function RugWeave({ w, d, color, stripe }: { w: number; d: number; color: string; stripe: string }) {
+function RugWeave({ w, d, color, stripe, plain }: { w: number; d: number; color: string; stripe: string; plain?: boolean }) {
   const tint = useTint();
   const dark = tint(shade(color, -0.3));
   const lite = tint(stripe);
@@ -139,9 +139,15 @@ function RugWeave({ w, d, color, stripe }: { w: number; d: number; color: string
       <rect x={0.06} y={0.06} width={w - 0.12} height={d - 0.12} fill="none" stroke={dark} strokeWidth={0.05} />
       <rect x={b} y={b} width={w - 2 * b} height={d - 2 * b} fill="none" stroke={lite} strokeWidth={0.07} opacity={0.85} />
       <rect x={b + 0.1} y={b + 0.1} width={w - 2 * b - 0.2} height={d - 2 * b - 0.2} fill={mid} opacity={0.35} />
-      <line x1={b + 0.15} y1={d / 2 - 0.32} x2={w - b - 0.15} y2={d / 2 - 0.32} stroke={lite} strokeWidth={0.035} strokeDasharray="0.08 0.06" opacity={0.5} />
-      <line x1={b + 0.15} y1={d / 2 + 0.32} x2={w - b - 0.15} y2={d / 2 + 0.32} stroke={lite} strokeWidth={0.035} strokeDasharray="0.08 0.06" opacity={0.5} />
-      {diamonds}
+      {plain ? (
+        <rect x={b + 0.2} y={b + 0.2} width={w - 2 * b - 0.4} height={d - 2 * b - 0.4} fill="none" stroke={lite} strokeWidth={0.02} opacity={0.5} />
+      ) : (
+        <>
+          <line x1={b + 0.15} y1={d / 2 - 0.32} x2={w - b - 0.15} y2={d / 2 - 0.32} stroke={lite} strokeWidth={0.035} strokeDasharray="0.08 0.06" opacity={0.5} />
+          <line x1={b + 0.15} y1={d / 2 + 0.32} x2={w - b - 0.15} y2={d / 2 + 0.32} stroke={lite} strokeWidth={0.035} strokeDasharray="0.08 0.06" opacity={0.5} />
+          {diamonds}
+        </>
+      )}
       <rect x={0} y={0} width={w} height={d} fill="url(#weave)" opacity={0.5} />
       <g stroke={lite} strokeWidth={0.025} opacity={0.8}>{fringe}</g>
     </g>

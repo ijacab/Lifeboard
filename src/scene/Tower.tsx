@@ -379,7 +379,7 @@ export function RoofDeck({ amb }: { amb: Ambience }) {
   return (
     <g>
       <Face fill="#BDB8B1" points={[[W, y0, z], [x1, y0, z], [x1, -UD, z], [W, -UD, z]]} />
-      <Texture plane="z" at={[W, y0, z + 0.003]} size={[x1 - W, -UD - y0]} pattern="gravel" opacity={0.8} />
+      <Texture plane="z" at={[W, y0, z + 0.003]} size={[x1 - W, -UD - y0]} pattern="gravel" opacity={0.4} />
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <Box key={i} at={[W + 0.35 + i * 0.72, -6.3, z]} size={[0.6, 0.6, 0.04]} color={shade(conc, 0.1)} />
       ))}

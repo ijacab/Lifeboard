@@ -1,6 +1,6 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Books, Chair, CornerShade, Cyl, FloatingStair, FloorShadow, Paper, Plant, Rug, Table } from "../furniture";
+import { Books, Chair, CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Paper, Plant, Rug, Table } from "../furniture";
 import { Grain, Planks } from "../detail";
 import { CEIL, LOFT_X, PAL, ROOMS, TZ, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
@@ -23,8 +23,9 @@ function Pinboard({ open }: { open: number }) {
   const tint = useTint();
   const shown = Math.min(open, 9);
   return (
-    <Decal plane="y" at={[4.7, Y0 + 0.01, UZ + 3.95]} size={[2.35, 1.45]}>
-      <rect x={-0.05} y={-0.05} width={2.45} height={1.55} rx={0.03} fill={tint(PAL.lightOak)} />
+    <>
+    <Box at={[4.64, Y0, UZ + 3.95 - 1.51]} size={[2.47, 0.06, 1.57]} color={PAL.lightOak} />
+    <Decal plane="y" at={[4.7, Y0 + 0.061, UZ + 3.95]} size={[2.35, 1.45]}>
       <rect width={2.35} height={1.45} fill={tint("#D9CDB8")} />
       <rect className="decal-shape" width={2.35} height={1.45} fill="url(#weave)" opacity={0.35} />
       {Array.from({ length: shown }, (_, i) => {
@@ -38,7 +39,9 @@ function Pinboard({ open }: { open: number }) {
               <line x1={cx + 0.06} y1={cy + 0.14} x2={cx + 0.31} y2={cy + 0.14} />
               <line x1={cx + 0.06} y1={cy + 0.22} x2={cx + 0.25} y2={cy + 0.22} />
             </g>
+            <circle cx={cx + 0.205} cy={cy + 0.06} r={0.03} fill="#000" opacity={0.18} className="decal-shape" />
             <circle cx={cx + 0.19} cy={cy + 0.04} r={0.03} fill={tint(PAL.terracotta)} />
+            <circle cx={cx + 0.18} cy={cy + 0.03} r={0.01} fill="#fff" opacity={0.6} className="decal-shape" />
           </g>
         );
       })}
@@ -61,6 +64,23 @@ function Pinboard({ open }: { open: number }) {
         )}
       </g>
     </Decal>
+    </>
+  );
+}
+
+/** A tatami mat's woven rush and its dark cloth border, in decal units. */
+function TatamiEdge({ s }: { s: number }) {
+  const tint = useTint();
+  const lines = [];
+  for (let v = 0.05; v < s; v += 0.05) lines.push(<line key={v} x1={0.08} y1={v} x2={s - 0.08} y2={v} />);
+  return (
+    <g>
+      <g className="decal-shape" stroke="#000" strokeOpacity={0.08} strokeWidth={0.01}>
+        {lines}
+      </g>
+      <rect x={0} y={0} width={0.08} height={s} fill={tint("#2F3A4E")} />
+      <rect x={s - 0.08} y={0} width={0.08} height={s} fill={tint("#2F3A4E")} />
+    </g>
   );
 }
 
@@ -101,11 +121,22 @@ function Desk({ lit }: { lit: boolean }) {
       {/* a monitor, keyboard, notebook, mug and a small bonsai */}
       <Box at={[x + 1.05, Y0 + 0.25, z]} size={[0.3, 0.2, 0.05]} color={PAL.charcoal} />
       <Box at={[x + 1.16, Y0 + 0.3, z + 0.05]} size={[0.06, 0.06, 0.35]} color={PAL.charcoal} />
-      <Box at={[x + 0.7, Y0 + 0.36, z + 0.3]} size={[1.05, 0.06, 0.62]} color={PAL.charcoal} />
-      <Decal plane="y" at={[x + 0.74, Y0 + 0.421, z + 0.88]} size={[0.97, 0.54]}>
-        <rect width={0.97} height={0.54} fill={lit ? "#2E4A66" : tint("#1D2430")} />
-        {lit && <rect x={0.08} y={0.08} width={0.5} height={0.04} fill="#9EC3E6" opacity={0.8} />}
-        {lit && <rect x={0.08} y={0.17} width={0.7} height={0.03} fill="#9EC3E6" opacity={0.5} />}
+      <Box at={[x + 0.7, Y0 + 0.36, z + 0.3]} size={[1.05, 0.04, 0.62]} color={shade(PAL.charcoal, 0.15)} />
+      <Decal plane="y" at={[x + 0.72, Y0 + 0.401, z + 0.9]} size={[1.01, 0.58]}>
+        <rect width={1.01} height={0.58} rx={0.01} fill={tint("#151820")} />
+        <rect x={0.025} y={0.025} width={0.96} height={0.5} fill={lit ? "#2E4A66" : tint("#1D2430")} />
+        {lit ? (
+          <g className="decal-shape">
+            <rect x={0.025} y={0.025} width={0.96} height={0.07} fill="#4A6A8A" />
+            <rect x={0.08} y={0.14} width={0.28} height={0.32} fill="#3C5A7A" />
+            <rect x={0.42} y={0.14} width={0.48} height={0.035} fill="#9EC3E6" opacity={0.8} />
+            <rect x={0.42} y={0.22} width={0.4} height={0.03} fill="#9EC3E6" opacity={0.5} />
+            <rect x={0.42} y={0.29} width={0.44} height={0.03} fill="#9EC3E6" opacity={0.5} />
+          </g>
+        ) : (
+          <path className="decal-shape" d="M0.1,0.5 L0.45,0.03 L0.6,0.03 L0.25,0.5 Z" fill="#fff" opacity={0.06} />
+        )}
+        <circle cx={0.505} cy={0.555} r={0.008} fill={lit ? "#9EE6B0" : tint("#555")} />
       </Decal>
       <Box at={[x + 0.8, Y0 + 0.62, z]} size={[0.8, 0.26, 0.03]} color="#E8E4DD" />
       <Cyl at={[x + 1.95, Y0 + 0.75, z]} r={0.08} h={0.14} color={PAL.terracotta} />
@@ -160,15 +191,18 @@ export function Study({ env, lit, glance, cat }: RoomProps) {
         <Pinboard open={glance.openTasks} />
         <Bookcase />
 
-        <Rug at={[5.4, -3.55, UZ]} size={[3.4, 2.8]} color="#D8CDBB" stripe={PAL.terracotta} />
+        <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />
         <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
         <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={1.1} />
         <Desk lit={lit} />
         <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
 
         {/* a floor cushion and a low side table by the glass doors */}
-        <Box at={[5.3, -2.55, UZ + 0.02]} size={[0.95, 0.95, 0.16]} color={PAL.indigo2} soft />
-        <Box at={[5.4, -2.45, UZ + 0.18]} size={[0.75, 0.75, 0.08]} color={shade(PAL.indigo2, 0.1)} soft />
+        <Box at={[5.15, -2.7, UZ + 0.02]} size={[1.25, 1.25, 0.06]} color="#C9BD8E" />
+        <Decal plane="z" at={[5.15, -2.7, UZ + 0.081]} size={[1.25, 1.25]}>
+          <TatamiEdge s={1.25} />
+        </Decal>
+        <Cushion at={[5.35, -2.5, UZ + 0.08]} size={[0.88, 0.88, 0.18]} color={PAL.indigo2} tuft />
         <Cyl at={[6.6, -1.85, UZ]} r={0.3} h={0.5} color={PAL.ash} />
         <Cyl at={[6.6, -1.85, UZ + 0.5]} r={0.08} h={0.1} color="#E7E1D6" />
         {cat}

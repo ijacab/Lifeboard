@@ -171,7 +171,7 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <CornerShade x0={X0} x1={W} y0={TY} y1={Y1} z={TZ} h={H} left={false} />
         <GlassWall />
 
-        <Rug at={[5.2, -8.6, TZ]} size={[3.8, 3.2]} color="#DCD3C4" stripe={PAL.indigo2} />
+        <Rug at={[5.2, -8.6, TZ]} size={[3.8, 3.2]} color="#DCD3C4" stripe={PAL.indigo2} plain />
         <Nightstand x={4.7} />
         <Cyl at={[5.2, TY + 0.4, TZ + 0.55]} r={0.09} h={0.32} color={PAL.charcoal} />
         <BedsideClock {...glance.clock} at={[4.75, TY + 0.55, TZ + 0.55]} />
