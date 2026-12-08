@@ -100,9 +100,10 @@ body {
   font-family: var(--hand);
 }
 
-.lamp-glow {
-  transition: opacity 0.8s;
+/* glare right around a lit bulb, as a camera sees it */
+.bloom {
   mix-blend-mode: screen;
+  pointer-events: none;
 }
 
 .star {

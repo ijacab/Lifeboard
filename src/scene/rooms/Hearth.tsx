@@ -1,19 +1,23 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Books, Cyl, Plant, Rug, Shade, Table } from "../furniture";
-import { GD, GH, KITCHEN_X, PAL, ROOMS, W, roomHull } from "../geometry";
+import type { P3 } from "../../iso/projection";
+import { Books, CornerShade, Cyl, FloorShadow, Plant, Rug, Shade, Table } from "../furniture";
+import { GD, GH, KITCHEN_X, PAL, ROOMS, W } from "../geometry";
 import { RoomLight } from "../light";
 import type { RoomProps } from "../types";
 
 const room = ROOMS.find((r) => r.id === "hearth")!;
 const X0 = KITCHEN_X;
 
+/** The stove's fire, which lights the room too. */
+export const FIRE_AT: P3 = [7.5, 1.45, 0.75];
+
 export function Planks({ x0, x1, y0, y1, z }: { x0: number; x1: number; y0: number; y1: number; z: number }) {
   const tint = useTint();
   const lines = [];
   for (let y = y0 + 0.55; y < y1; y += 0.55) lines.push(<line key={y} x1={0} y1={y - y0} x2={x1 - x0} y2={y - y0} />);
   return (
-    <Decal plane="z" at={[x0, y0, z]}>
+    <Decal plane="z" at={[x0, y0, z]} size={[x1 - x0, y1 - y0]}>
       <g stroke={tint(PAL.plum)} strokeWidth={0.025} opacity={0.35}>
         {lines}
       </g>
@@ -26,7 +30,7 @@ function Clock({ h, m }: { h: number; m: number }) {
   const ma = (m / 60) * 360;
   const ha = ((h % 12) / 12) * 360 + m / 2;
   return (
-    <Decal plane="y" at={[5.95, 0, 3.85]}>
+    <Decal plane="y" at={[5.95, 0, 3.85]} size={[1, 1]}>
       <circle cx={0.5} cy={0.5} r={0.52} fill={tint(PAL.walnut)} />
       <circle cx={0.5} cy={0.5} r={0.43} fill={tint(PAL.cream)} />
       {[0, 90, 180, 270].map((a) => (
@@ -45,7 +49,7 @@ function Stove() {
     <g>
       <Box at={[6.45, 0, 0]} size={[2.1, 1.95, 0.12]} color={PAL.stone} />
       <Box at={[6.95, 0.35, 0.12]} size={[1.15, 1.0, 1.2]} color={PAL.iron} />
-      <Decal plane="y" at={[6.95, 1.35, 1.32]}>
+      <Decal plane="y" at={[6.95, 1.35, 1.32]} size={[1.15, 1]}>
         <rect x={0.22} y={0.28} width={0.7} height={0.55} rx={0.08} fill={tint("#2A2532")} />
         <g className="fire">
           <rect x={0.3} y={0.36} width={0.54} height={0.4} rx={0.06} fill="#F59A3E" />
@@ -98,7 +102,7 @@ function Radio() {
     <g>
       <Table at={[5.65, 2.35, 0]} size={[0.85, 0.85]} h={1.0} color={PAL.oak} />
       <Box at={[5.74, 2.5, 1.0]} size={[0.68, 0.48, 0.46]} color={PAL.walnut} />
-      <Decal plane="y" at={[5.74, 2.98, 1.46]}>
+      <Decal plane="y" at={[5.74, 2.98, 1.46]} size={[0.68, 0.46]}>
         <rect x={0.07} y={0.08} width={0.32} height={0.3} rx={0.04} fill={tint(PAL.cream)} opacity={0.85} />
         <circle cx={0.53} cy={0.23} r={0.08} fill={tint(PAL.honey)} />
       </Decal>
@@ -106,14 +110,15 @@ function Radio() {
   );
 }
 
-export function Hearth({ amb, lit, glance, cat }: RoomProps) {
+export function Hearth({ env, lit, glance, cat }: RoomProps) {
   return (
-    <RoomLight dark={amb.dark} lit={lit} lamp={room.lamp} hull={roomHull(room)}>
+    <RoomLight env={env} center={[7.6, 2.75, 1.5]}>
       <g className="room" data-room="hearth">
         <Face fill={PAL.oak} points={[[X0, 0, 0], [W, 0, 0], [W, GD, 0], [X0, GD, 0]]} />
         <Planks x0={X0} x1={W} y0={0} y1={GD} z={0} />
         <Face fill={shade(PAL.sage, 0.12)} points={[[X0, 0, 0], [W, 0, 0], [W, 0, GH], [X0, 0, GH]]} />
         <Face fill={shade(PAL.walnut, 0.15)} points={[[X0, 0, 0], [W, 0, 0], [W, 0, 1.0], [X0, 0, 1.0]]} />
+        <CornerShade x0={X0} x1={W} y0={0} y1={GD} z={0} h={GH} left={false} />
         <Box at={[X0, 0, 0]} size={[0.2, 1.3, GH]} color={PAL.plaster} />
 
         <Clock {...glance.clock} />
@@ -124,6 +129,10 @@ export function Hearth({ amb, lit, glance, cat }: RoomProps) {
         <Bookcase />
 
         <Rug at={[6.1, 2.1, 0]} size={[3.0, 2.7]} color={PAL.teal} stripe={PAL.cream} />
+        <FloorShadow at={[5.65, 2.35, 0]} size={[0.85, 0.85]} h={1.46} />
+        <FloorShadow at={[6.75, 2.2, 0.02]} size={[1.1, 1.1]} h={0.2} />
+        <FloorShadow at={[8.25, 2.3, 0]} size={[1.3, 1.3]} h={1.8} />
+        <FloorShadow at={[9.23, 1.33, 0]} size={[0.52, 0.52]} h={0.3} />
         <Radio />
         <Cyl at={[7.3, 2.75, 0]} r={0.55} h={0.2} color={shade(PAL.rose, -0.1)} top={PAL.cream} />
         {cat}

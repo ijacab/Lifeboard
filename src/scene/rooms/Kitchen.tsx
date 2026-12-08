@@ -1,7 +1,7 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Chair, Cyl, Plant, Rug, Shade, Table, WallShelf } from "../furniture";
-import { GD, GH, KITCHEN_X, PAL, ROOMS, roomHull } from "../geometry";
+import { Chair, CornerShade, Cyl, FloorShadow, Plant, Rug, Shade, Table, WallShelf } from "../furniture";
+import { GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
 import { RoomLight } from "../light";
 import { WindowView } from "../WindowView";
 import type { RoomProps } from "../types";
@@ -9,26 +9,27 @@ import type { RoomProps } from "../types";
 const room = ROOMS.find((r) => r.id === "kitchen")!;
 const X1 = KITCHEN_X;
 
+/** Checkerboard tiles, each a real floor face so it picks up the lamp's falloff. */
 function Tiles() {
-  const tint = useTint();
   const cells = [];
   const n = 0.65;
   for (let i = 0; i * n < X1; i++)
     for (let j = 0; j * n < GD; j++)
-      if ((i + j) % 2 === 0)
-        cells.push(<rect key={`${i}-${j}`} x={i * n} y={j * n} width={Math.min(n, X1 - i * n)} height={Math.min(n, GD - j * n)} />);
-  return (
-    <Decal plane="z" at={[0, 0, 0]}>
-      <g fill={tint("#B8A9BD")} className="decal-shape">{cells}</g>
-    </Decal>
-  );
+      if ((i + j) % 2 === 0) {
+        const x0 = i * n;
+        const y0 = j * n;
+        const x1 = Math.min(X1, x0 + n);
+        const y1 = Math.min(GD, y0 + n);
+        cells.push(<Face key={`${i}-${j}`} fill="#B8A9BD" points={[[x0, y0, 0.002], [x1, y0, 0.002], [x1, y1, 0.002], [x0, y1, 0.002]]} />);
+      }
+  return <g className="soft">{cells}</g>;
 }
 
 function Chalkboard({ next }: { next?: { when: string; title: string } }) {
   const tint = useTint();
   const title = next ? (next.title.length > 15 ? next.title.slice(0, 14) + "…" : next.title) : "";
   return (
-    <Decal plane="x" at={[0, 3.45, 3.55]}>
+    <Decal plane="x" at={[0, 3.45, 3.55]} size={[2.2, 1.35]}>
       <rect x={-0.1} y={-0.1} width={2.4} height={1.55} rx={0.04} fill={tint(PAL.walnut)} />
       <rect width={2.2} height={1.35} fill={tint("#2E3B3B")} />
       <g className="chalk" fill={tint("#EEEAF3")}>
@@ -55,7 +56,7 @@ function Chalkboard({ next }: { next?: { when: string; title: string } }) {
 function WallCalendar({ month, day, weekday }: { month: string; day: string; weekday: string }) {
   const tint = useTint();
   return (
-    <Decal plane="y" at={[3.45, 0, 3.75]}>
+    <Decal plane="y" at={[3.45, 0, 3.75]} size={[1.25, 1.6]}>
       <line x1={0.62} y1={-0.25} x2={0.62} y2={0} stroke={tint(PAL.plum)} strokeWidth={0.03} />
       <rect width={1.25} height={1.6} fill={tint("#F6F1F8")} />
       <rect width={1.25} height={0.38} fill={tint(PAL.rose)} />
@@ -77,7 +78,7 @@ function Counter() {
   return (
     <g>
       <Box at={[0, 0, 0]} size={[3.0, 1.1, 1.42]} color={PAL.cream} />
-      <Decal plane="y" at={[0, 1.1, 1.42]}>
+      <Decal plane="y" at={[0, 1.1, 1.42]} size={[3, 1.4]}>
         <g fill="none" stroke={tint(shade(PAL.cream, -0.2))} strokeWidth={0.04}>
           <rect x={0.12} y={0.15} width={0.82} height={1.12} />
           <rect x={1.08} y={0.15} width={0.82} height={1.12} />
@@ -100,9 +101,9 @@ function Counter() {
   );
 }
 
-export function Kitchen({ amb, lit, glance, cat }: RoomProps) {
+export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
   return (
-    <RoomLight dark={amb.dark} lit={lit} lamp={room.lamp} hull={roomHull(room)}>
+    <RoomLight env={env} center={[2.6, 2.75, 1.5]}>
       <g className="room" data-room="kitchen">
         <Face fill="#D6C9D6" points={[[0, 0, 0], [X1, 0, 0], [X1, GD, 0], [0, GD, 0]]} />
         <Tiles />
@@ -113,8 +114,9 @@ export function Kitchen({ amb, lit, glance, cat }: RoomProps) {
         <Face fill={PAL.plaster} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, GH], [0, 0, GH]]} />
         <Face fill={PAL.sage} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, 1.3], [0, 0, 1.3]]} />
         <Face fill={shade(PAL.sage, 0.25)} points={[[0, 0, 1.42], [3.0, 0, 1.42], [3.0, 0, 2.25], [0, 0, 2.25]]} />
+        <CornerShade x0={0} x1={X1} y0={0} y1={GD} z={0} h={GH} />
 
-        <Decal plane="x" at={[0, 5.15, 3.65]}>
+        <Decal plane="x" at={[0, 5.15, 3.65]} size={[1.2, 1.55]}>
           <WindowView amb={amb} w={1.2} h={1.55} />
         </Decal>
         <Chalkboard next={glance.nextEvent} />
@@ -130,6 +132,10 @@ export function Kitchen({ amb, lit, glance, cat }: RoomProps) {
         <Counter />
 
         <Rug at={[1.5, 1.9, 0]} size={[3.1, 2.6]} color={PAL.rose} stripe={PAL.cream} />
+        <FloorShadow at={[2.05, 2.3, 0]} size={[1.8, 1.3]} h={1.45} />
+        <FloorShadow at={[0.95, 2.45, 0]} size={[0.9, 0.9]} h={1.1} />
+        <FloorShadow at={[2.5, 3.75, 0]} size={[0.9, 0.9]} h={1.1} />
+        <FloorShadow at={[4.3, 4.6, 0]} size={[0.6, 0.6]} h={0.6} />
         <Chair at={[0.95, 2.45, 0]} back="x0" color={PAL.walnut} />
         {cat}
         <Table at={[2.05, 2.3, 0]} size={[1.8, 1.3]} h={1.45} color={PAL.oak} />

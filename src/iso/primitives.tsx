@@ -1,19 +1,46 @@
-import { createContext, useContext, type ReactNode, type SVGProps } from "react";
+import { createContext, useContext, useId, type ReactNode, type SVGProps } from "react";
 import { planeMatrix, pts, type P3 } from "./projection";
 import { shade } from "../data/color";
+import { UNLIT, type Lighting } from "../scene/lighting";
 
-/** Maps a material color to how it looks under the room's current light. */
-export const LightCtx = createContext<(hex: string) => string>((c) => c);
+/** The light falling on whatever is drawn inside. */
+export const LightCtx = createContext<Lighting>(UNLIT);
 
-export function useTint() {
+export function useLight(): Lighting {
   return useContext(LightCtx);
+}
+
+/** Colour under the light at the current anchor (a room's middle, or a decal's). */
+export function useTint() {
+  return useContext(LightCtx).tint;
+}
+
+/** A safe id for SVG references. */
+export function useSvgId(prefix: string): string {
+  return prefix + useId().replace(/[^a-zA-Z0-9_-]/g, "");
 }
 
 type PolyProps = Omit<SVGProps<SVGPolygonElement>, "points" | "fill">;
 
 export function Face({ points, fill, raw, ...rest }: { points: P3[]; fill: string; raw?: boolean } & PolyProps) {
-  const tint = useTint();
-  return <polygon points={pts(...points)} fill={raw ? fill : tint(fill)} {...rest} />;
+  const light = useLight();
+  const id = useSvgId("f");
+  if (raw) return <polygon points={pts(...points)} fill={fill} {...rest} />;
+  const f = light.face(fill, points);
+  if (!f.gradient) return <polygon points={pts(...points)} fill={f.fill} {...rest} />;
+  const g = f.gradient;
+  return (
+    <>
+      <defs>
+        <radialGradient id={id} gradientUnits="userSpaceOnUse" cx={g.cx} cy={g.cy} r={g.r} gradientTransform={g.transform}>
+          {g.stops.map((s) => (
+            <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+          ))}
+        </radialGradient>
+      </defs>
+      <polygon points={pts(...points)} fill={`url(#${id})`} {...rest} />
+    </>
+  );
 }
 
 export interface BoxProps {
@@ -52,7 +79,25 @@ export function Box({ at: [x, y, z], size: [w, d, h], color, top, left, right, s
   );
 }
 
-/** Flat 2D drawing placed on a wall or floor. Units inside are world units. */
-export function Decal({ plane, at, children }: { plane: "x" | "y" | "z"; at: P3; children: ReactNode }) {
-  return <g transform={planeMatrix(plane, at)}>{children}</g>;
+/** World point of a decal-local (u, v), matching planeMatrix(). */
+export function decalPoint(plane: "x" | "y" | "z", [x, y, z]: P3, u: number, v: number): P3 {
+  if (plane === "z") return [x + u, y + v, z];
+  if (plane === "y") return [x + u, y, z - v];
+  return [x, y - u, z - v];
+}
+
+const NORMAL: Record<"x" | "y" | "z", P3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+
+/**
+ * Flat 2D drawing placed on a wall or floor. Units inside are world units. Its contents are lit
+ * as they would be at the decal's middle (`size` is its width and height, for finding that middle).
+ */
+export function Decal({ plane, at, size = [1, 1], children }: { plane: "x" | "y" | "z"; at: P3; size?: [number, number]; children: ReactNode }) {
+  const light = useLight();
+  const mid = decalPoint(plane, at, size[0] / 2, size[1] / 2);
+  return (
+    <LightCtx.Provider value={light.anchored(mid, NORMAL[plane])}>
+      <g transform={planeMatrix(plane, at)}>{children}</g>
+    </LightCtx.Provider>
+  );
 }

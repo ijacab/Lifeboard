@@ -1,7 +1,7 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Blob, Books, Chair, Cyl, Paper, Plant, Rug, Shade, Table } from "../furniture";
-import { EAVE, LOFT_X, PAL, ROOMS, UD, UZ, W, roomHull } from "../geometry";
+import { Blob, Books, Chair, CornerShade, Cyl, FloorShadow, Paper, Plant, Rug, Shade, Table } from "../furniture";
+import { EAVE, LOFT_X, PAL, ROOMS, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
 import { WindowView } from "../WindowView";
 import { Planks } from "./Hearth";
@@ -19,7 +19,7 @@ function Corkboard({ open }: { open: number }) {
   const tint = useTint();
   const shown = Math.min(open, 9);
   return (
-    <Decal plane="y" at={[5.0, Y0, UZ + 3.95]}>
+    <Decal plane="y" at={[5.0, Y0, UZ + 3.95]} size={[2.5, 1.5]}>
       <rect x={-0.08} y={-0.08} width={2.66} height={1.66} rx={0.04} fill={tint(PAL.walnut)} />
       <rect width={2.5} height={1.5} fill={tint("#C8A27A")} />
       {Array.from({ length: shown }, (_, i) => {
@@ -97,9 +97,9 @@ function LowShelf() {
   );
 }
 
-export function Study({ amb, lit, glance, cat }: RoomProps) {
+export function Study({ amb, env, lit, glance, cat }: RoomProps) {
   return (
-    <RoomLight dark={amb.dark} lit={lit} lamp={room.lamp} hull={roomHull(room)}>
+    <RoomLight env={env} center={[7.3, -2.5, UZ + 1.5]}>
       <g className="room" data-room="study">
         <Face fill={PAL.pine} points={[[X0, Y0, UZ], [W, Y0, UZ], [W, 0, UZ], [X0, 0, UZ]]} />
         <Planks x0={X0} x1={W} y0={Y0} y1={0} z={UZ} />
@@ -107,14 +107,18 @@ export function Study({ amb, lit, glance, cat }: RoomProps) {
         <Face fill={PAL.lilac} points={[[X0, Y0, UZ], [W, Y0, UZ], [W, Y0, EAVE], [X0, Y0, EAVE]]} />
         <Face fill={shade(PAL.walnut, 0.2)} points={[[X0, Y0, UZ], [W, Y0, UZ], [W, Y0, UZ + 1.0], [X0, Y0, UZ + 1.0]]} />
         <Face fill={PAL.walnut} points={[[X0, Y0, UZ + 1.0], [W, Y0, UZ + 1.0], [W, Y0, UZ + 1.1], [X0, Y0, UZ + 1.1]]} />
+        <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
         <Box at={[X0, Y0, UZ]} size={[0.2, 1.3, H]} color={PAL.plaster} />
 
-        <Decal plane="y" at={[7.95, Y0, UZ + 3.75]}>
+        <Decal plane="y" at={[7.95, Y0, UZ + 3.75]} size={[1.5, 1.75]}>
           <WindowView amb={amb} w={1.5} h={1.75} />
         </Decal>
         <Corkboard open={glance.openTasks} />
 
         <Rug at={[5.1, -3.3, UZ]} size={[3.8, 2.7]} color={PAL.sage} stripe={PAL.cream} />
+        <FloorShadow at={[4.95, -4.95, UZ]} size={[2.4, 1.05]} h={1.45} />
+        <FloorShadow at={[5.7, -3.85, UZ]} size={[0.9, 0.9]} h={1.1} />
+        <FloorShadow at={[8.3, -2.85, UZ]} size={[1.3, 1.3]} h={0.9} />
         <Desk lit={lit} />
         <Chair at={[5.7, -3.85, UZ]} back="y1" color={PAL.walnut} />
         <LowShelf />

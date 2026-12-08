@@ -1,30 +1,28 @@
-import { Box, Decal, Face, useTint } from "../../iso/primitives";
+import { Box, Face } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { boxCorners, hull, iso, type P3 } from "../../iso/projection";
-import { Blob, Cyl, Plant } from "../furniture";
+import type { P3 } from "../../iso/projection";
+import { Blob, Cyl, FloorShadow, Plant } from "../furniture";
 import { LEDGE_X, PAL, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
 import type { RoomProps } from "../types";
 
 /** The garden ledge beside the upper storey: a bench under a lantern, for sitting. */
 export const NOOK_LAMP: P3 = [12.55, -0.75, UZ + 2.45];
-const NOOK_HULL = hull(boxCorners(W, -UD, UZ, LEDGE_X, 0, UZ + 3).map(iso));
 
+/** Flagstones, each a real face so the lantern's light falls across them. */
 function Flagstones() {
-  const tint = useTint();
   const stones = [];
+  const x0 = W + 0.15;
+  const y0 = -UD + 0.3;
+  const z = UZ + 0.02;
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 8; j++) {
       const w = 0.48 + ((i * 7 + j * 3) % 3) * 0.04;
-      stones.push(<rect key={`${i}-${j}`} x={i * 0.55 + 0.03} y={j * 0.55 + 0.03} width={w} height={0.48} rx={0.06} />);
+      const x = x0 + i * 0.55 + 0.03;
+      const y = y0 + j * 0.55 + 0.03;
+      stones.push(<Face key={`${i}-${j}`} fill={shade(PAL.stone, 0.18)} points={[[x, y, z], [x + w, y, z], [x + w, y + 0.48, z], [x, y + 0.48, z]]} />);
     }
-  return (
-    <Decal plane="z" at={[W + 0.15, -UD + 0.3, UZ + 0.02]}>
-      <g fill={tint(shade(PAL.stone, 0.18))} className="decal-shape">
-        {stones}
-      </g>
-    </Decal>
-  );
+  return <g className="soft">{stones}</g>;
 }
 
 function Bench() {
@@ -56,12 +54,14 @@ function Lantern({ lit }: { lit: boolean }) {
   );
 }
 
-export function Nook({ amb, lit, cat }: Omit<RoomProps, "glance">) {
+export function Nook({ env, lit, cat }: Omit<RoomProps, "glance">) {
   return (
-    <RoomLight dark={amb.dark} lit={lit} lamp={[NOOK_LAMP[0], NOOK_LAMP[1] + 0.35, NOOK_LAMP[2]]} hull={NOOK_HULL}>
+    <RoomLight env={env} center={[11.5, -2.5, UZ + 1]}>
       <g className="room" data-room="nook">
         <Face fill={shade(PAL.stone, 0.05)} points={[[W + 0.1, -UD + 0.25, UZ + 0.01], [LEDGE_X - 0.2, -UD + 0.25, UZ + 0.01], [LEDGE_X - 0.2, -0.15, UZ + 0.01], [W + 0.1, -0.15, UZ + 0.01]]} />
         <Flagstones />
+        <FloorShadow at={[10.55, -4.55, UZ + 0.02]} size={[2.0, 0.8]} h={1.6} />
+        <FloorShadow at={[11.2, -3.0, UZ + 0.02]} size={[0.8, 0.8]} h={0.8} />
         <Plant at={[12.6, -4.6, UZ]} scale={0.9} pot={PAL.brick} leaf={PAL.moss} />
         <Bench />
         {cat}

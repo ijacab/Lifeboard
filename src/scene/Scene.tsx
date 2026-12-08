@@ -2,15 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import type { Ambience } from "../data/environment";
 import type { RoomId, SheetRoom } from "../data/types";
 import { LightCtx } from "../iso/primitives";
-import { iso, pts2, type Rect } from "../iso/projection";
+import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
 import { Backdrop, FrontGarden, Grounds, GroundShell, Railing, RoofBack, RoofFront, UpperShell } from "./Exterior";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
-import { exteriorTint } from "./light";
+import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
 import { Attic } from "./rooms/Attic";
-import { Hearth } from "./rooms/Hearth";
+import { FIRE_AT, Hearth } from "./rooms/Hearth";
 import { Kitchen } from "./rooms/Kitchen";
 import { NOOK_LAMP, Nook } from "./rooms/Nook";
 import { Study } from "./rooms/Study";
@@ -53,6 +53,32 @@ function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
 
 function reducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** How bright each lamp is, and how its shade throws the light. */
+const LAMPS: Record<RoomId, { power: number; kind: LightKind }> = {
+  kitchen: { power: 8, kind: "shade" },
+  hearth: { power: 8, kind: "shade" },
+  study: { power: 1.8, kind: "desk" },
+  attic: { power: 14, kind: "shade" },
+  nook: { power: 3.2, kind: "omni" },
+};
+
+function lampAt(room: RoomId): P3 {
+  return room === "nook" ? NOOK_LAMP : ROOMS.find((r) => r.id === room)!.lamp;
+}
+
+/** Sky light plus every lamp that is on, and the fire. Outside, the lamps reach out more weakly through the open rooms. */
+export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>): { inside: LightEnv; outside: LightEnv } {
+  const ambient = ambientFor(amb.phase, amb.sky);
+  const lamps: Light[] = (Object.keys(LAMPS) as RoomId[])
+    .filter((r) => lit[r])
+    .map((r) => ({ at: lampAt(r), color: LAMP_WARM, ...LAMPS[r] }));
+  const fire: Light = { at: FIRE_AT, color: FIRE_GLOW, power: 0.25 + amb.dark * 1.1, kind: "omni" };
+  return {
+    inside: { ambient, lights: [...lamps, fire] },
+    outside: { ambient, lights: lamps.map((l) => ({ ...l, power: l.power * 0.45 })) },
+  };
 }
 
 /** Overview frame: the whole scene on wide screens, the cottage itself on tall narrow ones. */
@@ -101,7 +127,9 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
   const spot = catSpot(amb);
   const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} />;
   const catIn = (room: string) => (spot.room === room ? cat : null);
-  const ext = exteriorTint(amb.dark);
+  const litKey = (Object.keys(lit) as RoomId[]).map((r) => (lit[r] ? 1 : 0)).join("");
+  const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit), [amb.phase, amb.sky, amb.dark, litKey]);
+  const ext = useMemo(() => makeLighting(outside, [5, 3, 0]), [outside]);
   const [catX, catY] = iso(spot.at);
 
   const press = (fn: () => void) => (e: KeyboardEvent) => {
@@ -123,24 +151,48 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
         onClick={() => open && onClose()}
       >
         <rect x={-200} y={-200} width={400} height={400} fill="transparent" />
+        <defs>
+          {/* soft darkening in corners and under furniture */}
+          <linearGradient id="ao-t" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1E1428" stopOpacity={0.34} />
+            <stop offset="1" stopColor="#1E1428" stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id="ao-b" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stopColor="#1E1428" stopOpacity={0.3} />
+            <stop offset="1" stopColor="#1E1428" stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id="ao-l" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#1E1428" stopOpacity={0.3} />
+            <stop offset="1" stopColor="#1E1428" stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id="ao-r" x1="1" y1="0" x2="0" y2="0">
+            <stop offset="0" stopColor="#1E1428" stopOpacity={0.3} />
+            <stop offset="1" stopColor="#1E1428" stopOpacity={0} />
+          </linearGradient>
+          <radialGradient id="floor-shadow">
+            <stop offset="0" stopColor="#1E1428" stopOpacity={0.42} />
+            <stop offset="0.55" stopColor="#1E1428" stopOpacity={0.26} />
+            <stop offset="1" stopColor="#1E1428" stopOpacity={0} />
+          </radialGradient>
+        </defs>
         <LightCtx.Provider value={ext}>
           <Backdrop amb={amb} />
           <Grounds amb={amb} />
           <RoofBack amb={amb} />
           <UpperShell />
         </LightCtx.Provider>
-        <Attic amb={amb} lit={lit.attic} glance={glance} cat={null} />
-        <Study amb={amb} lit={lit.study} glance={glance} cat={catIn("study")} />
+        <Attic amb={amb} env={env} lit={lit.attic} glance={glance} cat={null} />
+        <Study amb={amb} env={env} lit={lit.study} glance={glance} cat={catIn("study")} />
         <LightCtx.Provider value={ext}>
           <RoofFront amb={amb} />
         </LightCtx.Provider>
-        <Nook amb={amb} lit={lit.nook} cat={catIn("nook")} />
+        <Nook amb={amb} env={env} lit={lit.nook} cat={catIn("nook")} />
         <LightCtx.Provider value={ext}>
           <Railing />
           <GroundShell />
         </LightCtx.Provider>
-        <Kitchen amb={amb} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
-        <Hearth amb={amb} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
+        <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
+        <Hearth amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
         <LightCtx.Provider value={ext}>
           <FrontGarden amb={amb} />
         </LightCtx.Provider>

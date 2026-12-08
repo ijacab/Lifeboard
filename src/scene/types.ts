@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Ambience } from "../data/environment";
+import type { LightEnv } from "./lighting";
 
 /** Facts the scene shows at a glance. */
 export interface Glance {
@@ -14,6 +15,8 @@ export interface Glance {
 
 export interface RoomProps {
   amb: Ambience;
+  /** Sky light and every lamp that is on. */
+  env: LightEnv;
   lit: boolean;
   glance: Glance;
   cat: ReactNode;

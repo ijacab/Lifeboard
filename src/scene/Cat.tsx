@@ -1,4 +1,4 @@
-import { useTint } from "../iso/primitives";
+import { useLight } from "../iso/primitives";
 import { iso, type P3 } from "../iso/projection";
 
 export type CatPose = "sleep" | "sit";
@@ -9,7 +9,7 @@ const CHEST = "#EDE3D6";
 
 /** The resident cat, drawn flat at a world point. Faces left. */
 export function Cat({ at, pose, happy }: { at: P3; pose: CatPose; happy?: boolean }) {
-  const tint = useTint();
+  const tint = useLight().at(at, [0.4, 0.6, 0.7]);
   const [x, y] = iso(at);
   const fur = tint(FUR);
   const dark = tint(FUR_DARK);
