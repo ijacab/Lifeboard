@@ -1126,3 +1126,17 @@ kbd {
     opacity: 0.35;
   }
 }
+
+/* aircraft warning lights on the tallest towers */
+.scene .beacon {
+  animation: beacon 2s steps(1, end) infinite;
+}
+
+@keyframes beacon {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}

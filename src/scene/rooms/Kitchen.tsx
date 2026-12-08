@@ -1,6 +1,7 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { Chair, CornerShade, Cyl, FloorShadow, Plant, Rug, Table, WallShelf } from "../furniture";
+import { Chair, CornerShade, Cyl, FloorShadow, Plant, Table } from "../furniture";
+import { Grain, Texture } from "../detail";
 import { GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
 import { RoomLight } from "../light";
 import { Pendant } from "../lamps";
@@ -9,95 +10,167 @@ import type { RoomProps } from "../types";
 
 const room = ROOMS.find((r) => r.id === "kitchen")!;
 const X1 = KITCHEN_X;
+const TOP = 1.42; // worktop height
 
-/** Checkerboard tiles, each a real floor face so it picks up the lamp's falloff. */
-function Tiles() {
-  const cells = [];
-  const n = 0.65;
-  for (let i = 0; i * n < X1; i++)
-    for (let j = 0; j * n < GD; j++)
-      if ((i + j) % 2 === 0) {
-        const x0 = i * n;
-        const y0 = j * n;
-        const x1 = Math.min(X1, x0 + n);
-        const y1 = Math.min(GD, y0 + n);
-        cells.push(<Face key={`${i}-${j}`} fill="#B8A9BD" points={[[x0, y0, 0.002], [x1, y0, 0.002], [x1, y1, 0.002], [x0, y1, 0.002]]} />);
-      }
-  return <g className="soft">{cells}</g>;
-}
-
-function Chalkboard({ next }: { next?: { when: string; title: string } }) {
+/** Large pale stone floor tiles, drawn as a grid of joints over the floor face. */
+function FloorTiles() {
   const tint = useTint();
-  const title = next ? (next.title.length > 15 ? next.title.slice(0, 14) + "…" : next.title) : "";
+  const lines = [];
+  const n = 0.9;
+  for (let u = n; u < X1; u += n) lines.push(<line key={`u${u}`} x1={u} y1={0} x2={u} y2={GD} />);
+  for (let v = n; v < GD; v += n) lines.push(<line key={`v${v}`} x1={0} y1={v} x2={X1} y2={v} />);
   return (
-    <Decal plane="x" at={[0, 3.45, 3.55]} size={[2.2, 1.35]}>
-      <rect x={-0.1} y={-0.1} width={2.4} height={1.55} rx={0.04} fill={tint(PAL.walnut)} />
-      <rect width={2.2} height={1.35} fill={tint("#2E3B3B")} />
-      <g className="chalk" fill={tint("#EEEAF3")}>
-        {next ? (
-          <>
-            <text x={0.15} y={0.42} fontSize={0.27} opacity={0.75}>
-              {next.when}
-            </text>
-            <text x={0.15} y={0.95} fontSize={0.36}>
-              {title}
-            </text>
-          </>
-        ) : (
-          <text x={0.15} y={0.78} fontSize={0.32}>
-            Nothing planned
-          </text>
-        )}
+    <Decal plane="z" at={[0, 0, 0.002]} size={[X1, GD]}>
+      <g className="decal-shape" stroke={tint("#9F978E")} strokeWidth={0.025} opacity={0.6}>
+        {lines}
       </g>
-      <rect x={0.15} y={1.38} width={0.3} height={0.07} fill={tint("#F2F0F5")} />
     </Decal>
   );
 }
 
-function WallCalendar({ month, day, weekday }: { month: string; day: string; weekday: string }) {
+/** A felt letter board on the wall with the next plan spelled out in white letters. */
+function LetterBoard({ next }: { next?: { when: string; title: string } }) {
+  const tint = useTint();
+  const title = next ? (next.title.length > 13 ? next.title.slice(0, 12) + "…" : next.title) : "";
+  return (
+    <Decal plane="y" at={[0.25, 0.02, 3.55]} size={[1.85, 1.05]}>
+      <rect x={-0.06} y={-0.06} width={1.97} height={1.17} rx={0.03} fill={tint(PAL.lightOak)} />
+      <rect width={1.85} height={1.05} fill={tint("#24232A")} />
+      <g className="decal-shape" stroke="#000" strokeOpacity={0.25} strokeWidth={0.008}>
+        {[0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((y) => (
+          <line key={y} x1={0} y1={y} x2={1.85} y2={y} />
+        ))}
+      </g>
+      <g className="chalk letters" fill={tint("#F4F1EA")}>
+        {next ? (
+          <>
+            <text x={0.13} y={0.36} fontSize={0.2} opacity={0.75}>
+              {next.when}
+            </text>
+            <text x={0.13} y={0.72} fontSize={0.27}>
+              {title}
+            </text>
+          </>
+        ) : (
+          <text x={0.13} y={0.6} fontSize={0.25}>
+            Nothing planned
+          </text>
+        )}
+      </g>
+    </Decal>
+  );
+}
+
+/** Today's date on a little calendar pad stuck to the fridge door. */
+function FridgeCalendar({ month, day, weekday }: { month: string; day: string; weekday: string }) {
   const tint = useTint();
   return (
-    <Decal plane="y" at={[3.45, 0, 3.75]} size={[1.25, 1.6]}>
-      <line x1={0.62} y1={-0.25} x2={0.62} y2={0} stroke={tint(PAL.plum)} strokeWidth={0.03} />
-      <rect width={1.25} height={1.6} fill={tint("#F6F1F8")} />
-      <rect width={1.25} height={0.38} fill={tint(PAL.rose)} />
-      <text className="chalk" x={0.62} y={0.29} fontSize={0.24} textAnchor="middle" fill={tint("#FFFFFF")}>
+    <Decal plane="y" at={[3.78, 0.86, 3.0]} size={[0.78, 1.0]}>
+      <rect width={0.78} height={1.0} fill={tint("#FBF8F2")} />
+      <rect width={0.78} height={0.24} fill={tint(PAL.terracotta)} />
+      <text className="chalk" x={0.39} y={0.18} fontSize={0.15} textAnchor="middle" fill={tint("#FFFFFF")}>
         {month}
       </text>
-      <text className="chalk" x={0.62} y={1.2} fontSize={0.72} fontWeight={600} textAnchor="middle" fill={tint(PAL.plum)}>
+      <text className="chalk" x={0.39} y={0.74} fontSize={0.44} fontWeight={600} textAnchor="middle" fill={tint(PAL.charcoal)}>
         {day}
       </text>
-      <text className="chalk" x={0.62} y={1.48} fontSize={0.18} textAnchor="middle" fill={tint(PAL.plum)} opacity={0.7}>
+      <text className="chalk" x={0.39} y={0.92} fontSize={0.11} textAnchor="middle" fill={tint(PAL.charcoal)} opacity={0.7}>
         {weekday}
       </text>
+      <circle cx={0.39} cy={-0.03} r={0.05} fill={tint(PAL.indigo2)} />
     </Decal>
   );
 }
 
 function Counter() {
   const tint = useTint();
+  const w = 3.45;
   return (
     <g>
-      <Box at={[0, 0, 0]} size={[3.0, 1.1, 1.42]} color={PAL.cream} />
-      <Decal plane="y" at={[0, 1.1, 1.42]} size={[3, 1.4]}>
-        <g fill="none" stroke={tint(shade(PAL.cream, -0.2))} strokeWidth={0.04}>
-          <rect x={0.12} y={0.15} width={0.82} height={1.12} />
-          <rect x={1.08} y={0.15} width={0.82} height={1.12} />
-          <rect x={2.04} y={0.15} width={0.82} height={0.5} />
-          <rect x={2.04} y={0.75} width={0.82} height={0.52} />
+      {/* splashback of small white tiles */}
+      <Face fill="#F2EFEA" points={[[0, 0.01, TOP], [w, 0.01, TOP], [w, 0.01, 2.45], [0, 0.01, 2.45]]} />
+      <Texture plane="y" at={[0, 0.015, 2.45]} size={[w, 2.45 - TOP]} pattern="tile" />
+      {/* handleless oak base units on a recessed plinth */}
+      <Box at={[0, 0.05, 0]} size={[w, 0.9, 0.12]} color={PAL.charcoal} />
+      <Box at={[0, 0, 0.12]} size={[w, 1.0, TOP - 0.16]} color={PAL.lightOak} />
+      <Decal plane="y" at={[0, 1.0, TOP - 0.04]} size={[w, TOP - 0.16]}>
+        <Grain w={w} h={TOP - 0.16} color={PAL.lightOak} seed={17} along="v" density={0.1} />
+        <g className="decal-shape" stroke={tint(shade(PAL.lightOak, -0.4))} strokeWidth={0.02}>
+          {[0.86, 1.72, 2.58].map((u) => (
+            <line key={u} x1={u} y1={0} x2={u} y2={TOP - 0.16} />
+          ))}
+          <line x1={2.58} y1={0.55} x2={w} y2={0.55} />
         </g>
-        <g fill={tint(PAL.walnut)}>
-          <circle cx={0.84} cy={0.7} r={0.05} />
-          <circle cx={1.18} cy={0.7} r={0.05} />
-          <rect x={2.3} y={0.36} width={0.3} height={0.06} />
-          <rect x={2.3} y={0.98} width={0.3} height={0.06} />
+        <rect className="decal-shape" x={0} y={0} width={w} height={0.05} fill={tint(shade(PAL.lightOak, -0.35))} />
+      </Decal>
+      {/* pale stone worktop with a sink and a hob */}
+      <Box at={[-0.02, -0.02, TOP - 0.04]} size={[w + 0.04, 1.06, 0.08]} color="#E7E3DC" />
+      <Decal plane="z" at={[0, 0, TOP + 0.041]} size={[w, 1.0]}>
+        <rect x={0.3} y={0.2} width={0.85} height={0.55} rx={0.06} fill={tint("#B9B6B2")} />
+        <rect x={0.36} y={0.26} width={0.73} height={0.43} rx={0.05} fill={tint("#A3A09C")} />
+        <rect x={2.0} y={0.15} width={1.0} height={0.7} rx={0.04} fill={tint("#1E1D22")} />
+        {[[2.25, 0.35], [2.75, 0.35], [2.25, 0.65], [2.75, 0.65]].map(([cx, cy]) => (
+          <circle key={`${cx}${cy}`} cx={cx} cy={cy} r={0.13} fill="none" stroke={tint("#4A4852")} strokeWidth={0.015} />
+        ))}
+      </Decal>
+      {/* tap */}
+      <Box at={[0.68, 0.08, TOP + 0.04]} size={[0.06, 0.06, 0.38]} color={PAL.charcoal} />
+      <Box at={[0.68, 0.08, TOP + 0.38]} size={[0.06, 0.3, 0.05]} color={PAL.charcoal} />
+      {/* rice cooker, kettle, chopping board, utensil pot */}
+      <Cyl at={[1.55, 0.45, TOP + 0.04]} r={0.24} h={0.28} color="#F1EEE8" />
+      <Cyl at={[1.55, 0.45, TOP + 0.32]} r={0.2} h={0.06} color="#D9D4CC" />
+      <Cyl at={[2.75, 0.5, TOP + 0.04]} r={0.13} h={0.26} color={PAL.charcoal} />
+      <Box at={[2.6, 0.47, TOP + 0.22]} size={[0.1, 0.05, 0.05]} color={PAL.charcoal} />
+      <Box at={[3.0, 0.08, TOP + 0.04]} size={[0.38, 0.06, 0.55]} color={PAL.ash} />
+      <Cyl at={[0.15 + 0.1, 0.5, TOP + 0.04]} r={0.09} h={0.22} color={PAL.terracotta} />
+      {/* open shelf with bowls and jars */}
+      <Box at={[2.2, 0, 2.95]} size={[1.25, 0.4, 0.06]} color={PAL.lightOak} />
+      <Cyl at={[2.45, 0.2, 3.01]} r={0.13} h={0.1} color="#E9E2D6" />
+      <Cyl at={[2.45, 0.2, 3.11]} r={0.13} h={0.1} color={PAL.indigo2} />
+      <Cyl at={[2.85, 0.2, 3.01]} r={0.1} h={0.3} color="#D9CDB4" top={PAL.ash} />
+      <Cyl at={[3.18, 0.2, 3.01]} r={0.1} h={0.24} color={PAL.matcha} top={PAL.ash} />
+    </g>
+  );
+}
+
+function Fridge() {
+  const tint = useTint();
+  return (
+    <g>
+      <Box at={[3.6, 0, 0]} size={[1.1, 0.85, 3.6]} color="#ECEAE6" />
+      <Decal plane="y" at={[3.6, 0.851, 3.6]} size={[1.1, 3.6]}>
+        <line x1={0} y1={1.25} x2={1.1} y2={1.25} stroke={tint("#BDBAB4")} strokeWidth={0.02} />
+        <rect x={0.08} y={1.4} width={0.04} height={0.5} rx={0.02} fill={tint("#A9A6A0")} />
+        <rect x={0.08} y={0.4} width={0.04} height={0.5} rx={0.02} fill={tint("#A9A6A0")} />
+      </Decal>
+    </g>
+  );
+}
+
+/** A sheer linen curtain gathered at one end of the window wall. */
+function Curtain() {
+  const tint = useTint();
+  return (
+    <g>
+      <Box at={[0, 4.85, 0.05]} size={[0.16, 0.55, 3.95]} color={PAL.linen} soft />
+      <Decal plane="x" at={[0.16, 5.4, 4.0]} size={[0.55, 3.95]}>
+        <g className="decal-shape" stroke={tint(shade(PAL.linen, -0.18))} strokeWidth={0.02}>
+          {[0.12, 0.24, 0.36, 0.46].map((u) => (
+            <line key={u} x1={u} y1={0.1} x2={u + 0.02} y2={3.9} />
+          ))}
         </g>
       </Decal>
-      <Box at={[-0.02, -0.02, 1.42]} size={[3.06, 1.16, 0.12]} color={PAL.oak} />
-      <Box at={[0.35, 0.2, 1.54]} size={[0.9, 0.6, 0.06]} color={PAL.stone} />
-      <Cyl at={[2.3, 0.55, 1.54]} r={0.24} h={0.36} color={PAL.teal} />
-      <Box at={[2.28, 0.5, 1.9]} size={[0.06, 0.1, 0.1]} color={PAL.iron} />
-      <Box at={[1.45, 0.15, 1.54]} size={[0.55, 0.35, 0.08]} color={PAL.pine} />
+      <Box at={[0, 0.3, 4.0]} size={[0.1, GD - 0.4, 0.05]} color={PAL.charcoal} />
+    </g>
+  );
+}
+
+function Bench() {
+  return (
+    <g>
+      <Box at={[1.0, 3.9, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[2.7, 3.9, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[0.9, 3.85, 0.72]} size={[2.0, 0.5, 0.1]} color={PAL.lightOak} />
     </g>
   );
 }
@@ -106,48 +179,38 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
   return (
     <RoomLight env={env} center={[2.6, 2.75, 1.5]}>
       <g className="room" data-room="kitchen">
-        <Face fill="#D6C9D6" points={[[0, 0, 0], [X1, 0, 0], [X1, GD, 0], [0, GD, 0]]} />
-        <Tiles />
-        {/* left wall */}
-        <Face fill={shade(PAL.plaster, -0.08)} points={[[0, 0, 0], [0, GD, 0], [0, GD, GH], [0, 0, GH]]} />
-        <Face fill={shade(PAL.sage, -0.08)} points={[[0, 0, 0], [0, GD, 0], [0, GD, 1.3], [0, 0, 1.3]]} />
-        {/* back wall */}
-        <Face fill={PAL.plaster} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, GH], [0, 0, GH]]} />
-        <Face fill={PAL.sage} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, 1.3], [0, 0, 1.3]]} />
-        <Face fill={shade(PAL.sage, 0.25)} points={[[0, 0, 1.42], [3.0, 0, 1.42], [3.0, 0, 2.25], [0, 0, 2.25]]} />
-        <CornerShade x0={0} x1={X1} y0={0} y1={GD} z={0} h={GH} />
-
-        <Decal plane="x" at={[0, 5.15, 3.65]} size={[1.2, 1.55]}>
-          <WindowView amb={amb} w={1.2} h={1.55} />
+        <Face fill="#D9D3CB" points={[[0, 0, 0], [X1, 0, 0], [X1, GD, 0], [0, GD, 0]]} />
+        <FloorTiles />
+        {/* the window wall onto the city */}
+        <Face fill={PAL.white} points={[[0, 0, 0], [0, GD, 0], [0, GD, GH], [0, 0, GH]]} />
+        <Decal plane="x" at={[0, GD - 0.15, GH - 0.2]} size={[GD - 0.45, GH - 0.45]}>
+          <WindowView amb={amb} w={GD - 0.45} h={GH - 0.45} panes={[3, 1]} />
         </Decal>
-        <Chalkboard next={glance.nextEvent} />
-        <WallCalendar {...glance.todayLabel} />
-
-        <WallShelf at={[0.2, 0, 3.05]} w={2.6} color={PAL.walnut}>
-          <Cyl at={[0.6, 0.35, 3.05]} r={0.2} h={0.42} color="#C9D7DA" top={PAL.oak} />
-          <Cyl at={[1.1, 0.35, 3.05]} r={0.17} h={0.32} color="#E7D7B5" top={PAL.oak} />
-          <Cyl at={[1.55, 0.35, 3.05]} r={0.2} h={0.5} color="#C9D7DA" top={PAL.oak} />
-          <Plant at={[2.25, 0.35, 3.05]} scale={0.55} pot={PAL.cream} />
-        </WallShelf>
-
+        {/* back wall */}
+        <Face fill={PAL.white} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, GH], [0, 0, GH]]} />
+        <CornerShade x0={0} x1={X1} y0={0} y1={GD} z={0} h={GH} />
+        <Curtain />
+        <LetterBoard next={glance.nextEvent} />
         <Counter />
+        <Fridge />
+        <FridgeCalendar {...glance.todayLabel} />
 
-        <Rug at={[1.5, 1.9, 0]} size={[3.1, 2.6]} color={PAL.rose} stripe={PAL.cream} />
-        <FloorShadow at={[2.05, 2.3, 0]} size={[1.8, 1.3]} h={1.45} />
-        <FloorShadow at={[0.95, 2.45, 0]} size={[0.9, 0.9]} h={1.1} />
-        <FloorShadow at={[2.5, 3.75, 0]} size={[0.9, 0.9]} h={1.1} />
-        <FloorShadow at={[4.3, 4.6, 0]} size={[0.6, 0.6]} h={0.6} />
-        <Chair at={[0.95, 2.45, 0]} back="x0" color={PAL.walnut} />
+        <FloorShadow at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} />
+        <FloorShadow at={[0.9, 3.85, 0]} size={[2.0, 0.5]} h={0.8} />
+        <Chair at={[1.0, 1.55, 0]} back="y0" color={PAL.ash} />
+        <Chair at={[2.0, 1.55, 0]} back="y0" color={PAL.ash} />
+        <Table at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} color={PAL.lightOak} />
+        <Decal plane="z" at={[0.9, 2.4, 1.451]} size={[2.0, 1.2]}>
+          <Grain w={2.0} h={1.2} color={PAL.lightOak} seed={5} density={0.08} />
+        </Decal>
+        <Cyl at={[1.5, 2.9, 1.45]} r={0.17} h={0.1} color="#EDE6DA" />
+        <Cyl at={[2.35, 2.95, 1.45]} r={0.08} h={0.3} color={PAL.charcoal} />
+        <Plant at={[2.35, 2.95, 1.75]} scale={0.25} leaf={PAL.matcha} />
+        <Bench />
         {cat}
-        <Table at={[2.05, 2.3, 0]} size={[1.8, 1.3]} h={1.45} color={PAL.oak} />
-        <Cyl at={[2.6, 2.85, 1.45]} r={0.12} h={0.2} color={PAL.cream} />
-        <Cyl at={[3.35, 2.75, 1.45]} r={0.1} h={0.34} color={PAL.teal} />
-        <Plant at={[3.35, 2.75, 1.79]} scale={0.28} leaf={PAL.rose} />
-        <Chair at={[2.5, 3.75, 0]} back="y1" color={PAL.walnut} />
 
-        <Pendant bulb={room.lamp} lit={lit} ceiling={GH} />
-        <Plant at={[4.6, 4.9, 0]} scale={1.1} pot={PAL.cream} />
-        <Box at={[2.75, 0, 3.85]} size={[0.3, GD, 0.3]} color={PAL.walnut} />
+        <Pendant bulb={room.lamp} lit={lit} ceiling={GH} color={PAL.washi} r={0.45} />
+        <Plant at={[4.65, 4.85, 0]} scale={1.15} pot={PAL.terracotta} />
       </g>
     </RoomLight>
   );

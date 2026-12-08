@@ -2,8 +2,9 @@ import { boxCorners, bounds, hull, iso, type P2, type P3, type Rect } from "../i
 import type { SheetRoom } from "../data/types";
 
 /**
- * The cottage is built into a hillside. The ground storey sits in front; the upper storey sits one
- * room-depth behind and above it, so neither hides the other in an isometric view.
+ * A duplex at the top of a tower. The lower floor sits in front; the upper floor sits one
+ * room-depth behind and above it, so neither hides the other in an isometric view. The tower
+ * carries on down below them, and the city spreads out behind.
  */
 export const W = 10; // width along x
 export const GD = 5.5; // ground storey depth (y 0..GD)
@@ -11,14 +12,13 @@ export const UD = 5; // upper storey depth (y -UD..0)
 export const GH = 4.2; // ground wall height
 export const SLAB = 0.4;
 export const UZ = GH + SLAB; // upper floor level
-export const EAVE = UZ + 4.8;
-export const RIDGE = EAVE + 2.8;
-export const RIDGE_Y = -UD / 2;
+export const CEIL = UZ + 4.2; // upper ceiling
 export const WALL = 0.35; // wall thickness
-export const LAWN = -0.35;
-export const KITCHEN_X = 5.2; // kitchen | hearth split
-export const LOFT_X = 4.6; // loft | study split
-export const LEDGE_X = 13; // garden ledge beside the upper storey
+export const KITCHEN_X = 5.2; // kitchen | living split
+export const LOFT_X = 4.6; // balcony | study split
+export const LEDGE_X = 14.5; // far edge of the sky terrace beside the upper floor
+/** The tower's footprint: the duplex, its terraces, and everything below them. */
+export const TOWER = { x0: -WALL, x1: LEDGE_X + 0.3, y0: -UD - WALL, y1: GD + 0.3 };
 
 export const PAL = {
   indigo: "#26305A",
@@ -42,6 +42,16 @@ export const PAL = {
   cream: "#F2E6C9",
   linen: "#E9DFCF",
   washi: "#F3EBDB",
+  // the apartment
+  white: "#EEE8E0",
+  lightOak: "#CFA77A",
+  ash: "#B9946B",
+  concrete: "#B3AEAB",
+  charcoal: "#3B3A42",
+  indigo2: "#3E5578",
+  matcha: "#8FA36A",
+  terracotta: "#C07A5A",
+  glass: "#9FC3D1",
 };
 
 export interface RoomDef {
@@ -61,9 +71,9 @@ export const ROOMS: RoomDef[] = [
   {
     id: "study",
     name: "Study",
-    hullPts: boxCorners(LOFT_X, -UD, UZ, W, 0, EAVE),
-    frame: boxCorners(LOFT_X, -UD, UZ, W, 0, EAVE + 0.5),
-    lamp: [5.55, -4.45, UZ + 2.35],
+    hullPts: boxCorners(LOFT_X, -UD, UZ, W, 0, CEIL),
+    frame: boxCorners(LOFT_X, -UD, UZ, W, 0, CEIL + 0.3),
+    lamp: [7.95, -4.35, UZ + 2.2],
     key: "1",
   },
   {
@@ -71,23 +81,23 @@ export const ROOMS: RoomDef[] = [
     name: "Kitchen",
     hullPts: groundBox(0, KITCHEN_X),
     frame: boxCorners(0, 0, 0, KITCHEN_X, GD, GH + 0.4),
-    lamp: [2.9, 2.6, GH - 0.9],
+    lamp: [1.95, 3.0, 2.75],
     key: "2",
   },
   {
     id: "attic",
-    name: "Attic",
-    hullPts: [...boxCorners(0, -UD, UZ, LOFT_X, 0, EAVE), [0, RIDGE_Y, RIDGE], [LOFT_X, RIDGE_Y, RIDGE]],
-    frame: [...boxCorners(0, -UD, UZ, LOFT_X, 0, EAVE), [0, RIDGE_Y, RIDGE + 0.6]],
-    lamp: [2.4, -2.2, RIDGE - 2.2],
+    name: "Balcony",
+    hullPts: boxCorners(0, -UD, UZ, LOFT_X, 0, CEIL),
+    frame: boxCorners(0, -UD, UZ, LOFT_X, 0, CEIL + 0.3),
+    lamp: [2.3, -2.6, UZ + 3.15],
     key: "3",
   },
   {
     id: "hearth",
-    name: "Hearth",
+    name: "Living room",
     hullPts: groundBox(KITCHEN_X, W),
     frame: boxCorners(KITCHEN_X, 0, 0, W, GD, GH + 0.4),
-    lamp: [9.49, 1.59, 3.05],
+    lamp: [9.55, 1.75, 1.45],
     key: "4",
   },
 ];
@@ -100,5 +110,5 @@ export function roomFrame(r: RoomDef): Rect {
   return bounds(r.frame.map(iso));
 }
 
-/** The whole scene, with room for garden and sky around the cottage. */
-export const SCENE: Rect = { x: -10.5, y: -16.5, w: 29, h: 29 };
+/** The whole scene: the duplex with sky and city around it. */
+export const SCENE: Rect = { x: -5.5, y: -13.2, w: 23, h: 21.5 };

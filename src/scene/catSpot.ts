@@ -12,11 +12,12 @@ export interface CatSpot {
 }
 
 const SPOTS = {
-  pouf: { room: "hearth", at: [7.3, 2.75, 0.2], pose: "sleep" },
-  chair: { room: "kitchen", at: [1.4, 2.9, 1.14], pose: "sit" },
-  bench: { room: "nook", at: [11.3, -4.0, UZ + 0.87], pose: "sit" },
-  benchNap: { room: "nook", at: [11.5, -4.0, UZ + 0.87], pose: "sleep" },
-  beanbag: { room: "study", at: [8.95, -2.3, UZ + 0.95], pose: "sleep" },
+  // the sofa cushion, the dining bench, the terrace bench, the study's floor cushion
+  pouf: { room: "hearth", at: [7.15, 2.95, 0.68], pose: "sleep" },
+  chair: { room: "kitchen", at: [2.2, 4.1, 0.82], pose: "sit" },
+  bench: { room: "nook", at: [11.4, -4.1, UZ + 0.85], pose: "sit" },
+  benchNap: { room: "nook", at: [11.6, -4.1, UZ + 0.85], pose: "sleep" },
+  beanbag: { room: "study", at: [5.8, -2.05, UZ + 0.26], pose: "sleep" },
 } satisfies Record<string, CatSpot>;
 
 const WET = ["drizzle", "rain", "storm", "snow", "fog"];

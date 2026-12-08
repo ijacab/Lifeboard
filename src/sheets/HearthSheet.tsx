@@ -7,9 +7,9 @@ import { dayKey } from "../data/dates";
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
   { id: "kitchen", name: "Kitchen pendant" },
-  { id: "attic", name: "Attic lamp" },
-  { id: "hearth", name: "Hearth floor lamp" },
-  { id: "nook", name: "Garden lantern" },
+  { id: "attic", name: "Balcony lantern" },
+  { id: "hearth", name: "Living room paper lamp" },
+  { id: "nook", name: "Terrace stone lantern" },
 ];
 
 function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
@@ -142,7 +142,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
             <dt>
               <kbd>1</kbd>–<kbd>4</kbd>
             </dt>
-            <dd>Study, Kitchen, Attic, Hearth</dd>
+            <dd>Study, Kitchen, Balcony, Living room</dd>
           </div>
           <div>
             <dt>

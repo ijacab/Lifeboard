@@ -49,6 +49,13 @@ export interface SkyPaint {
   bottom: string;
   hillFar: string;
   hillNear: string;
+  /** Distant mountain ridges behind the city. */
+  mountain: string;
+  /** City towers far off (hazy) and close by. */
+  cityFar: string;
+  cityNear: string;
+  /** How lit the city's windows are, 0 by day to 1 at night. */
+  lights: number;
   stars: boolean;
 }
 
@@ -71,6 +78,10 @@ export function skyPaint(phase: Phase, sky: Sky): SkyPaint {
     bottom: mix(b.bottom, nightGrey, greyAmt * 0.8),
     hillFar: mix("#9DB5A0", "#2A3A58", dark),
     hillNear: mix("#7FA083", "#1F2C45", dark),
+    mountain: mix(mix("#8C9BB4", "#243052", dark), mix(b.bottom, nightGrey, greyAmt * 0.8), 0.35 + greyAmt * 0.3),
+    cityFar: mix(mix("#A3ADBF", "#1D2541", dark), mix(b.bottom, nightGrey, greyAmt * 0.8), 0.4 + greyAmt * 0.3),
+    cityNear: mix(mix("#6F7A8F", "#151A30", dark), mix(b.bottom, nightGrey, greyAmt * 0.8), 0.12 + greyAmt * 0.25),
+    lights: Math.min(1, Math.max(0, (dark - 0.25) / 0.5)),
     stars: phase === "night" && (sky === "clear" || sky === "partly"),
   };
 }

@@ -93,9 +93,9 @@ export function App() {
       case "kitchen":
         return `Kitchen: calendar${glance.nextEvent ? `, next ${glance.nextEvent.title} ${glance.nextEvent.when}` : ", nothing planned"}`;
       case "attic":
-        return `Attic: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
+        return `Balcony: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
       case "hearth":
-        return "Hearth: settings and lamps";
+        return "Living room: settings and lamps";
     }
   };
 

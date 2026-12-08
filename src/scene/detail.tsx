@@ -144,3 +144,88 @@ export function Painting({ w, h }: { w: number; h: number }) {
     </g>
   );
 }
+
+/** A clump of bamboo: jointed canes and sprays of narrow leaves. `at` is the middle of its base. */
+export function Bamboo({ at: [x, y, z], h = 2.8, seed = 1, n = 5 }: { at: P3; h?: number; seed?: number; n?: number }) {
+  const light = useLight();
+  const t = light.at([x, y, z + h * 0.6], [0.4, 0.6, 0.6]);
+  const r = rnd(seed);
+  const canes = [];
+  const leaves = [];
+  for (let k = 0; k < n; k++) {
+    const dx = (r() - 0.5) * 0.5;
+    const dy = (r() - 0.5) * 0.4;
+    const top = h * (0.75 + r() * 0.25);
+    const lean = (r() - 0.5) * 0.35;
+    const [bx, by] = iso([x + dx, y + dy, z]);
+    const [tx, ty] = iso([x + dx + lean, y + dy, z + top]);
+    const col = t(shade("#9BAF62", (r() - 0.5) * 0.2));
+    canes.push(<line key={`c${k}`} x1={bx} y1={by} x2={tx} y2={ty} style={{ stroke: col, strokeWidth: 0.07, strokeLinecap: "round" }} />);
+    for (let j = 1; j < 6; j++) {
+      const f = j / 6;
+      const nx = bx + (tx - bx) * f;
+      const ny = by + (ty - by) * f;
+      canes.push(<line key={`n${k}-${j}`} x1={nx - 0.05} y1={ny} x2={nx + 0.05} y2={ny} style={{ stroke: t(shade("#9BAF62", -0.3)), strokeWidth: 0.025 }} />);
+    }
+    for (let j = 0; j < 7; j++) {
+      const f = 0.45 + r() * 0.55;
+      const sx = bx + (tx - bx) * f;
+      const sy = by + (ty - by) * f;
+      const a = (r() < 0.5 ? -1 : 1) * (0.5 + r() * 1.1);
+      const L = 0.32 + r() * 0.2;
+      const ex = sx + Math.sin(a) * L;
+      const ey = sy - Math.cos(a) * L * 0.6 + L * 0.35;
+      const wx = -(ey - sy) * 0.12;
+      const wy = (ex - sx) * 0.12;
+      leaves.push(
+        <path
+          key={`l${k}-${j}`}
+          d={`M${sx},${sy} Q${(sx + ex) / 2 + wx},${(sy + ey) / 2 + wy} ${ex},${ey} Q${(sx + ex) / 2 - wx},${(sy + ey) / 2 - wy} ${sx},${sy} Z`}
+          fill={t(shade("#6F9150", (r() - 0.5) * 0.35))}
+        />,
+      );
+    }
+  }
+  return (
+    <g className="soft">
+      {canes}
+      {leaves}
+    </g>
+  );
+}
+
+/** Floorboards over a floor face: boards in rows along x, with grain, varied tone and staggered joints. */
+export function Planks({ x0, x1, y0, y1, z, color = PAL.oak, width = 0.55 }: { x0: number; x1: number; y0: number; y1: number; z: number; color?: string; width?: number }) {
+  const tint = useTint();
+  const W = x1 - x0;
+  const rows = [];
+  let k = 0;
+  for (let y = 0; y < y1 - y0 - 0.01; y += width, k++) {
+    const r = rnd(k + 3);
+    const hgt = Math.min(width, y1 - y0 - y);
+    const tone = (r() - 0.5) * 0.14;
+    // butt joints, staggered row to row
+    const joints = [];
+    for (let x = ((k * 1.37) % 1.9) + 0.6; x < W - 0.2; x += 1.9 + r() * 0.8) joints.push(x);
+    rows.push(
+      <g key={k} transform={`translate(0,${y})`}>
+        <rect width={W} height={hgt} fill={tone < 0 ? "#000" : "#fff"} opacity={Math.abs(tone) * 0.9} />
+        {joints.map((x, i) => (
+          <rect key={i} x={x} width={W - x} height={hgt} fill={i % 2 ? "#000" : "#fff"} opacity={0.03 + r() * 0.05} />
+        ))}
+        <Grain w={W} h={hgt} color={color} seed={k * 7 + 1} density={0.11} />
+        {joints.map((x, i) => (
+          <line key={`j${i}`} x1={x} y1={0} x2={x} y2={hgt} stroke={tint(shade(color, -0.45))} strokeWidth={0.03} />
+        ))}
+        <line x1={0} y1={hgt} x2={W} y2={hgt} stroke={tint(shade(color, -0.5))} strokeWidth={0.04} opacity={0.8} />
+        <line x1={0} y1={0.02} x2={W} y2={0.02} stroke={tint(shade(color, 0.3))} strokeWidth={0.02} opacity={0.45} />
+      </g>,
+    );
+  }
+  return (
+    <Decal plane="z" at={[x0, y0, z]} size={[W, y1 - y0]}>
+      <g className="decal-shape">{rows}</g>
+    </Decal>
+  );
+}
+

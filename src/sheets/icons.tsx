@@ -34,7 +34,7 @@ export function ChevronIcon({ dir }: { dir: "left" | "right" }) {
   );
 }
 
-/** Small weather pictures, drawn in the cottage palette. */
+/** Small weather pictures, drawn in the scene palette. */
 export function SkyIcon({ sky, size = 28 }: { sky: Sky; size?: number }) {
   const cloud = <path d="M7 18h10a4 4 0 0 0 0-8 5 5 0 0 0-9.6-1.4A3.6 3.6 0 0 0 7 18z" fill="#E6DDE9" stroke="#5B6478" strokeWidth={1.4} />;
   const sun = (cx: number, cy: number, r: number) => <circle cx={cx} cy={cy} r={r} fill="#FFC86B" stroke="#C98A3A" strokeWidth={1.2} />;

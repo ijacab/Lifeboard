@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CloseIcon } from "./icons";
 
-/** The panel that slides in beside (or below) a room. It does not trap focus: the cottage stays usable. */
+/** The panel that slides in beside (or below) a room. It does not trap focus: the apartment stays usable. */
 export function Sheet({ title, kicker, onClose, children }: { title: string; kicker: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);

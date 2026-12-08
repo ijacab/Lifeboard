@@ -6,11 +6,11 @@ import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
-import { Backdrop, FrontGarden, Grounds, GroundShell, Railing, RoofBack, RoofFront, UpperShell } from "./Exterior";
+import { Backdrop, GroundShell, Rooftop, TowerBody, UpperShell } from "./Tower";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
-import { Attic } from "./rooms/Attic";
-import { FIRE_AT, Hearth } from "./rooms/Hearth";
+import { Balcony } from "./rooms/Balcony";
+import { CANDLE_AT, Living } from "./rooms/Living";
 import { Kitchen } from "./rooms/Kitchen";
 import { NOOK_LAMP, Nook } from "./rooms/Nook";
 import { Study } from "./rooms/Study";
@@ -19,9 +19,9 @@ import type { Glance } from "./types";
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
   kitchen: "Kitchen",
-  attic: "Attic",
-  hearth: "Hearth",
-  nook: "Garden nook",
+  attic: "Balcony",
+  hearth: "Living room",
+  nook: "Sky terrace",
 };
 
 interface Props {
@@ -58,31 +58,31 @@ function reducedMotion(): boolean {
 /** How bright each lamp is, and how its shade throws the light. */
 const LAMPS: Record<RoomId, { power: number; kind: LightKind }> = {
   kitchen: { power: 8, kind: "shade" },
-  hearth: { power: 8, kind: "shade" },
+  hearth: { power: 7, kind: "omni" },
   study: { power: 1.8, kind: "desk" },
-  attic: { power: 14, kind: "shade" },
-  nook: { power: 3.2, kind: "omni" },
+  attic: { power: 5, kind: "shade" },
+  nook: { power: 2.4, kind: "omni" },
 };
 
 function lampAt(room: RoomId): P3 {
   return room === "nook" ? NOOK_LAMP : ROOMS.find((r) => r.id === room)!.lamp;
 }
 
-/** Sky light plus every lamp that is on, and the fire. Outside, the lamps reach out more weakly through the open rooms. */
+/** Sky light plus every lamp that is on, and the tea light. Outside, the lamps reach out more weakly through the open rooms. */
 export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>): { inside: LightEnv; outside: LightEnv } {
   const ambient = ambientFor(amb.phase, amb.sky);
   const lamps: Light[] = (Object.keys(LAMPS) as RoomId[])
     .filter((r) => lit[r])
     .map((r) => ({ at: lampAt(r), color: LAMP_WARM, ...LAMPS[r] }));
-  const fire: Light = { at: FIRE_AT, color: FIRE_GLOW, power: 0.25 + amb.dark * 1.1, kind: "omni" };
+  const candle: Light = { at: CANDLE_AT, color: FIRE_GLOW, power: amb.dark * 0.5, kind: "omni" };
   return {
-    inside: { ambient, lights: [...lamps, fire] },
+    inside: { ambient, lights: amb.dark > 0.3 ? [...lamps, candle] : lamps },
     outside: { ambient, lights: lamps.map((l) => ({ ...l, power: l.power * 0.45 })) },
   };
 }
 
-/** Overview frame: the whole scene on wide screens, the cottage itself on tall narrow ones. */
-const COTTAGE: Rect = { x: -9.8, y: -15, w: 25.5, h: 27 };
+/** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
+const FLAT: Rect = { x: -6, y: -13.5, w: 23, h: 22 };
 
 export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onClose, onLamp, onPet }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -93,7 +93,7 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
   const target = useMemo(() => {
     if (!size) return null;
     if (!open) {
-      const frame = size.w / size.h < 0.9 ? COTTAGE : SCENE;
+      const frame = size.w / size.h < 0.9 ? FLAT : SCENE;
       return fitView(frame, size, visibleArea(size, false), size.w < 600 ? 4 : 8);
     }
     const room = ROOMS.find((r) => r.id === open)!;
@@ -147,7 +147,7 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
         viewBox={viewBoxString(target ?? SCENE)}
         preserveAspectRatio="xMidYMid meet"
         role="group"
-        aria-label="Your cottage"
+        aria-label="Your apartment"
         onClick={() => open && onClose()}
       >
         <rect x={-200} y={-200} width={400} height={400} fill="transparent" />
@@ -202,6 +202,33 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
             <stop offset="0.4" stopColor="#FFB860" stopOpacity={0.18} />
             <stop offset="1" stopColor="#FFA040" stopOpacity={0} />
           </radialGradient>
+          <pattern id="facade" width={2.4} height={4.6} patternUnits="userSpaceOnUse">
+            <rect width={2.4} height={0.42} fill="#FFFFFF" opacity={0.16} />
+            <rect y={0.42} width={2.4} height={0.06} fill="#000" opacity={0.18} />
+            <rect x={0.2} y={0.75} width={2.0} height={3.45} fill="#1F2733" opacity={0.62} />
+            <rect x={1.18} y={0.75} width={0.04} height={3.45} fill="#000" opacity={0.35} />
+            <path d="M0.4,4.2 L1.3,0.75 L1.6,0.75 L0.7,4.2 Z" fill="#FFFFFF" opacity={0.05} />
+            <rect x={0.1} y={3.55} width={2.2} height={0.05} fill="#000" opacity={0.25} />
+          </pattern>
+          <pattern id="pavers" width={0.6} height={0.6} patternUnits="userSpaceOnUse">
+            <rect width={0.6} height={0.6} fill="none" stroke="#000" strokeOpacity={0.18} strokeWidth={0.025} />
+            <rect x={0.05} y={0.05} width={0.2} height={0.08} fill="#fff" opacity={0.06} />
+          </pattern>
+          <pattern id="gravel" width={0.5} height={0.22} patternUnits="userSpaceOnUse">
+            <path d="M0,0.11 Q0.125,0.06 0.25,0.11 T0.5,0.11" fill="none" stroke="#000" strokeOpacity={0.14} strokeWidth={0.02} />
+            <path d="M0,0.15 Q0.125,0.1 0.25,0.15 T0.5,0.15" fill="none" stroke="#fff" strokeOpacity={0.2} strokeWidth={0.012} />
+          </pattern>
+          <pattern id="tile" width={0.3} height={0.3} patternUnits="userSpaceOnUse">
+            <rect width={0.3} height={0.3} fill="none" stroke="#000" strokeOpacity={0.14} strokeWidth={0.02} />
+            <rect x={0.02} y={0.02} width={0.12} height={0.05} fill="#fff" opacity={0.12} />
+          </pattern>
+          <pattern id="washi" width={0.4} height={0.4} patternUnits="userSpaceOnUse">
+            <path d="M0.05,0.1 q0.1,0.05 0.2,0 M0.2,0.3 q0.08,-0.05 0.15,0.02" fill="none" stroke="#000" strokeOpacity={0.05} strokeWidth={0.01} />
+          </pattern>
+          <pattern id="slats" width={0.16} height={1} patternUnits="userSpaceOnUse">
+            <rect width={0.04} height={1} fill="#000" opacity={0.28} />
+            <rect x={0.04} width={0.02} height={1} fill="#fff" opacity={0.12} />
+          </pattern>
           <pattern id="weave" width={0.08} height={0.08} patternUnits="userSpaceOnUse">
             <rect width={0.04} height={0.04} fill="#000" opacity={0.18} />
             <rect x={0.04} y={0.04} width={0.04} height={0.04} fill="#000" opacity={0.18} />
@@ -230,25 +257,18 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
         </defs>
         <LightCtx.Provider value={ext}>
           <Backdrop amb={amb} />
-          <Grounds amb={amb} />
-          <RoofBack amb={amb} />
+          <TowerBody amb={amb} />
+          <Rooftop amb={amb} />
           <UpperShell />
         </LightCtx.Provider>
-        <Attic amb={amb} env={env} lit={lit.attic} glance={glance} cat={null} />
+        <Balcony amb={amb} env={env} lit={lit.attic} glance={glance} cat={null} />
         <Study amb={amb} env={env} lit={lit.study} glance={glance} cat={catIn("study")} />
-        <LightCtx.Provider value={ext}>
-          <RoofFront amb={amb} />
-        </LightCtx.Provider>
         <Nook amb={amb} env={env} lit={lit.nook} cat={catIn("nook")} />
         <LightCtx.Provider value={ext}>
-          <Railing />
           <GroundShell />
         </LightCtx.Provider>
         <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
-        <Hearth amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
-        <LightCtx.Provider value={ext}>
-          <FrontGarden amb={amb} />
-        </LightCtx.Provider>
+        <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
 
         {/* hit areas */}
         <g className="hits">
@@ -300,14 +320,14 @@ export function Scene({ amb, glance, lit, open, catHappy, describe, onOpen, onCl
             r={0.55}
             role="button"
             tabIndex={0}
-            aria-label={`${lit.nook ? "Switch off" : "Switch on"} the garden lantern`}
+            aria-label={`${lit.nook ? "Switch off" : "Switch on"} the terrace lantern`}
             onClick={(e) => {
               e.stopPropagation();
               onLamp("nook");
             }}
             onKeyDown={press(() => onLamp("nook"))}
           >
-            <title>Garden lantern</title>
+            <title>Terrace lantern</title>
           </circle>
           <circle
             className="cat-hit"
