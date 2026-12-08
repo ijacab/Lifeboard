@@ -143,12 +143,12 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
         Array.from({ length: 46 }, (_, i) => (
           <circle
             key={i}
-            className="star"
+            className={i % 5 === 0 ? "star twinkle" : "star"}
             cx={-16 + seeded(i, 1) * 44}
             cy={-19 + seeded(i, 2) * 13}
             r={0.035 + seeded(i, 3) * 0.06}
             fill="#FFF6DA"
-            style={{ animationDelay: `${(seeded(i, 4) * 4).toFixed(2)}s` }}
+            style={i % 5 === 0 ? { animationDelay: i % 2 ? "-1.5s" : "0s" } : undefined}
           />
         ))}
       {showBody && !night && (

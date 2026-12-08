@@ -106,8 +106,10 @@ body {
   pointer-events: none;
 }
 
-.star {
-  animation: twinkle 4s ease-in-out infinite;
+/* A few stars blink, in two groups that change together: each change repaints the whole picture,
+   so they step rather than fade, and only a handful of times a minute. */
+.star.twinkle {
+  animation: twinkle 6s steps(1, end) infinite;
 }
 
 @keyframes twinkle {
@@ -516,6 +518,12 @@ body {
 
   .room-nav kbd {
     display: none;
+  }
+
+  /* five rooms on a phone: tighter buttons, and room to breathe at the edges */
+  .room-nav {
+    max-width: calc(100vw - 16px);
+    gap: 0;
   }
 
   .topbar {
@@ -1111,6 +1119,13 @@ kbd {
   border-radius: 5px;
   background: var(--paper-2);
   box-shadow: inset 0 -1px 0 var(--line);
+}
+
+@media (max-width: 440px) {
+  .room-nav button {
+    padding: 8px 7px;
+    font-size: 0.82rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
