@@ -20,7 +20,9 @@ export type Action =
   | { type: "event/edit"; event: CalEvent }
   | { type: "event/delete"; id: string }
   | { type: "settings/set"; patch: Partial<Settings> }
-  | { type: "lamp/toggle"; room: RoomId; autoOn: boolean };
+  | { type: "lamp/toggle"; room: RoomId; autoOn: boolean }
+  | { type: "lamp/resetAll" }
+  | { type: "state/replace"; state: AppState };
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -75,6 +77,10 @@ export function reducer(state: AppState, action: Action): AppState {
         lamps: { ...state.lamps, [action.room]: { on: !current, autoWas: action.autoOn } },
       };
     }
+    case "lamp/resetAll":
+      return { ...state, lamps: {} };
+    case "state/replace":
+      return action.state;
   }
 }
 

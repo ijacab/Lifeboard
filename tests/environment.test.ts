@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { darkness, lampsAuto, phaseAt } from "../src/data/daylight";
+import { ambience, readOverrides } from "../src/data/environment";
+import { localToEpoch, parseForecast, wmoToSky, toUnit, compass } from "../src/data/weather";
+import { catSpot } from "../src/scene/catSpot";
+import { buildGlance } from "../src/scene/glance";
+import { initialState } from "../src/data/reducer";
+
+const H = 60 * 60 * 1000;
+
+describe("daylight", () => {
+  const rise = Date.UTC(2026, 11, 8, 7);
+  const set = Date.UTC(2026, 11, 8, 18);
+  it("walks through the phases", () => {
+    expect(phaseAt(rise - 2 * H, rise, set)).toBe("night");
+    expect(phaseAt(rise, rise, set)).toBe("dawn");
+    expect(phaseAt(rise + 4 * H, rise, set)).toBe("day");
+    expect(phaseAt(set - H, rise, set)).toBe("golden");
+    expect(phaseAt(set, rise, set)).toBe("dusk");
+    expect(phaseAt(set + 2 * H, rise, set)).toBe("night");
+  });
+
+  it("turns lamps on in the dark and on wet days", () => {
+    expect(lampsAuto("day", "clear")).toBe(false);
+    expect(lampsAuto("day", "rain")).toBe(true);
+    expect(lampsAuto("night", "clear")).toBe(true);
+    expect(darkness("night", "storm")).toBeLessThanOrEqual(0.9);
+  });
+});
+
+describe("weather parsing", () => {
+  it("maps WMO codes", () => {
+    expect(wmoToSky(0)).toBe("clear");
+    expect(wmoToSky(45)).toBe("fog");
+    expect(wmoToSky(63)).toBe("rain");
+    expect(wmoToSky(81)).toBe("rain");
+    expect(wmoToSky(73)).toBe("snow");
+    expect(wmoToSky(96)).toBe("storm");
+  });
+
+  it("converts local times with the offset", () => {
+    expect(localToEpoch("2026-12-08T10:00", 3600)).toBe(Date.UTC(2026, 11, 8, 9));
+  });
+
+  it("reads a forecast", () => {
+    const json = {
+      timezone: "Europe/Isle_of_Man",
+      utc_offset_seconds: 0,
+      current: { temperature_2m: 6, apparent_temperature: 3, relative_humidity_2m: 80, weather_code: 61, wind_speed_10m: 20, wind_direction_10m: 270 },
+      hourly: { time: ["2026-12-08T09:00", "2026-12-08T10:00"], temperature_2m: [5, 6], weather_code: [3, 61], precipitation_probability: [10, null] },
+      daily: {
+        time: ["2026-12-08"],
+        weather_code: [61],
+        temperature_2m_max: [8],
+        temperature_2m_min: [2],
+        sunrise: ["2026-12-08T08:20"],
+        sunset: ["2026-12-08T15:50"],
+        precipitation_probability_max: [70],
+      },
+    };
+    const w = parseForecast(json, 54.2, -4.5, undefined, Date.UTC(2026, 11, 8, 9, 30));
+    expect(w.placeName).toBe("Isle of Man");
+    expect(w.now.sky).toBe("rain");
+    expect(w.hours).toHaveLength(2);
+    expect(w.hours[1].rainChance).toBe(0);
+    expect(w.days[0].sunset).toBe(Date.UTC(2026, 11, 8, 15, 50));
+  });
+
+  it("converts units and directions", () => {
+    expect(toUnit(0, "f")).toBe(32);
+    expect(toUnit(21.4, "c")).toBe(21);
+    expect(compass(270)).toBe("west");
+    expect(compass(-45)).toBe("north-west");
+  });
+});
+
+describe("overrides and the cat", () => {
+  it("only accepts known skies and well-formed times", () => {
+    expect(readOverrides("?weather=snow&time=21:30")).toEqual({ sky: "snow", time: "21:30" });
+    expect(readOverrides("?weather=lava&time=9pm")).toEqual({ sky: undefined, time: undefined });
+  });
+
+  it("sends the cat to the fire at night and in the rain", () => {
+    const now = new Date(2026, 11, 8, 12);
+    expect(catSpot(ambience(now, undefined, { time: "23:00", sky: "clear" })).room).toBe("hearth");
+    expect(catSpot(ambience(now, undefined, { time: "13:00", sky: "rain" })).room).toBe("hearth");
+    expect(catSpot(ambience(now, undefined, { time: "08:00", sky: "clear" })).room).toBe("kitchen");
+  });
+
+  it("builds the glance", () => {
+    const amb = ambience(new Date(2026, 11, 8, 14, 5), undefined, {});
+    const state = {
+      ...initialState,
+      tasks: [
+        { id: "a", title: "a", done: false, createdAt: 1 },
+        { id: "b", title: "b", done: true, createdAt: 1 },
+      ],
+      events: [{ id: "e", title: "Dentist", date: "2026-12-08", start: "15:30" }],
+    };
+    const g = buildGlance(state, amb);
+    expect(g.openTasks).toBe(1);
+    expect(g.nextEvent).toEqual({ when: "Today 15:30", title: "Dentist" });
+    expect(g.clock).toEqual({ h: 14, m: 5 });
+    expect(g.temp).toBeUndefined();
+  });
+});

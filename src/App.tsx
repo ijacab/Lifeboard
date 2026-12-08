@@ -1,0 +1,156 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAppState, useDispatch } from "./data/store";
+import type { RoomId, SheetRoom } from "./data/types";
+import { lampOn } from "./data/reducer";
+import { ambience, readOverrides, useNow, useWeather } from "./data/environment";
+import { skyPaint } from "./data/daylight";
+import { formatTime, hhmmOf } from "./data/dates";
+import { SKY_WORDS } from "./data/weather";
+import { ROOMS } from "./scene/geometry";
+import { buildGlance } from "./scene/glance";
+import { Precipitation } from "./scene/Precipitation";
+import { ROOM_LABEL, Scene } from "./scene/Scene";
+import { Sheet } from "./sheets/Sheet";
+import { TasksSheet } from "./sheets/TasksSheet";
+import { CalendarSheet } from "./sheets/CalendarSheet";
+import { WeatherSheet } from "./sheets/WeatherSheet";
+import { HearthSheet } from "./sheets/HearthSheet";
+
+const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "nook"];
+const SHEET_ROOMS = ROOMS.map((r) => r.id);
+const KICKER: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Home" };
+
+function roomFromHash(): SheetRoom | null {
+  const h = window.location.hash.slice(1) as SheetRoom;
+  return SHEET_ROOMS.includes(h) ? h : null;
+}
+
+function typing(t: EventTarget | null): boolean {
+  return t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+}
+
+export function App() {
+  const state = useAppState();
+  const dispatch = useDispatch();
+  const realNow = useNow();
+  const overrides = useMemo(() => readOverrides(window.location.search), []);
+  const weather = useWeather(state.settings.place);
+  const w = weather.kind === "ready" || weather.kind === "error" ? weather.weather : undefined;
+  const amb = ambience(realNow, w, overrides);
+  const glance = buildGlance(state, amb);
+  const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
+  const autoFor = useCallback((room: RoomId) => (room === "nook" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
+  const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
+
+  const [open, setOpen] = useState<SheetRoom | null>(roomFromHash);
+  const [happy, setHappy] = useState(false);
+  const happyTimer = useRef<number | undefined>(undefined);
+  const returnFocus = useRef<HTMLElement | null>(null);
+
+  const openRoom = useCallback((room: SheetRoom) => {
+    if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
+    history.replaceState(null, "", `#${room}`);
+    setOpen(room);
+  }, []);
+  const close = useCallback(() => {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    setOpen(null);
+    returnFocus.current?.focus?.({ preventScroll: true });
+    returnFocus.current = null;
+  }, []);
+  const toggleLamp = useCallback((room: RoomId) => dispatch({ type: "lamp/toggle", room, autoOn: autoFor(room) }), [dispatch, autoFor]);
+  const cheer = useCallback(() => {
+    setHappy(true);
+    window.clearTimeout(happyTimer.current);
+    happyTimer.current = window.setTimeout(() => setHappy(false), 2600);
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => setOpen(roomFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) {
+        close();
+        return;
+      }
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const room = ROOMS.find((r) => r.key === e.key);
+      if (room) openRoom(room.id);
+      else if ((e.key === "l" || e.key === "L") && open) toggleLamp(open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, close, openRoom, toggleLamp]);
+
+  const describe = (room: SheetRoom): string => {
+    switch (room) {
+      case "study":
+        return `Study: ${glance.openTasks === 0 ? "nothing to do" : `${glance.openTasks} to do`}`;
+      case "kitchen":
+        return `Kitchen: calendar${glance.nextEvent ? `, next ${glance.nextEvent.title} ${glance.nextEvent.when}` : ", nothing planned"}`;
+      case "attic":
+        return `Attic: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
+      case "hearth":
+        return "Hearth: settings and lamps";
+    }
+  };
+
+  const paint = skyPaint(amb.phase, amb.sky);
+  const time = formatTime(hhmmOf(amb.now), state.settings.clock);
+
+  return (
+    <div
+      className={`app${open ? " has-sheet" : ""}${amb.dark > 0.45 ? " is-dark" : ""}`}
+      style={{ ["--sky-top" as string]: paint.top, ["--sky-bottom" as string]: paint.bottom }}
+    >
+      <h1 className="sr-only">Lifeboard</h1>
+      <Scene
+        amb={amb}
+        glance={glance}
+        lit={lit}
+        open={open}
+        catHappy={happy}
+        describe={describe}
+        onOpen={openRoom}
+        onClose={close}
+        onLamp={toggleLamp}
+        onPet={cheer}
+      />
+      <Precipitation sky={amb.sky} dark={amb.dark} />
+
+      <header className="topbar">
+        <p className="brand">Lifeboard</p>
+        <p className="stamp">
+          <time dateTime={amb.now.toISOString()}>{time}</time>
+          {glance.temp && (
+            <span>
+              {" "}
+              · {glance.temp} {SKY_WORDS[amb.sky].toLowerCase()}
+            </span>
+          )}
+        </p>
+      </header>
+
+      <nav className="room-nav" aria-label="Rooms">
+        {ROOMS.map((r) => (
+          <button key={r.id} type="button" aria-pressed={open === r.id} onClick={() => (open === r.id ? close() : openRoom(r.id))}>
+            <kbd aria-hidden="true">{r.key}</kbd> {ROOM_LABEL[r.id]}
+          </button>
+        ))}
+      </nav>
+
+      {open && (
+        <Sheet title={ROOM_LABEL[open]} kicker={KICKER[open]} onClose={close}>
+          {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} />}
+          {open === "kitchen" && <CalendarSheet now={amb.now} />}
+          {open === "attic" && <WeatherSheet status={weather} now={amb.now} />}
+          {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
+        </Sheet>
+      )}
+    </div>
+  );
+}
