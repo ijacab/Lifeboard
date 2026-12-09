@@ -189,24 +189,13 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
           <div className="glance-foot">
             {more > 0 && (
               <button type="button" className="glance-more" onClick={onMore}>
-                {more} more<span className="glance-more-where"> in the study</span>
-              </button>
-            )}
-            {facts.shopping.count > 0 && (
-              <button
-                type="button"
-                className="glance-shop"
-                onClick={onShopping}
-                aria-label={`Shopping list, ${facts.shopping.count} to buy: ${facts.shopping.names.join(", ")}`}
-              >
-                <BagIcon />
-                <span className="glance-shop-count">{facts.shopping.count}</span>
-                <span className="glance-shop-names">
-                  {facts.shopping.names.slice(0, 2).join(", ")}
-                  {facts.shopping.count > 2 && "…"}
+                {/* one flex item, so the space before "in the study" survives */}
+                <span>
+                  {more} more<span className="glance-more-where"> in the study</span>
                 </span>
               </button>
             )}
+            {facts.shopping.count > 0 && <ShopPill names={facts.shopping.names} beside={more} onOpen={onShopping} />}
             <button type="button" className="glance-mic" onClick={onVoice} aria-label="Voice: say or type a command">
               <MicIcon size={18} />
             </button>
@@ -360,6 +349,64 @@ function PointsPill({ points, onOpen }: { points: number; onOpen: () => void }) 
       {gain && (
         <span key={gain.key} className="pts-float" aria-hidden="true">
           +{gain.n}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Most names the shopping pill tries; fewer when they don't fit. */
+const SHOP_NAMES = 2;
+
+/**
+ * The shopping list in the card's footer: the count, then as many whole names as fit and "+N"
+ * for the rest. A name is never cut in half; if none fits, just the count.
+ */
+function ShopPill({ names, beside, onOpen }: { names: string[]; beside: number; onOpen: () => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState(SHOP_NAMES);
+  const shown = Math.min(fit, names.length);
+  // what else shares the footer changes how much room there is
+  const key = `${beside}\n${names.join("\n")}`;
+
+  // start again from the most names when the list, its neighbours or the footer's width change
+  useEffect(() => setFit(SHOP_NAMES), [key]);
+  useEffect(() => {
+    const foot = box.current?.closest(".glance-foot");
+    if (!foot || typeof ResizeObserver === "undefined") return;
+    let w = foot.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (foot.clientWidth !== w) {
+        w = foot.clientWidth;
+        setFit(SHOP_NAMES);
+      }
+    });
+    ro.observe(foot);
+    return () => ro.disconnect();
+  }, []);
+  // then drop a name at a time until what's left fits, checking again whenever the box is squeezed (fonts arriving, say)
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => {
+      if (el.scrollWidth > el.clientWidth + 1) setFit(shown - 1);
+    };
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown, key]);
+
+  const rest = names.length - shown;
+  return (
+    <button type="button" className="glance-shop" onClick={onOpen} aria-label={`Shopping list, ${names.length} to buy: ${names.join(", ")}`}>
+      <BagIcon />
+      <span className="glance-shop-count">{names.length}</span>
+      {shown > 0 && (
+        <span ref={box} className="glance-shop-names">
+          {names.slice(0, shown).join(", ")}
+          {rest > 0 && <span className="glance-shop-rest"> +{rest}</span>}
         </span>
       )}
     </button>

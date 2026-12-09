@@ -69,6 +69,8 @@ Turn on **Use as a hallway display** in Settings, in the living room (or add `?k
 
 On a Raspberry Pi, see [Setting up a Raspberry Pi](#setting-up-a-raspberry-pi) below.
 
+An Echo Show 5 can't be the hallway screen: Alexa keeps the microphone to itself, and its browser won't stay pinned full screen. A Raspberry Pi 5 with the Touch Display 2 and a USB microphone does the job, and runs the hub as well.
+
 ### Sharing with your phone: the home hub
 
 On its own, each browser keeps its own copy. The home hub gives the household one copy that the hallway screen, your phone and anything else share, with changes showing everywhere within a second. It runs on the same machine as the hallway screen and needs no account or cloud service.

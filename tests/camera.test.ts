@@ -20,6 +20,21 @@ describe("camera", () => {
     expect((frame.y + frame.h / 2 - v.y) * s).toBeCloseTo(area.y + area.h / 2);
   });
 
+  it("can sit a short frame high in a tall area", () => {
+    const vp = { w: 400, h: 900 };
+    const area = visibleArea(vp, false);
+    const frame = { x: 0, y: 0, w: 10, h: 8 };
+    const top = (v: { y: number; w: number }) => (frame.y - v.y) * (vp.w / v.w);
+    const centred = fitView(frame, vp, area, 0);
+    const high = fitView(frame, vp, area, 0, 0.3);
+    const flush = fitView(frame, vp, area, 0, 0);
+    expect(top(flush)).toBeCloseTo(area.y);
+    expect(top(high)).toBeLessThan(top(centred));
+    expect(top(high)).toBeGreaterThan(top(flush));
+    // the size doesn't change, only where it sits
+    expect(high.w).toBeCloseTo(centred.w);
+  });
+
   it("puts a phone's sheet at the bottom", () => {
     const area = visibleArea({ w: 390, h: 844 }, true);
     expect(area.w).toBe(390);

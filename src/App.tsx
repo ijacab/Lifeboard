@@ -303,7 +303,8 @@ export function App() {
       <nav className="room-nav" aria-label="Rooms">
         {ROOMS.map((r) => (
           <button key={r.id} type="button" aria-pressed={open === r.id} onClick={() => (open === r.id ? close() : openRoom(r.id))}>
-            <kbd aria-hidden="true">{r.key}</kbd> {ROOM_LABEL[r.id]}
+            <kbd aria-hidden="true">{r.key}</kbd> <span className="rn-room">{ROOM_LABEL[r.id]}</span>
+            <span className="rn-what">{SHEET_TITLE[r.id]}</span>
           </button>
         ))}
       </nav>

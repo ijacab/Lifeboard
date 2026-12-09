@@ -11,21 +11,12 @@
   - 4 Game (2f85847): points, catalogue, minimal flat, clutter, all-clear lights, badge and blossoms
   - 5 Voice (d1ffa09): rule parser, Moonshine worker, VoicePanel, `npm run models`
   - 6 Android (3ff2c3e, 54674b9): Capacitor 8 app with the custom `LocalSpeech` on-device plugin, fixed debug keystore, `.github/workflows/android.yml` (JDK 21), web manifest and icons, `ConnectScreen` ("Where's your hub?"), README "On your phone". The CI APK build went green after fixing the Groovy `versionCode` line.
-- **Step 7 (final pass) was in progress. Already checked:**
-  - Every e2e script passes. The one 403 in `sync` is the deliberate wrong pairing code.
-  - perf2: an idle kiosk uses no CPU; rain at night costs about 0.08 s of CPU per 10 s.
-- **Step 7, still to do** (the session's fixes for these were lost with its container):
-  1. Picky fixes found in the screenshot sweep:
-     - At 1280×800 the card footer reads "3 morein the study": a missing space before `.glance-more-where` in `src/Glance.tsx` (around line 192).
-     - At 1280×800 the shopping pill truncates to "milk,…" (`.glance-shop-names` in `src/styles.css`).
-     - On phones (under ~700 px) there is no card, and the room nav names don't say what each room holds. Show what each room is for instead (To do, Calendar, Weather, Settings, Korean, from `SHEET_TITLE` in `src/App.tsx`) in `.room-nav` (`src/App.tsx` around line 303; phone rules in `src/styles.css` `@media (max-width: 759px)`).
-     - On the paired phone view the flat sits low with a lot of empty sky above it.
-  2. Finish the screenshot sweep at every size, by day and at night, and fix anything else found.
-  3. Before/after images: the minimal flat versus `?flat=full`.
-  4. Run tsc, vitest and build; commit and push.
-  5. Write the final summary for the user (see step 7 below), which must also say:
-     - `npm run models` (the Moonshine download) and the Korean MMS audio clips were not run in the cloud session, because downloading the model was blocked there. The user runs them on the hub.
-     - The APK allows plain http for LAN hubs.
+- **Step 7 (final pass) is done:**
+  - Every e2e script passed, and perf2 stayed within budget (checked by the earlier session).
+  - Layout fixes: the footer keeps its space in "3 more in the study"; the shopping pill shows only whole names and "+N" (just the count when no name fits); on phones the room buttons say what each room holds (To do, Calendar, Weather, Settings, Korean); and on tall screens the flat sits higher, so there's less empty sky.
+  - Screenshots at every size, by day and at night, and a before/after of the starting flat against `?flat=full`.
+  - The README now explains why an Echo Show 5 can't be the display.
+- **Not done in the cloud:** `npm run models` (the Moonshine download), because the model download was blocked there; run it on the hub. The MMS Korean audio clips (`npm run audio`) were never built: Korean audio uses the device's own Korean voice.
 
 ## Context
 

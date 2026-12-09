@@ -468,6 +468,21 @@ body {
   color: var(--paper);
 }
 
+/* on phones, where there's no card, the buttons say what each room holds */
+.room-nav .rn-what {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .room-nav .rn-room {
+    display: none;
+  }
+
+  .room-nav .rn-what {
+    display: inline;
+  }
+}
+
 .room-nav kbd {
   background: none;
   box-shadow: none;
@@ -2282,12 +2297,17 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+/* whole names only: ShopPill drops a name rather than letting one be cut */
 .glance-shop-names {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--card-soft);
+}
+
+.glance-shop-rest {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .glance-shop:focus-visible {

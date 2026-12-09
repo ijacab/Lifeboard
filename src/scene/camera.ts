@@ -56,16 +56,18 @@ export function inflate(r: Rect, k: number): Rect {
 
 /**
  * A viewBox with the viewport's aspect ratio that shows `frame` (world units) centred
- * inside `area` (px), with `pad` px to spare on every side.
+ * inside `area` (px), with `pad` px to spare on every side. Where the frame is shorter than the
+ * area, `align` says where it sits: 0 at the top, 0.5 in the middle, 1 at the bottom.
  */
-export function fitView(frame: Rect, vp: Size, area: Rect, pad = 24): Rect {
+export function fitView(frame: Rect, vp: Size, area: Rect, pad = 24, align = 0.5): Rect {
   const aw = Math.max(1, area.w - 2 * pad);
   const ah = Math.max(1, area.h - 2 * pad);
   const s = Math.min(aw / frame.w, ah / frame.h);
   const cx = frame.x + frame.w / 2;
   const cy = frame.y + frame.h / 2;
   const acx = area.x + area.w / 2;
-  const acy = area.y + area.h / 2;
+  const spare = Math.max(0, ah - frame.h * s);
+  const acy = area.y + pad + (frame.h * s) / 2 + spare * align;
   return { x: cx - acx / s, y: cy - acy / s, w: vp.w / s, h: vp.h / s };
 }
 

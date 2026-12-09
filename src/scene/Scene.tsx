@@ -100,8 +100,10 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     if (!size) return null;
     if (!open) {
       // beside the glance panel the flat itself fills the space; the sky is already behind the panel
-      const frame = reserve || size.w / size.h < 0.9 ? FLAT : SCENE;
-      return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8);
+      const tall = size.w / size.h < 0.9;
+      const frame = reserve || tall ? FLAT : SCENE;
+      // on a tall screen the flat sits high, so the building fills the space below it rather than empty sky above
+      return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8, tall && !reserve ? 0.3 : 0.5);
     }
     const room = ROOMS.find((r) => r.id === open)!;
     return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, true), size.w < 600 ? 4 : 24);
