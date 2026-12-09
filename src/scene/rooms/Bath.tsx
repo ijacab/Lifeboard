@@ -1,7 +1,8 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
+import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
-import { CornerShade, Cyl, Plant } from "../furniture";
+import { CornerShade, Cyl, FloorShadow, Plant } from "../furniture";
 import { Grain, Texture } from "../detail";
 import { BATH_X, PAL, TCEIL, TY, TZ, UD } from "../geometry";
 import { RoomLight } from "../light";
@@ -52,9 +53,9 @@ function Tub({ steam }: { steam: boolean }) {
         </g>
       </Decal>
       {steam && (
-        <g className="smoke soft" fill="#FFFFFF">
-          {[0, 1, 2, 3].map((i) => (
-            <circle key={i} cx={sx - 0.3 + i * 0.22} cy={sy - 0.25 - (i % 2) * 0.2} r={0.22} opacity={0.3} style={{ animationDelay: `${-i * 1.2}s` }} />
+        <g className="smoke soft" fill="url(#steam)">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <circle key={i} cx={sx - 0.45 + i * 0.24} cy={sy - 0.15 - (i % 2) * 0.18} r={0.3 + (i % 3) * 0.06} style={{ animationDelay: `${-i * 0.96}s` }} />
           ))}
         </g>
       )}
@@ -131,6 +132,7 @@ export function Bath({ amb, env, lit }: RoomProps) {
       <g className="room" data-room="bath">
         <Face fill={SLATE} points={[[0, TY, TZ], [X1, TY, TZ], [X1, Y1, TZ], [0, Y1, TZ]]} />
         <Texture plane="z" at={[0, TY, TZ + 0.003]} size={[X1, Y1 - TY]} pattern="tile" />
+        <SunPatch win={{ plane: "x", at: 0, from: -9.65, to: -7.35, z0: TZ + 1.7, z1: TZ + 3.4, panes: 2 }} floor={{ z: TZ, x0: 0, x1: X1, y0: TY, y1: Y1 }} />
         {/* walls: pale tile to shoulder height, plaster above */}
         <Face fill="#E4E0DA" points={[[0, TY, TZ], [X1, TY, TZ], [X1, TY, TCEIL], [0, TY, TCEIL]]} />
         <Face fill="#E4E0DA" points={[[0, TY, TZ], [0, Y1, TZ], [0, Y1, TCEIL], [0, TY, TCEIL]]} />
@@ -144,10 +146,13 @@ export function Bath({ amb, env, lit }: RoomProps) {
         <CornerShade x0={0} x1={X1} y0={TY} y1={Y1} z={TZ} h={H} />
         <WallLight bulb={BATH_LIGHT} lit={lit} />
         <Vanity />
+        <FloorShadow at={[0.12, TY + 0.12, TZ]} size={[1.78, -8.05 - TY - 0.12]} h={0.95} />
+        <FloorShadow at={[2.05, -7.6, TZ]} size={[0.65, 0.6]} h={0.4} />
+        <FloorShadow at={[2.65, -6.6, TZ]} size={[0.4, 0.4]} h={0.3} />
         <Tub steam={steam} />
         <StoolAndBucket />
         <Shower />
-        <Plant at={[3.35, -5.55, TZ]} scale={0.7} pot={SLATE} leaf={PAL.matcha} />
+        <Plant at={[3.35, -5.55, TZ]} scale={0.75} pot={SLATE} kind="snake" />
       </g>
     </RoomLight>
   );

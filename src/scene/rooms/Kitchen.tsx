@@ -1,4 +1,5 @@
 import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
+import { SunPatch } from "../sun";
 import { iso, type P3 } from "../../iso/projection";
 import { shade } from "../../data/color";
 import { Chair, CornerShade, Cyl, FloorShadow, Plant, Table } from "../furniture";
@@ -217,6 +218,7 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
       <g className="room" data-room="kitchen">
         <Face fill="#D9D3CB" points={[[0, 0, 0], [X1, 0, 0], [X1, GD, 0], [0, GD, 0]]} />
         <FloorTiles />
+        <SunPatch win={{ plane: "x", at: 0, from: 0.3, to: GD - 0.15, z0: 0.25, z1: GH - 0.2, panes: 3 }} floor={{ z: 0, x0: 0, x1: X1, y0: 0, y1: GD }} />
         {/* the window wall onto the city */}
         <Face fill={PAL.white} points={[[0, 0, 0], [0, GD, 0], [0, GD, GH], [0, 0, GH]]} />
         <Decal plane="x" at={[0, GD - 0.15, GH - 0.2]} size={[GD - 0.45, GH - 0.45]}>
@@ -232,6 +234,7 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         <FridgeCalendar {...glance.todayLabel} />
 
         <FloorShadow at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} />
+        <FloorShadow at={[0.95, 1.5, 0]} size={[1.9, 0.75]} h={1.0} />
         <FloorShadow at={[0.9, 3.85, 0]} size={[2.0, 0.5]} h={0.8} />
         <Chair at={[1.0, 1.55, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
         <Chair at={[2.0, 1.55, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
@@ -246,7 +249,8 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         {cat}
 
         <Pendant bulb={room.lamp} lit={lit} ceiling={GH} color={PAL.washi} r={0.45} />
-        <Plant at={[4.65, 4.85, 0]} scale={1.15} pot={PAL.terracotta} />
+        <FloorShadow at={[0.25, 4.6, 0]} size={[0.6, 0.6]} h={1.2} />
+        <Plant at={[0.55, 4.9, 0]} scale={1.05} pot={PAL.terracotta} kind="snake" />
       </g>
     </RoomLight>
   );

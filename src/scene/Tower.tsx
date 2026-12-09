@@ -3,9 +3,10 @@ import type { Ambience } from "../data/environment";
 import { skyPaint, sunProgress, type SkyPaint } from "../data/daylight";
 import { mix, shade } from "../data/color";
 import { Box, Decal, Face, useTint } from "../iso/primitives";
-import { iso, type P3 } from "../iso/projection";
-import { Cushion, Cyl, Frustum, Plant } from "./furniture";
-import { Bamboo, Texture } from "./detail";
+import { iso, planeMatrix, type P3 } from "../iso/projection";
+import { Cushion, Cyl, FloorShadow, Frustum, Plant, Table } from "./furniture";
+import { Bamboo, Planks, Texture } from "./detail";
+import { seeded } from "./seeded";
 import { CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TCEIL, TOWER, TY, TZ, UD, UZ, W, WALL } from "./geometry";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,25 +18,28 @@ const DEPTH = 40;
 /** Floor-to-floor height of the tower's other storeys. */
 const STOREY = GH + SLAB;
 
-/** Sky arc in screen space: 0 rises at the left, 1 sets at the right. */
+/** Sky arc in screen space: rises low on the left, tops out in the open sky left of the tower at midday, and sets behind the city before it reaches the building. */
 function arc(p: number): [number, number] {
-  return [-9 + p * 26, -7.5 - Math.sin(Math.PI * p) * 7.5];
+  return [-14 + p * 10.5, -5.2 - Math.sin(Math.PI * p) * 10.8];
 }
 
-export function seeded(i: number, salt: number): number {
-  const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-}
+const f2 = (v: number) => v.toFixed(2);
+
+/* ---------- city ---------- */
 
 interface Tower2D {
   x: number;
   w: number;
   top: number;
   mast?: number;
+  /** Crown: 0 flat with a plant room, 1 set back, 2 slanted, 3 spire, 4 plain. */
+  crown: number;
+  /** Which of two tones the tower is clad in. */
+  tone: number;
 }
 
 /** A row of towers across the view, as screen rects reaching down past the bottom. */
-function skyline(salt: number, from: number, to: number, w0: number, w1: number, t0: number, t1: number, gap: number, masts = 0): Tower2D[] {
+function skyline(salt: number, from: number, to: number, w0: number, w1: number, t0: number, t1: number, gap: number, masts = 0, spires = 0): Tower2D[] {
   const out: Tower2D[] = [];
   let x = from;
   let i = 0;
@@ -43,7 +47,9 @@ function skyline(salt: number, from: number, to: number, w0: number, w1: number,
     const w = w0 + seeded(i, salt) * (w1 - w0);
     const tall = seeded(i, salt + 1);
     const top = t1 - Math.pow(tall, 1.6) * (t1 - t0);
-    out.push({ x, w, top, mast: tall > 1 - masts ? 0.6 + seeded(i, salt + 2) * 1.2 : undefined });
+    const c = seeded(i, salt + 4);
+    const crown = tall > 0.72 && c < spires ? 3 : c < 0.3 ? 0 : c < 0.58 ? 1 : c < 0.72 ? 2 : 4;
+    out.push({ x, w, top, crown, tone: seeded(i, salt + 5) < 0.45 ? 1 : 0, mast: crown !== 3 && tall > 1 - masts ? 0.6 + seeded(i, salt + 2) * 1.2 : undefined });
     x += w + gap * seeded(i, salt + 3);
     i++;
   }
@@ -51,26 +57,71 @@ function skyline(salt: number, from: number, to: number, w0: number, w1: number,
 }
 
 const FAR = skyline(11, -34, 44, 0.5, 1.3, -4.6, -2.4, 0.15);
-const MID = skyline(23, -34, 44, 1.0, 2.2, -4.2, 0.8, 0.9, 0.12);
+const MID = skyline(23, -34, 44, 1.0, 2.2, -4.2, 0.8, 0.9, 0.12, 0.3);
 const NEAR = [
-  ...skyline(37, -36, -5.5, 2.4, 4.2, -1.5, 5.5, 1.6, 0.25),
-  ...skyline(41, 15.5, 46, 2.4, 4.2, -2.5, 4.5, 1.6, 0.25),
+  ...skyline(37, -36, -5.5, 2.4, 4.2, -1.2, 5.5, 1.6, 0.25, 0.25),
+  ...skyline(41, 15.5, 46, 2.4, 4.2, -2.2, 4.5, 1.6, 0.25, 0.25),
 ];
 
-function towersPath(ts: Tower2D[]): string {
-  return ts
-    .map((t) => {
-      const step = t.w > 1.6 ? `H${(t.x + t.w * 0.2).toFixed(2)} V${(t.top - 0.35).toFixed(2)} H${(t.x + t.w * 0.8).toFixed(2)} V${t.top.toFixed(2)} ` : "";
-      return `M${t.x.toFixed(2)},60 V${t.top.toFixed(2)} ${step}H${(t.x + t.w).toFixed(2)} V60 Z`;
-    })
-    .join(" ");
+/** A tower's outline, crown included. */
+function outline(t: Tower2D): string {
+  const { x, w, top } = t;
+  const r = x + w;
+  switch (t.crown) {
+    case 0:
+      return w > 0.9 ? `M${f2(x)},60 V${f2(top)} H${f2(x + w * 0.14)} V${f2(top - 0.32)} H${f2(x + w * 0.46)} V${f2(top)} H${f2(r)} V60 Z` : `M${f2(x)},60 V${f2(top)} H${f2(r)} V60 Z`;
+    case 1: {
+      const h = 0.35 + w * 0.15;
+      return `M${f2(x)},60 V${f2(top)} H${f2(x + w * 0.16)} V${f2(top - h)} H${f2(x + w * 0.84)} V${f2(top)} H${f2(r)} V60 Z`;
+    }
+    case 2:
+      return `M${f2(x)},60 V${f2(top - w * 0.35)} L${f2(r)},${f2(top)} V60 Z`;
+    case 3: {
+      const h = 0.5 + w * 0.2;
+      return `M${f2(x)},60 V${f2(top)} H${f2(x + w * 0.2)} V${f2(top - h)} H${f2(x + w * 0.38)} L${f2(x + w * 0.5)},${f2(top - h - 1.4 - w * 0.3)} L${f2(x + w * 0.62)},${f2(top - h)} H${f2(x + w * 0.8)} V${f2(top)} H${f2(r)} V60 Z`;
+    }
+    default:
+      return `M${f2(x)},60 V${f2(top)} H${f2(r)} V60 Z`;
+  }
 }
 
-const FAR_D = towersPath(FAR);
-const MID_D = towersPath(MID);
-const NEAR_D = towersPath(NEAR);
+/** The face turned from the sun: a strip down the right of each tower and of its crown. */
+function sidePath(t: Tower2D, k: number): string {
+  const { x, w, top } = t;
+  const r = x + w;
+  const s = r - w * k;
+  const body = t.crown === 2 ? `M${f2(s)},60 V${f2(top - w * 0.35 * k)} L${f2(r)},${f2(top)} V60 Z` : `M${f2(s)},60 V${f2(top)} H${f2(r)} V60 Z`;
+  if (t.crown === 1) {
+    const h = 0.35 + w * 0.15;
+    return body + ` M${f2(x + w * (0.84 - k * 0.7))},${f2(top)} V${f2(top - h)} H${f2(x + w * 0.84)} V${f2(top)} Z`;
+  }
+  if (t.crown === 3) {
+    const h = 0.5 + w * 0.2;
+    return body + ` M${f2(x + w * 0.62)},${f2(top)} V${f2(top - h)} H${f2(x + w * 0.8)} V${f2(top)} Z M${f2(x + w * 0.5)},${f2(top - h - 1.4 - w * 0.3)} L${f2(x + w * 0.62)},${f2(top - h)} H${f2(x + w * 0.5)} Z`;
+  }
+  return body;
+}
 
-/** Window patterns for the city: lit ones for night, glass bands for day. Screen units. */
+interface CityPaths {
+  all: string;
+  tones: [string, string];
+  side: string;
+}
+
+function cityPaths(ts: Tower2D[], k: number): CityPaths {
+  const o = ts.map(outline);
+  return {
+    all: o.join(" "),
+    tones: [o.filter((_, i) => ts[i].tone === 0).join(" "), o.filter((_, i) => ts[i].tone === 1).join(" ")],
+    side: ts.map((t) => sidePath(t, k)).join(" "),
+  };
+}
+
+const FAR_P = cityPaths(FAR, 0.3);
+const MID_P = cityPaths(MID, 0.3);
+const NEAR_P = cityPaths(NEAR, 0.26);
+
+/** Window patterns for the city: lit ones for night, mullioned glass for day. Screen units. */
 function CityDefs({ paint }: { paint: SkyPaint }) {
   const warm = "#FFD58C";
   const cool = "#CFE3FF";
@@ -87,13 +138,22 @@ function CityDefs({ paint }: { paint: SkyPaint }) {
       </pattern>
     );
   };
+  const glass = (id: string, w: number, h: number, o: number) => (
+    <pattern id={id} width={w} height={h} patternUnits="userSpaceOnUse">
+      <rect width={w * 0.07} height={h} fill="#FFFFFF" opacity={o} />
+      <rect width={w} height={h * 0.05} fill="#FFFFFF" opacity={o * 0.35} />
+    </pattern>
+  );
   return (
     <defs>
       {lit(0.9, 1.2, "city-lit-far", 3)}
       {lit(1.5, 2.0, "city-lit-mid", 5)}
       {lit(2.6, 3.4, "city-lit-near", 7)}
-      <pattern id="city-glass" width={0.4} height={0.5} patternUnits="userSpaceOnUse">
-        <rect y={0.1} width={0.4} height={0.26} fill="#FFFFFF" opacity={0.07} />
+      {glass("city-glass", 0.46, 0.62, 0.16)}
+      {glass("city-glass-s", 0.3, 0.4, 0.12)}
+      <pattern id="city-sheen" width={9} height={9} patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
+        <rect x={1} width={1.3} height={9} fill="#FFFFFF" opacity={0.07} />
+        <rect x={2.7} width={0.35} height={9} fill="#FFFFFF" opacity={0.06} />
       </pattern>
       <linearGradient id="city-haze" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor={paint.bottom} stopOpacity={0} />
@@ -104,11 +164,14 @@ function CityDefs({ paint }: { paint: SkyPaint }) {
   );
 }
 
-function CityLayer({ d, color, lights, pattern, beacons }: { d: string; color: string; lights: number; pattern: string; beacons?: Tower2D[] }) {
+function CityLayer({ p, color, alt, side, lights, pattern, glass, sheen, beacons }: { p: CityPaths; color: string; alt: string; side: string; lights: number; pattern: string; glass?: string; sheen?: boolean; beacons?: Tower2D[] }) {
   return (
     <g>
-      <path d={d} fill={color} />
-      {lights > 0.02 ? <path d={d} fill={`url(#${pattern})`} opacity={lights} /> : <path d={d} fill="url(#city-glass)" />}
+      <path d={p.tones[0]} fill={color} />
+      <path d={p.tones[1]} fill={alt} />
+      <path d={p.side} fill={side} />
+      {lights > 0.02 ? <path d={p.all} fill={`url(#${pattern})`} opacity={lights} /> : glass && <path d={p.all} fill={`url(#${glass})`} />}
+      {sheen && lights < 0.3 && <path d={p.all} fill="url(#city-sheen)" opacity={1 - lights * 3} />}
       {beacons?.map((t, i) => (
         <g key={i}>
           <line x1={t.x + t.w / 2} y1={t.top} x2={t.x + t.w / 2} y2={t.top - t.mast!} stroke={color} strokeWidth={0.07} />
@@ -117,6 +180,116 @@ function CityLayer({ d, color, lights, pattern, beacons }: { d: string; color: s
       ))}
     </g>
   );
+}
+
+/* ---------- mountains ---------- */
+
+interface Range {
+  ridge: string;
+  lit: string;
+  caps: string;
+  capShade: string;
+}
+
+/**
+ * A mountain range from its peaks: [x, height above the horizon]. Each peak gets a sunlit face on
+ * its left (the sun is on the left) and, where tall enough, a snow cap with a ragged lower edge.
+ */
+function range(peaks: [number, number][], H: number, salt: number, snowAbove: number, snowDepth: number): Range {
+  const pts: [number, number][] = [[-44, H + 1]];
+  const lit: string[] = [];
+  const caps: string[] = [];
+  const capShade: string[] = [];
+  const valley = (a: [number, number], b: [number, number], i: number): [number, number] => {
+    const t = 0.4 + seeded(i, salt) * 0.2;
+    return [a[0] + (b[0] - a[0]) * t, H - Math.min(a[1], b[1]) * (0.3 + seeded(i, salt + 1) * 0.2)];
+  };
+  const valleys: [number, number][] = [];
+  for (let i = 0; i < peaks.length - 1; i++) valleys.push(valley(peaks[i], peaks[i + 1], i));
+  peaks.forEach(([px, ph], i) => {
+    const top: [number, number] = [px, H - ph];
+    const lv: [number, number] = i > 0 ? valleys[i - 1] : [px - ph * 2.4, H + 0.5];
+    const rv: [number, number] = i < valleys.length ? valleys[i] : [px + ph * 2.4, H + 0.5];
+    // a shoulder on each flank, partway down, so the ridge isn't two straight lines
+    const sh = (v: [number, number], f: number, j: number): [number, number] => [top[0] + (v[0] - top[0]) * f + (seeded(i, salt + j) - 0.5) * 0.4, top[1] + (v[1] - top[1]) * f - 0.12 - seeded(i, salt + j + 1) * 0.25];
+    const ls = sh(lv, 0.55, 3);
+    const rs = sh(rv, 0.5, 5);
+    pts.push(ls, top, rs, rv);
+    // sunlit face: the left flank down to a spine that runs from the peak towards the lower right
+    const foot = [px + ph * 0.35, H + 3];
+    const mid = [px + ph * 0.12 + 0.15, top[1] + ph * 0.45];
+    lit.push(`M${f2(lv[0])},${f2(lv[1])} L${f2(ls[0])},${f2(ls[1])} L${f2(top[0])},${f2(top[1])} L${f2(mid[0])},${f2(mid[1])} L${f2(foot[0])},${f2(foot[1])} L${f2(lv[0])},${f2(H + 3)} Z`);
+    if (ph >= snowAbove) {
+      const d = ph * snowDepth;
+      // where the flanks cross the snow line (the shoulders sit below it)
+      const at = (s: [number, number], f: number): [number, number] => [top[0] + (s[0] - top[0]) * f, top[1] + (s[1] - top[1]) * f];
+      const fl = Math.min(0.95, d / (ls[1] - top[1] || 1));
+      const fr = Math.min(0.95, (d * 0.8) / (rs[1] - top[1] || 1));
+      const L = at(ls, fl);
+      const R = at(rs, fr);
+      const n = 6;
+      let edge = "";
+      for (let k = 1; k < n; k++) {
+        const u = k / n;
+        const ex = L[0] + (R[0] - L[0]) * u;
+        const ey = L[1] + (R[1] - L[1]) * u + (k % 2 ? -0.22 - seeded(k + i * 7, salt + 9) * 0.35 : 0.1 + seeded(k + i * 7, salt + 11) * 0.3);
+        edge += ` L${f2(ex)},${f2(ey)}`;
+      }
+      caps.push(`M${f2(top[0])},${f2(top[1])} L${f2(L[0])},${f2(L[1])}${edge} L${f2(R[0])},${f2(R[1])} Z`);
+      const sm = at(mid as [number, number], Math.min(1, d / (mid[1] - top[1])));
+      capShade.push(`M${f2(top[0])},${f2(top[1])} L${f2(sm[0])},${f2(sm[1])} L${f2(R[0] - (R[0] - sm[0]) * 0.3)},${f2(R[1] + 0.1)} L${f2(R[0])},${f2(R[1])} Z`);
+    }
+  });
+  pts.push([54, H + 1]);
+  return {
+    ridge: `M${pts.map(([x, y]) => `${f2(x)},${f2(y)}`).join(" L")} V${H + 6} H-44 Z`,
+    lit: lit.join(" "),
+    caps: caps.join(" "),
+    capShade: capShade.join(" "),
+  };
+}
+
+const FAR_PEAKS: [number, number][] = [[-33, 2.0], [-25, 3.3], [-17.5, 2.5], [-11, 5.0], [-5, 2.8], [1.5, 3.7], [7.5, 2.3], [14, 5.6], [21, 3.1], [28, 4.3], [37, 2.4], [46, 3.2]];
+const NEAR_PEAKS: [number, number][] = [[-30, 1.2], [-21, 2.0], [-14.5, 1.1], [-7, 2.3], [0, 1.4], [6, 2.1], [12.5, 1.2], [19, 2.4], [26, 1.3], [34, 2.0], [43, 1.4]];
+const FAR_RANGE = range(FAR_PEAKS, HORIZON - 0.2, 51, 3.2, 0.3);
+const FAR_RANGE_SNOW = range(FAR_PEAKS, HORIZON - 0.2, 51, 2.2, 0.48);
+const NEAR_RANGE = range(NEAR_PEAKS, HORIZON + 0.6, 61, 99, 0);
+
+/* ---------- clouds ---------- */
+
+/** The outline of a cumulus: round bumps over a flat base with softened corners. Screen units. */
+function puffs(x0: number, w: number, cy: number, s: number, heights: number[]): string {
+  const n = heights.length + 1;
+  const lift = 0.2 * s;
+  const pts: [number, number][] = [[x0, cy - lift]];
+  heights.forEach((h, k) => pts.push([x0 + (w * (k + 1)) / n, cy - h]));
+  pts.push([x0 + w, cy - lift]);
+  let d = `M${f2(x0)},${f2(cy - lift)}`;
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, ay] = pts[k - 1];
+    const [bx, by] = pts[k];
+    const r = Math.hypot(bx - ax, by - ay) * 0.56;
+    d += ` A${f2(r)},${f2(r)} 0 0 1 ${f2(bx)},${f2(by)}`;
+  }
+  const c = 0.35 * s;
+  return d + ` Q${f2(x0 + w)},${f2(cy)} ${f2(x0 + w - c)},${f2(cy)} H${f2(x0 + c)} Q${f2(x0)},${f2(cy)} ${f2(x0)},${f2(cy - lift)} Z`;
+}
+
+/** A cumulus, and the shaded underside that follows its bumps. Screen units. */
+function cumulus(i: number, cx: number, cy: number, s: number, flat: number): { body: string; belly: string } {
+  const n = 3 + Math.floor(seeded(i, 21) * 3);
+  const w = (3.4 + seeded(i, 22) * 2.4) * s * (1 + flat * 0.6);
+  const x0 = cx - w / 2;
+  const hs: number[] = [];
+  for (let k = 1; k < n; k++) {
+    const u = k / n;
+    const hump = Math.sin(Math.PI * Math.pow(u, 0.85));
+    hs.push((0.5 + hump * (0.8 + seeded(k, i + 40) * 0.6)) * s * (1 - flat * 0.45));
+  }
+  return {
+    body: puffs(x0, w, cy, s, hs),
+    belly: puffs(x0, w, cy, s, hs.map((h, k) => Math.min(h * 0.3, 0.34 * s) + (k % 2 ? 0.05 : 0) * s)),
+  };
 }
 
 /** Sky, sun or moon, clouds, the mountains and the city. Drawn straight in screen space, behind everything. */
@@ -130,11 +303,31 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
   const [sx, sy] = arc(sunProgress(t, amb.sunrise, amb.sunset));
   const [mx, my] = arc(moonP);
   const night = amb.phase === "night" || amb.phase === "dusk";
-  const sunColor = amb.phase === "golden" || amb.phase === "dawn" ? "#FFB86B" : "#FFE3A3";
-  const cloudCount = { clear: 1, partly: 4, cloudy: 7, fog: 5, drizzle: 7, rain: 8, snow: 7, storm: 9 }[amb.sky];
-  const cloudFill = amb.sky === "storm" ? mix("#6A6F86", "#262A44", amb.dark) : mix("#FFFFFF", "#434A6E", amb.dark * 1.05);
-  const snowCap = amb.sky === "snow" ? "#E9EEF6" : mix("#DCE3EE", "#5A6488", amb.dark);
+  const warm = amb.phase === "golden" || amb.phase === "dawn";
+  const sunColor = warm ? "#FFB86B" : "#FFE3A3";
+  const dark = amb.dark;
+  const day = 1 - Math.min(1, dark * 1.4);
   const H = HORIZON;
+
+  // clouds: heavier skies get more, flatter, greyer ones
+  const heavy = HEAVY.includes(amb.sky);
+  const cloudCount = { clear: 2, partly: 5, cloudy: 8, fog: 5, drizzle: 8, rain: 9, snow: 8, storm: 10 }[amb.sky];
+  const base = amb.sky === "storm" ? mix("#7A7F96", "#262A44", dark) : heavy ? mix("#F1F3F7", "#434A6E", dark * 1.05) : mix("#FFFFFF", "#434A6E", dark * 1.05);
+  const cloudLit = warm ? mix(base, "#FFE0BC", 0.45) : base;
+  const cloudBelly = mix(base, warm ? "#B98AA6" : mix("#8E9AC2", "#1E2342", dark), heavy ? 0.3 : 0.24);
+
+  // mountains: the far range hazed towards the sky, the near one darker; left faces catch the sun
+  const sunLight = warm ? "#FFCB94" : "#FFF6E6";
+  const farBase = mix(paint.mountain, paint.bottom, 0.42);
+  const farLit = mix(farBase, sunLight, 0.32 * day);
+  const nearBase = mix(paint.mountain, "#2C3550", 0.06 + dark * 0.05);
+  const nearLit = mix(nearBase, sunLight, 0.2 * day);
+  const snow = amb.sky === "snow";
+  const R = snow ? FAR_RANGE_SNOW : FAR_RANGE;
+  const snowCap = snow ? "#EEF2F8" : mix("#E6EBF3", "#5A6488", dark);
+
+  const midColor = mix(paint.cityFar, paint.cityNear, 0.5);
+  const sideK = 0.12 + day * 0.06;
 
   return (
     <g className="backdrop" aria-hidden="true">
@@ -153,49 +346,49 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
         ))}
       {showBody && !night && (
         <g>
-          <circle cx={sx} cy={sy} r={2.2} fill={sunColor} opacity={0.18} />
+          <circle cx={sx} cy={sy} r={3.2} fill={sunColor} opacity={0.07} />
+          <circle cx={sx} cy={sy} r={1.9} fill={sunColor} opacity={0.14} />
           <circle cx={sx} cy={sy} r={1.05} fill={sunColor} />
+          <circle cx={sx - 0.2} cy={sy - 0.22} r={0.72} fill="#FFFFFF" opacity={0.25} />
         </g>
       )}
       {showBody && night && (
         <g>
-          <circle cx={mx} cy={my} r={1.8} fill="#F4EBD0" opacity={0.08} />
+          <circle cx={mx} cy={my} r={1.9} fill="#F4EBD0" opacity={0.06} />
           <circle cx={mx} cy={my} r={0.85} fill="#F4EBD0" />
+          <circle cx={mx - 0.32} cy={my + 0.12} r={0.12} fill="#D9CFB4" opacity={0.7} />
+          <circle cx={mx - 0.1} cy={my - 0.34} r={0.08} fill="#D9CFB4" opacity={0.6} />
           <circle cx={mx + 0.38} cy={my - 0.2} r={0.72} fill={paint.top} opacity={0.92} />
         </g>
       )}
-      {/* two mountain ridges on the horizon, the far one with snow on its peaks */}
-      <path
-        d={`M-40,${H + 1} L-24,${H - 2.6} L-19,${H - 1.4} L-12,${H - 4.4} L-6,${H - 1.8} L0,${H - 3.2} L7,${H - 1.2} L14,${H - 5.2} L20,${H - 2.4} L27,${H - 3.6} L36,${H - 1.2} L50,${H - 2.5} V${H + 4} H-40 Z`}
-        fill={mix(paint.mountain, paint.bottom, 0.3)}
-      />
-      <path d={`M-13.1,${H - 3.6} L-12,${H - 4.4} L-10.7,${H - 3.5} L-11.6,${H - 3.7} Z M12.8,${H - 4.3} L14,${H - 5.2} L15.4,${H - 4.2} L14.3,${H - 4.4} Z`} fill={snowCap} opacity={0.8} />
-      <path
-        d={`M-40,${H + 1.5} Q-30,${H - 1.6} -20,${H + 0.2} T0,${H - 0.6} Q9,${H - 2.6} 17,${H - 0.2} T40,${H - 0.4} V${H + 4} H-40 Z`}
-        fill={paint.mountain}
-      />
-      <g fill={cloudFill} opacity={amb.sky === "fog" ? 0.7 : 0.92}>
-        {Array.from({ length: cloudCount }, (_, i) => {
-          const cx = -14 + seeded(i, 5) * 38;
-          const cy = -17 + seeded(i, 6) * 7;
-          const s = 0.8 + seeded(i, 7) * 0.9;
-          return (
-            <g key={i} className="cloud" style={{ animationDuration: `${50 + seeded(i, 8) * 50}s`, animationDelay: `${-seeded(i, 9) * 60}s` }}>
-              <ellipse cx={cx} cy={cy} rx={2.2 * s} ry={0.75 * s} />
-              <ellipse cx={cx - 0.9 * s} cy={cy - 0.35 * s} rx={1.1 * s} ry={0.8 * s} />
-              <ellipse cx={cx + 0.6 * s} cy={cy - 0.55 * s} rx={1.3 * s} ry={1.0 * s} />
-            </g>
-          );
-        })}
-      </g>
-      <CityLayer d={FAR_D} color={paint.cityFar} lights={paint.lights * 0.8} pattern="city-lit-far" />
+      {Array.from({ length: cloudCount }, (_, i) => {
+        const cx = -16 + ((i + 0.2 + seeded(i, 5) * 0.6) * 42) / cloudCount;
+        const cy = -16.2 + seeded(i, 6) * 6.2 + (heavy ? -1 : 0);
+        const s = (0.7 + seeded(i, 7) * 0.7) * (heavy ? 1.25 : 1);
+        const c = cumulus(i, cx, cy, s, heavy ? 0.6 : 0);
+        return (
+          <g key={i} className="cloud" opacity={amb.sky === "fog" ? 0.72 : 0.96} style={{ animationDuration: `${50 + seeded(i, 8) * 50}s`, animationDelay: `${-seeded(i, 9) * 60}s` }}>
+            <path d={c.body} fill={cloudLit} />
+            <path d={c.belly} fill={cloudBelly} />
+          </g>
+        );
+      })}
+      <path d={R.ridge} fill={farBase} />
+      <path d={R.lit} fill={farLit} />
+      <path d={R.caps} fill={snowCap} opacity={0.92} />
+      <path d={R.capShade} fill={mix(snowCap, paint.mountain, 0.35)} opacity={0.7} />
+      <rect x={-60} y={H - 2.2} width={120} height={4} fill="url(#city-haze)" opacity={0.75} />
+      <path d={NEAR_RANGE.ridge} fill={nearBase} />
+      <path d={NEAR_RANGE.lit} fill={nearLit} />
+      <CityLayer p={FAR_P} color={paint.cityFar} alt={mix(paint.cityFar, paint.bottom, 0.18)} side={shade(paint.cityFar, -sideK * 0.6)} lights={paint.lights * 0.8} pattern="city-lit-far" />
       <rect x={-60} y={H - 1.2} width={120} height={5} fill="url(#city-haze)" />
-      <CityLayer d={MID_D} color={mix(paint.cityFar, paint.cityNear, 0.5)} lights={paint.lights * 0.9} pattern="city-lit-mid" beacons={MID.filter((m) => m.mast)} />
-      <CityLayer d={NEAR_D} color={paint.cityNear} lights={paint.lights} pattern="city-lit-near" beacons={NEAR.filter((m) => m.mast)} />
-      {amb.sky === "fog" && <rect x={-60} y={H - 6} width={120} height={70} fill={mix("#DCDDE6", "#4A5072", amb.dark)} opacity={0.55} />}
+      <CityLayer p={MID_P} color={midColor} alt={mix(midColor, "#B9A99A", 0.16 * day)} side={shade(midColor, -sideK * 0.8)} lights={paint.lights * 0.9} pattern="city-lit-mid" glass="city-glass-s" beacons={MID.filter((m) => m.mast)} />
+      <CityLayer p={NEAR_P} color={paint.cityNear} alt={mix(paint.cityNear, "#9C8F86", 0.22 * day)} side={shade(paint.cityNear, -sideK)} lights={paint.lights} pattern="city-lit-near" glass="city-glass" sheen beacons={NEAR.filter((m) => m.mast)} />
+      {amb.sky === "fog" && <rect x={-60} y={H - 6} width={120} height={70} fill={mix("#DCDDE6", "#4A5072", dark)} opacity={0.55} />}
     </g>
   );
 });
+
 
 /** The face of the tower: concrete floor bands and glazing, storey after storey, in decal units. */
 function Facade({ w, h, lights, seed }: { w: number; h: number; lights: number; seed: number }) {
@@ -334,7 +527,9 @@ function LowerTerrace() {
       <Box at={[W + 0.3, 0.2, z]} size={[3.6, 0.7, 0.55]} color={PAL.concrete} />
       <Bamboo at={[W + 0.9, 0.55, z + 0.55]} h={2.6} seed={3} />
       <Bamboo at={[W + 2.5, 0.55, z + 0.55]} h={3.1} seed={5} />
-      <Plant at={[x1 - 0.7, 0.7, z]} scale={0.95} pot={PAL.terracotta} />
+      <Plant at={[x1 - 0.7, 0.7, z]} scale={0.95} pot={PAL.terracotta} kind="snake" />
+      <FloorShadow at={[W + 1.6, 2.3, z]} size={[1.05, 1.05]} h={0.9} />
+      <FloorShadow at={[W + 2.69, 2.74, z]} size={[0.52, 0.52]} h={0.5} />
       <LoungeChair at={[W + 1.6, 2.3, z]} />
       {/* a glazed ceramic garden stool, used as a side table */}
       <Frustum at={[W + 2.95, 3.0, z]} r0={0.26} r1={0.3} h={0.5} color="#5F8C8A" />
@@ -368,35 +563,114 @@ export function Rooftop() {
 }
 
 /**
- * The roof beside the bedroom, over the building behind the sky terrace: gravel, a path of
- * pavers, the lift's plant room and an aerial mast with its warning light.
+ * The roof beside the bedroom, over the building behind the sky terrace: the bedroom's roof
+ * garden (a timber deck with floor seats round a low table, a red maple, lights strung overhead),
+ * gravel round it, the lift's plant room and an aerial mast with its warning light.
  */
 export function RoofDeck({ amb }: { amb: Ambience }) {
   const paint = skyPaint(amb.phase, amb.sky);
   const { x1, y0 } = TOWER;
   const z = TZ + 0.01;
   const conc = PAL.concrete;
+  const deck = "#A27A58";
+  const dz = z + 0.1;
+  const room = { x: 11.6, y: y0 + 0.1, w: 2.6, d: 2.1, h: 1.7 };
+  const front = room.y + room.d;
+  const lit = paint.lights > 0.2;
+  // a string of lights from the plant room's corner out to the rail, sagging between
+  const strand = (from: P3, to: P3, n: number) => {
+    const [ax, ay] = iso(from);
+    const [bx, by] = iso(to);
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2 + 0.45;
+    const pts = Array.from({ length: n }, (_, i) => {
+      const t = (i + 0.5) / n;
+      return [(1 - t) * (1 - t) * ax + 2 * (1 - t) * t * mx + t * t * bx, (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * my + t * t * by];
+    });
+    return { d: `M${ax},${ay} Q${mx},${my} ${bx},${by}`, pts };
+  };
+  // from the top of the bedroom's glass wall, out to a rail post and back to the plant room
+  const strands = [strand([W + 0.02, -7.7, z + 2.6], [x1 - 0.05, -5.9, z + 1.15], 9), strand([W + 0.02, -5.5, z + 2.6], [room.x + room.w, front, z + room.h], 8)];
   return (
     <g>
       <Face fill="#BDB8B1" points={[[W, y0, z], [x1, y0, z], [x1, -UD, z], [W, -UD, z]]} />
       <Texture plane="z" at={[W, y0, z + 0.003]} size={[x1 - W, -UD - y0]} pattern="gravel" opacity={0.4} />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <Box key={i} at={[W + 0.35 + i * 0.72, -6.3, z]} size={[0.6, 0.6, 0.04]} color={shade(conc, 0.1)} />
+      {/* the lift's plant room: a louvred vent and a steel door */}
+      <Box at={[room.x, room.y, z]} size={[room.w, room.d, room.h]} color={shade(conc, 0.02)} top={shade(conc, 0.14)} />
+      <Box at={[room.x - 0.05, room.y - 0.05, z + room.h]} size={[room.w + 0.1, room.d + 0.1, 0.08]} color={shade(conc, 0.08)} top={shade(conc, 0.16)} />
+      <Decal plane="y" at={[11.95, front + 0.001, z + 1.4]} size={[1.05, 0.95]}>
+        <g className="decal-shape">
+          <rect width={1.05} height={0.95} fill={shade(conc, -0.25)} />
+          <rect x={0.04} y={0.04} width={0.97} height={0.87} fill={PAL.charcoal} opacity={0.85} />
+          {[0.1, 0.24, 0.38, 0.52, 0.66, 0.8].map((v) => (
+            <g key={v}>
+              <rect x={0.06} y={v} width={0.93} height={0.07} fill="#FFFFFF" opacity={0.22} />
+              <rect x={0.06} y={v + 0.07} width={0.93} height={0.025} fill="#000000" opacity={0.35} />
+            </g>
+          ))}
+        </g>
+      </Decal>
+      <Decal plane="y" at={[13.3, front + 0.001, z + 1.42]} size={[0.72, 1.42]}>
+        <g className="decal-shape">
+          <rect width={0.72} height={1.42} fill={shade(conc, -0.22)} />
+          <rect x={0.04} y={0.04} width={0.64} height={1.38} fill="#6E7480" />
+          <rect x={0.1} y={0.12} width={0.52} height={0.5} fill="#FFFFFF" opacity={0.07} />
+          <rect x={0.1} y={0.74} width={0.52} height={0.56} fill="#FFFFFF" opacity={0.05} />
+          <rect x={0.55} y={0.72} width={0.08} height={0.03} rx={0.015} fill="#D8D8DE" />
+          <rect x={0.04} y={0.04} width={0.64} height={0.03} fill="#FFFFFF" opacity={0.18} />
+        </g>
+      </Decal>
+      <Decal plane="x" at={[room.x + room.w + 0.001, front - 0.4, z + 1.3]} size={[1.2, 1.05]}>
+        <g className="decal-shape">
+          <rect width={1.2} height={1.05} fill={PAL.charcoal} opacity={0.55} />
+          {[0.12, 0.28, 0.44, 0.6, 0.76].map((v) => (
+            <rect key={v} x={0.06} y={v} width={1.08} height={0.06} fill="#FFFFFF" opacity={0.14} />
+          ))}
+        </g>
+      </Decal>
+      {/* an aerial mast on the plant room, held by guy wires */}
+      <Cyl at={[13.9, y0 + 0.5, z + room.h + 0.08]} r={0.06} h={2.6} color={PAL.charcoal} />
+      <Cyl at={[13.9, y0 + 0.5, z + room.h + 1.9]} r={0.16} h={0.04} color={PAL.charcoal} />
+      {(() => {
+        const top = iso([13.9, y0 + 0.5, z + room.h + 1.9]);
+        const ends: P3[] = [[room.x + 0.15, room.y + 0.15, z + room.h + 0.08], [room.x + room.w - 0.1, front - 0.1, z + room.h + 0.08], [room.x + 0.4, front - 0.1, z + room.h + 0.08]];
+        return ends.map((e, i) => {
+          const [ex, ey] = iso(e);
+          return <line key={i} x1={top[0]} y1={top[1]} x2={ex} y2={ey} stroke={PAL.charcoal} strokeWidth={0.012} opacity={0.7} />;
+        });
+      })()}
+      {lit && <Beacon at={[13.9, y0 + 0.5, z + room.h + 2.75]} />}
+      {/* stepping stones from the deck to the door */}
+      <Box at={[13.4, -7.95, z]} size={[0.5, 0.5, 0.04]} color={shade(conc, 0.1)} />
+      <Box at={[13.3, -7.25, z]} size={[0.5, 0.5, 0.04]} color={shade(conc, 0.1)} />
+      {/* the deck, raised a little off the roof */}
+      <Box at={[W + 0.2, -7.95, z]} size={[2.95, 2.8, 0.1]} color={shade(deck, -0.12)} top={deck} />
+      <Planks x0={W + 0.2} x1={W + 3.15} y0={-7.95} y1={-5.15} z={dz + 0.001} color={deck} width={0.3} />
+      {lit && (
+        <g className="soft" transform={planeMatrix("z", [W + 0.2, -7.95, dz + 0.004])}>
+          <ellipse cx={1.9} cy={1.3} rx={2.4} ry={1.9} fill="url(#candle-glow)" opacity={0.7} />
+        </g>
+      )}
+      <Table at={[10.75, -7.05, dz]} size={[1.0, 0.72]} h={0.42} color={PAL.lightOak} />
+      <Cyl at={[11.05, -6.75, dz + 0.42]} r={0.1} h={0.13} color={PAL.charcoal} />
+      <Cyl at={[11.4, -6.55, dz + 0.42]} r={0.05} h={0.07} color="#E7E1D6" />
+      <Cyl at={[11.5, -6.8, dz + 0.42]} r={0.05} h={0.07} color="#E7E1D6" />
+      <Cushion at={[10.6, -6.15, dz]} size={[0.72, 0.72, 0.15]} color={PAL.indigo2} tuft />
+      <Cushion at={[12.0, -7.05, dz]} size={[0.72, 0.72, 0.15]} color={PAL.terracotta} tuft />
+      <FloorShadow at={[13.85, -6.9, z]} size={[0.6, 0.6]} h={1.6} />
+      <Plant at={[14.15, -6.6, z]} scale={1.3} pot="#8D5B46" kind="maple" />
+      <Plant at={[14.3, -5.55, z]} scale={0.7} pot={PAL.charcoal} kind="fern" />
+      {strands.map((st, i) => (
+        <g key={i}>
+          <path d={st.d} fill="none" style={{ stroke: PAL.charcoal, strokeWidth: 0.012, opacity: 0.6 }} />
+          {st.pts.map(([px, py], k) => (
+            <g key={k}>
+              {lit && <circle cx={px} cy={py + 0.06} r={0.22} fill="url(#candle-glow)" className="soft" />}
+              <circle cx={px} cy={py + 0.06} r={0.045} fill={lit ? "#FFE2A0" : "#E8E2D4"} className="soft" />
+            </g>
+          ))}
+        </g>
       ))}
-      {/* the lift's plant room, with a louvred vent */}
-      <Box at={[11.6, y0 + 0.1, z]} size={[2.6, 2.1, 1.7]} color={shade(conc, 0.02)} top={shade(conc, 0.14)} />
-      <Decal plane="y" at={[12.0, y0 + 2.21, z + 1.35]} size={[1.0, 0.9]}>
-        <rect width={1.0} height={0.9} fill={PAL.charcoal} opacity={0.75} />
-        {[0.12, 0.27, 0.42, 0.57, 0.72].map((v) => (
-          <rect key={v} x={0.05} y={v} width={0.9} height={0.06} fill="#fff" opacity={0.18} />
-        ))}
-      </Decal>
-      <Decal plane="x" at={[14.2, y0 + 1.7, z + 1.3]} size={[1.2, 1.1]}>
-        <rect width={1.2} height={1.1} fill={PAL.charcoal} opacity={0.55} />
-      </Decal>
-      {/* an aerial mast with its warning light */}
-      <Cyl at={[13.9, y0 + 0.5, z + 1.7]} r={0.06} h={2.6} color={PAL.charcoal} />
-      {paint.lights > 0.2 && <Beacon at={[13.9, y0 + 0.5, z + 4.35]} />}
       <GlassRail from={[x1, y0, z]} len={-UD - y0} axis="y" />
       <GlassRail from={[W + 0.05, -UD + 0.02, z]} len={x1 - W - 0.05} axis="x" />
     </g>

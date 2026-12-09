@@ -4,6 +4,7 @@ import { C, hull, iso, planeMatrix, S, type P2, type P3 } from "../iso/projectio
 import { shade } from "../data/color";
 import { PAL } from "./geometry";
 import { direct } from "./lighting";
+import { bonsai, fern, maple, monstera, rubber, snake, type FoliageArgs } from "./plants";
 
 /** An upright cylinder (pots, jars, stools). Its left side, right side and top each take their own light. */
 export function Cyl({ at, r, h, color, top, raw }: { at: P3; r: number; h: number; color: string; top?: string; raw?: boolean }) {
@@ -326,53 +327,69 @@ function Spine({ w, h, color, kind }: { w: number; h: number; color: string; kin
   );
 }
 
-export function Plant({ at, pot = PAL.brick, leaf = PAL.moss, scale = 1 }: { at: P3; pot?: string; leaf?: string; scale?: number }) {
+export type PlantKind = "rubber" | "monstera" | "snake" | "fern" | "bonsai" | "maple";
+
+const FOLIAGE: Record<PlantKind, (a: FoliageArgs) => ReactNode[]> = { rubber, monstera, snake, fern, bonsai, maple };
+const LEAF: Record<PlantKind, string> = {
+  rubber: PAL.moss,
+  monstera: "#4F7F52",
+  snake: "#4C6E4A",
+  fern: "#7FA25A",
+  bonsai: "#557A4A",
+  maple: "#C0472F",
+};
+
+/**
+ * A potted plant. `kind` picks the plant; the pot suits it (a tall pot for a snake plant, a shallow
+ * glazed tray for a bonsai, a tapered planter for a maple).
+ */
+export function Plant({ at, pot = PAL.brick, leaf, scale = 1, kind = "rubber" }: { at: P3; pot?: string; leaf?: string; scale?: number; kind?: PlantKind }) {
   const light = useLight();
   const [x, y, z] = at;
-  const ph = 0.55 * scale;
   const r = 0.32 * scale;
+  const ph = (kind === "snake" ? 0.7 : kind === "bonsai" ? 0.14 : 0.55) * scale;
   const [bx, by] = iso([x, y, z + ph]);
   const t = light.at([x, y, z + ph + 0.6 * scale], [0.4, 0.5, 0.75]);
-  // leaves: angle (screen, degrees from up), length, width, tone; drawn back to front
-  // broad, rounded leaves on short stems (a rubber plant), drawn back to front
-  const spec: [number, number, number, number][] = [
-    [-128, 0.62, 0.3, -0.22], [132, 0.6, 0.3, -0.2], [-80, 0.78, 0.34, -0.1], [84, 0.74, 0.34, -0.06],
-    [-38, 0.9, 0.36, 0.02], [30, 0.88, 0.36, 0.06], [-4, 1.0, 0.36, 0.12], [-58, 0.55, 0.28, 0.16], [60, 0.52, 0.28, 0.2],
-  ];
-  const leaves = spec.map(([a, len, wd, tone], i) => {
-    const L = len * scale;
-    const W = wd * scale;
-    const rad = (a * Math.PI) / 180;
-    const ux = Math.sin(rad);
-    const uy = -Math.cos(rad) * 0.85 + 0.1;
-    const nx = -uy;
-    const ny = ux;
-    const sx = bx + ux * L * 0.3;
-    const sy = by + uy * L * 0.3 - 0.05 * scale;
-    const tx = sx + ux * L * 0.75;
-    const ty = sy + uy * L * 0.75 + Math.abs(ux) * 0.12 * L;
-    const P = (f: number, g: number) => `${sx + (tx - sx) * f + nx * W * g},${sy + (ty - sy) * f + ny * W * g}`;
-    const fill = t(shade(leaf, tone));
-    const rib = t(shade(leaf, tone + 0.3));
-    const edge = t(shade(leaf, tone - 0.25));
-    return (
-      <g key={i}>
-        <path d={`M${bx},${by} Q${(bx + sx) / 2 + nx * 0.03},${(by + sy) / 2} ${sx},${sy}`} fill="none" style={{ stroke: edge, strokeWidth: 0.03 * scale }} />
-        <path d={`M${sx},${sy} C${P(0.15, 0.75)} ${P(0.7, 0.6)} ${tx},${ty} C${P(0.7, -0.6)} ${P(0.15, -0.75)} ${sx},${sy} Z`} fill={fill} />
-        <path d={`M${sx},${sy} C${P(0.15, -0.75)} ${P(0.7, -0.6)} ${tx},${ty} L${P(0.98, 0)} C${P(0.6, -0.1)} ${P(0.2, -0.1)} ${sx},${sy} Z`} fill={edge} opacity={0.35} />
-        <path d={`M${sx},${sy} L${tx},${ty}`} fill="none" style={{ stroke: rib, strokeWidth: 0.016 * scale, opacity: 0.8 }} />
-        <path d={`M${P(0.2, 0.5)} Q${P(0.45, 0.45)} ${P(0.62, 0.4)}`} fill="none" style={{ stroke: t("#FFFFFF"), strokeWidth: 0.02 * scale, opacity: 0.12, strokeLinecap: "round" }} />
-      </g>
-    );
-  });
+  const leaves = FOLIAGE[kind]({ bx, by: by - 0.02 * scale, scale, leaf: leaf ?? LEAF[kind], t });
   const [px, py] = iso([x, y, z + ph]);
   const rx = r * Math.SQRT2 * C;
   const ry = r * Math.SQRT2 * S;
+  let vessel: ReactNode;
+  if (kind === "bonsai") {
+    const w = 0.85 * scale;
+    const d = 0.6 * scale;
+    vessel = (
+      <>
+        <Box at={[x - w / 2 + 0.06 * scale, y - d / 2 + 0.06 * scale, z]} size={[w - 0.12 * scale, d - 0.12 * scale, 0.04 * scale]} color={shade(pot, -0.2)} />
+        <Box at={[x - w / 2, y - d / 2, z + 0.04 * scale]} size={[w, d, ph - 0.04 * scale]} color={pot} />
+        <Face fill={t(PAL.soil)} points={[[x - w / 2 + 0.05 * scale, y - d / 2 + 0.05 * scale, z + ph + 0.002], [x + w / 2 - 0.05 * scale, y - d / 2 + 0.05 * scale, z + ph + 0.002], [x + w / 2 - 0.05 * scale, y + d / 2 - 0.05 * scale, z + ph + 0.002], [x - w / 2 + 0.05 * scale, y + d / 2 - 0.05 * scale, z + ph + 0.002]]} raw />
+        <ellipse cx={px - 0.25 * scale} cy={py - 0.02 * scale} rx={0.09 * scale} ry={0.05 * scale} fill={t("#8D8A86")} className="soft" />
+      </>
+    );
+  } else if (kind === "maple") {
+    vessel = (
+      <>
+        <Frustum at={at} r0={r * 0.7} r1={r} h={ph * 0.92} color={pot} />
+        <Cyl at={[x, y, z + ph * 0.92]} r={r * 1.04} h={ph * 0.08} color={shade(pot, 0.06)} />
+        <ellipse cx={px} cy={py} rx={rx * 0.88} ry={ry * 0.88} fill={t(PAL.soil)} className="soft" />
+      </>
+    );
+  } else {
+    const pr = kind === "snake" ? r * 0.8 : r;
+    vessel = (
+      <>
+        <Cyl at={at} r={pr * 0.85} h={ph * 0.8} color={pot} />
+        <Cyl at={[x, y, z + ph * 0.8]} r={pr} h={ph * 0.2} color={shade(pot, 0.06)} />
+        <ellipse cx={px} cy={py} rx={(rx * 0.82 * pr) / r} ry={(ry * 0.82 * pr) / r} fill={t(PAL.soil)} className="soft" />
+      </>
+    );
+  }
+  const [gx, gy] = iso([x, y, z]);
+  const foot = kind === "bonsai" ? 0.62 * scale : r * 1.25;
   return (
     <g>
-      <Cyl at={at} r={r * 0.85} h={ph * 0.8} color={pot} />
-      <Cyl at={[x, y, z + ph * 0.8]} r={r} h={ph * 0.2} color={shade(pot, 0.06)} />
-      <ellipse cx={px} cy={py} rx={rx * 0.82} ry={ry * 0.82} fill={t(PAL.soil)} className="soft" />
+      <ellipse cx={gx} cy={gy} rx={foot * Math.SQRT2 * C} ry={foot * Math.SQRT2 * S} fill="url(#floor-shadow)" className="soft" />
+      {vessel}
       <g className="soft">{leaves}</g>
     </g>
   );

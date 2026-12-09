@@ -1,4 +1,5 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
+import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
 import { Books, Chair, CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Paper, Plant, Rug, Table } from "../furniture";
 import { Grain, Planks } from "../detail";
@@ -142,7 +143,7 @@ function Desk({ lit }: { lit: boolean }) {
       <Cyl at={[x + 1.95, Y0 + 0.75, z]} r={0.08} h={0.14} color={PAL.terracotta} />
       <Box at={[x + 0.12, Y0 + 0.62, z]} size={[0.5, 0.33, 0.03]} color="#F7F4EE" />
       <Cyl at={[x + 1.95, Y0 + 0.3, z]} r={0.12} h={0.1} color={PAL.charcoal} />
-      <Plant at={[x + 1.95, Y0 + 0.3, z + 0.1]} scale={0.3} leaf={shade(PAL.moss, -0.1)} />
+      <Plant at={[x + 1.95, Y0 + 0.3, z + 0.1]} scale={0.3} kind="fern" />
       <DeskLamp bulb={room.lamp} base={[room.lamp[0] - 0.25, Y0 + 0.35, z]} lit={lit} />
     </g>
   );
@@ -192,6 +193,7 @@ export function Study({ env, lit, glance, cat }: RoomProps) {
         <Bookcase />
 
         <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />
+        <SunPatch win={{ plane: "x", at: X0, from: Y0 + 0.2, to: -0.15, z0: UZ, z1: CEIL - 0.1, panes: 2 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
         <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
         <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={1.1} />
         <Desk lit={lit} />
@@ -203,6 +205,7 @@ export function Study({ env, lit, glance, cat }: RoomProps) {
           <TatamiEdge s={1.25} />
         </Decal>
         <Cushion at={[5.35, -2.5, UZ + 0.08]} size={[0.88, 0.88, 0.18]} color={PAL.indigo2} tuft />
+        <FloorShadow at={[6.3, -2.15, UZ]} size={[0.6, 0.6]} h={0.5} />
         <Cyl at={[6.6, -1.85, UZ]} r={0.3} h={0.5} color={PAL.ash} />
         <Cyl at={[6.6, -1.85, UZ + 0.5]} r={0.08} h={0.1} color="#E7E1D6" />
         {cat}

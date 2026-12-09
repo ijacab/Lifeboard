@@ -224,13 +224,14 @@ export function Balcony({ amb, env, lit, glance, cat }: RoomProps) {
         <AirCon />
         <FloorShadow at={[0.55, Y0 + 0.15, UZ]} size={[1.2, 0.55]} h={0.9} />
         {/* a long planter of bamboo along the rail, and pots */}
+        <FloorShadow at={[2.0, Y0 + 0.05, UZ]} size={[2.4, 0.5]} h={0.5} />
         <Planter at={[2.0, Y0 + 0.05, UZ]} size={[2.4, 0.5, 0.5]} />
         <Bamboo at={[2.6, Y0 + 0.3, UZ + 0.5]} h={2.4} seed={7} />
         <Bamboo at={[3.7, Y0 + 0.3, UZ + 0.5]} h={2.1} seed={9} n={4} />
         <Laundry wet={wet} />
         <Plant at={[0.55, -1.2, UZ]} scale={0.9} pot={PAL.terracotta} />
         <Cyl at={[1.4, -0.7, UZ]} r={0.22} h={0.32} color={PAL.terracotta} />
-        <Plant at={[1.4, -0.7, UZ + 0.32]} scale={0.45} leaf={PAL.matcha} />
+        <Plant at={[1.4, -0.7, UZ + 0.32]} scale={0.45} kind="fern" />
         {/* a stool and a watering can */}
         <FloorShadow at={[2.65, -1.85, UZ]} size={[0.55, 0.55]} h={0.5} />
         <Stool at={[2.65, -1.85, UZ]} />

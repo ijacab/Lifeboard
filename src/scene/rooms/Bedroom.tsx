@@ -1,4 +1,5 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
+import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
 import { CornerShade, Cyl, FloorShadow, Plant, Rug } from "../furniture";
 import { Grain, Planks, Texture } from "../detail";
@@ -172,6 +173,11 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <GlassWall />
 
         <Rug at={[5.2, -8.6, TZ]} size={[3.8, 3.2]} color="#DCD3C4" stripe={PAL.indigo2} plain />
+        <SunPatch win={{ plane: "y", at: TY, from: 4.4 + 1.45, to: 4.4 + 4.2, z0: TZ + 1.75, z1: TCEIL - 0.3, panes: 2 }} floor={{ z: TZ, x0: X0, x1: W, y0: TY, y1: Y1 }} />
+        <FloorShadow at={[4.7, TY + 0.1, TZ]} size={[0.75, 0.65]} h={0.55} />
+        <FloorShadow at={[8.45, TY + 0.1, TZ]} size={[0.75, 0.65]} h={0.55} />
+        <FloorShadow at={[9.2, TY, TZ]} size={[W - 9.2, 0.75]} h={2.5} />
+        <FloorShadow at={[6.05, -6.6, TZ]} size={[2.0, 0.5]} h={0.45} />
         <Nightstand x={4.7} />
         <Cyl at={[5.2, TY + 0.4, TZ + 0.55]} r={0.09} h={0.32} color={PAL.charcoal} />
         <BedsideClock {...glance.clock} at={[4.75, TY + 0.55, TZ + 0.55]} />
@@ -182,7 +188,7 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <TableLamp bulb={room.lamp} lit={lit} table={TZ + 0.55} />
         <Wardrobe />
         <FootBench />
-        <Plant at={[9.45, -5.6, TZ]} scale={1.1} pot={PAL.white} leaf={PAL.moss} />
+        <Plant at={[9.45, -5.6, TZ]} scale={1.05} pot={PAL.white} kind="fern" />
       </g>
     </RoomLight>
   );

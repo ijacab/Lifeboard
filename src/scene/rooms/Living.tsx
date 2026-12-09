@@ -180,7 +180,7 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
         <LowTable />
         <Zabuton at={[6.0, 4.15, 0.02]} color={PAL.indigo2} />
         <Zabuton at={[8.95, 4.25, 0.02]} color={PAL.matcha} />
-        <Plant at={[5.75, 4.95, 0]} scale={1.35} pot={PAL.white} leaf={PAL.moss} />
+        <Plant at={[5.75, 4.95, 0]} scale={1.2} pot={PAL.white} kind="monstera" />
       </g>
     </RoomLight>
   );

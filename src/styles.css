@@ -134,6 +134,9 @@ body {
 .smoke circle {
   opacity: 0;
   animation: smoke 4.8s ease-out infinite;
+  /* rise from where each puff is drawn, in scene units, rather than from the picture's origin */
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 @keyframes smoke {
@@ -146,7 +149,7 @@ body {
   }
   100% {
     opacity: 0;
-    transform: translate(var(--drift, 1.5px), -3.2px) scale(1.6);
+    transform: translate(0.12px, -0.9px) scale(1.7);
   }
 }
 

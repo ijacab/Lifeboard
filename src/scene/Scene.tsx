@@ -14,6 +14,7 @@ import { CANDLE_AT, Living } from "./rooms/Living";
 import { Kitchen } from "./rooms/Kitchen";
 import { NOOK_LAMP, Nook } from "./rooms/Nook";
 import { Study } from "./rooms/Study";
+import { SunCtx, sunAt } from "./sun";
 import { BATH_LIGHT, Bath } from "./rooms/Bath";
 import { Bedroom } from "./rooms/Bedroom";
 import type { Glance } from "./types";
@@ -205,6 +206,11 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
             <stop offset="0.65" stopColor="#FFB45A" stopOpacity={0.1} />
             <stop offset="1" stopColor="#FFA040" stopOpacity={0} />
           </radialGradient>
+          <radialGradient id="steam">
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity={0.6} />
+            <stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.25} />
+            <stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          </radialGradient>
           <radialGradient id="candle-glow">
             <stop offset="0" stopColor="#FFE2A0" stopOpacity={0.55} />
             <stop offset="0.4" stopColor="#FFB860" stopOpacity={0.18} />
@@ -263,6 +269,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
             <circle cx={0.15} cy={0.45} r={0.012} fill="#000" opacity={0.15} />
           </pattern>
         </defs>
+        <SunCtx.Provider value={sunAt(amb)}>
         <LightCtx.Provider value={ext}>
           <Backdrop amb={amb} />
           <TowerBody amb={amb} />
@@ -284,6 +291,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         </LightCtx.Provider>
         <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
         <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
+        </SunCtx.Provider>
 
       </>
     ),

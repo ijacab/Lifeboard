@@ -1,7 +1,7 @@
 import { Box, Face, useLight } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { hull, iso, type P2, type P3 } from "../../iso/projection";
-import { Cushion, Cyl, FloorShadow, Plant, ringPts } from "../furniture";
+import { Cushion, FloorShadow, Plant, ringPts } from "../furniture";
 import { Bamboo, Texture, rnd } from "../detail";
 import { LEDGE_X, PAL, TOWER, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
@@ -77,7 +77,7 @@ function GravelGarden() {
       <Texture plane="z" at={[x0, y0, z + 0.035]} size={[x1 - x0, y1 - y0]} pattern="gravel" />
       <Rock at={[12.75, -1.85, z + 0.035]} r={0.36} h={0.38} seed={3} />
       <Rock at={[13.6, -1.0, z + 0.035]} r={0.24} h={0.24} seed={7} color="#C6BFB5" />
-      <Plant at={[13.85, -2.25, z]} scale={0.55} pot={PAL.charcoal} leaf={shade(PAL.moss, -0.15)} />
+      <Plant at={[13.85, -2.25, z]} scale={0.7} pot="#3E4A5E" kind="bonsai" />
     </g>
   );
 }
@@ -98,8 +98,8 @@ export function Nook({ env, lit, cat }: Omit<RoomProps, "glance">) {
         <FloorShadow at={[LANTERN_AT[0] - 0.3, LANTERN_AT[1] - 0.3, UZ + 0.02]} size={[0.6, 0.6]} h={1.4} />
         <StoneLantern at={LANTERN_AT} lit={lit} />
         <GravelGarden />
-        <Cyl at={[11.1, -1.0, UZ]} r={0.3} h={0.55} color={PAL.terracotta} />
-        <Plant at={[11.1, -1.0, UZ + 0.55]} scale={0.6} leaf={PAL.matcha} />
+        <FloorShadow at={[10.8, -1.3, UZ + 0.02]} size={[0.6, 0.6]} h={1.2} />
+        <Plant at={[11.1, -1.0, UZ]} scale={0.85} pot={PAL.terracotta} kind="maple" />
         <GlassRail from={[TOWER.x1, -UD, UZ]} len={UD} axis="y" />
         <GlassRail from={[x0, 0.02, UZ]} len={TOWER.x1 - x0} axis="x" />
       </g>
