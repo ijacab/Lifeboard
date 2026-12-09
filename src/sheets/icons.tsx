@@ -26,6 +26,23 @@ export function PencilIcon() {
   );
 }
 
+export function CalendarIcon() {
+  return (
+    <svg {...common} width={16} height={16}>
+      <rect x="4" y="5" width="16" height="15" rx="3" />
+      <path d="M4 10h16M9 3v4M15 3v4" />
+    </svg>
+  );
+}
+
+export function PlusIcon() {
+  return (
+    <svg {...common} width={18} height={18} strokeWidth={2.4}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 export function ChevronIcon({ dir }: { dir: "left" | "right" }) {
   return (
     <svg {...common}>

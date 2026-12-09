@@ -20,7 +20,7 @@ const Y0 = -UD;
 const LANTERN_AT: P3 = [room.lamp[0], room.lamp[1], UZ + 0.03];
 const AC_X = W + 0.2;
 const THERMO_X = W + 1.55;
-const LAUNDRY = { x0: W + 2.3, x1: W + 4.35, y: -3.55 };
+const LAUNDRY = { x0: W + 2.9, x1: W + 4.7, y: -3.55 };
 const BENCH = { x: 10.45, y: -2.75 };
 const WET = ["drizzle", "rain", "storm", "snow"];
 
@@ -118,9 +118,9 @@ function Laundry({ wet }: { wet: boolean }) {
   const items: { x: number; w: number; h: number; color: string; kind: "shirt" | "towel" }[] = wet
     ? []
     : [
-        { x: LAUNDRY.x0 + 0.18, w: 0.72, h: 0.92, color: "#F2EFE9", kind: "shirt" },
-        { x: LAUNDRY.x0 + 1.05, w: 0.52, h: 1.08, color: PAL.indigo2, kind: "towel" },
-        { x: LAUNDRY.x0 + 1.7, w: 0.66, h: 0.86, color: "#C9D9E3", kind: "shirt" },
+        { x: LAUNDRY.x0 + 0.08, w: 0.62, h: 0.84, color: "#F2EFE9", kind: "shirt" },
+        { x: LAUNDRY.x0 + 0.78, w: 0.44, h: 1.0, color: PAL.indigo2, kind: "towel" },
+        { x: LAUNDRY.x0 + 1.28, w: 0.5, h: 0.74, color: "#C9D9E3", kind: "shirt" },
       ];
   const a = iso([LAUNDRY.x0, y, z]);
   const b = iso([LAUNDRY.x1 + 0.05, y, z]);

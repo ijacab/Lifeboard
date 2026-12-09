@@ -100,7 +100,13 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
         <div>
           <dt>Wind</dt>
           <dd>
-            {Math.round(w.now.wind)} km/h from the {compass(w.now.windDir)}
+            {Math.round(w.now.wind)} km/h{" "}
+            <abbr className="muted" title={`From the ${compass(w.now.windDir)}`}>
+              {compass(w.now.windDir)
+                .split("-")
+                .map((p) => p[0].toUpperCase())
+                .join("")}
+            </abbr>
           </dd>
         </div>
         {today && (

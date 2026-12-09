@@ -1,8 +1,53 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { newId, useAppState, useDispatch } from "../data/store";
 import type { Task } from "../data/types";
-import { dayKey, relativeDay } from "../data/dates";
-import { PencilIcon, TrashIcon } from "./icons";
+import { addDays, dayKey, relativeDay } from "../data/dates";
+import { CalendarIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+
+/** Quick due-date chips: Today, Tomorrow, or any day from the date picker. Tapping the chosen chip clears it. */
+function DuePicker({ value, onChange, today, idPrefix }: { value: string; onChange: (v: string) => void; today: Date; idPrefix: string }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const t = dayKey(today);
+  const tm = dayKey(addDays(today, 1));
+  const other = value !== "" && value !== t && value !== tm;
+  const chip = (key: string, label: string) => (
+    <button type="button" className="due-chip" aria-pressed={value === key} onClick={() => onChange(value === key ? "" : key)}>
+      {label}
+    </button>
+  );
+  const pick = () => {
+    const el = picker.current;
+    if (!el) return;
+    try {
+      el.showPicker();
+    } catch {
+      el.focus();
+      el.click();
+    }
+  };
+  return (
+    <div className="due-picker" role="group" aria-label="Due">
+      {chip(t, "Today")}
+      {chip(tm, "Tomorrow")}
+      <span className="due-other">
+        <button type="button" className="due-chip" aria-pressed={other} onClick={other ? () => onChange("") : pick}>
+          <CalendarIcon />
+          {other ? relativeDay(value, today) : "Pick a day"}
+        </button>
+        <input
+          ref={picker}
+          id={`${idPrefix}-date`}
+          type="date"
+          tabIndex={-1}
+          aria-label="Due date"
+          value={value}
+          min={t}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </span>
+    </div>
+  );
+}
 
 function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onCompleted: () => void }) {
   const dispatch = useDispatch();
@@ -22,13 +67,16 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
       <li className="task editing">
         <form onSubmit={save} className="row-form">
           <input aria-label="Task" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setEditing(false))} />
-          <input aria-label="Due date" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-          <button type="submit" className="btn small">
-            Save
-          </button>
-          <button type="button" className="btn small ghost" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
+          <div className="row-form-foot">
+            <DuePicker value={due} onChange={setDue} today={today} idPrefix={`edit-${task.id}`} />
+            <span className="push" />
+            <button type="button" className="btn small ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn small" disabled={!title.trim()}>
+              Save
+            </button>
+          </div>
         </form>
       </li>
     );
@@ -39,6 +87,7 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
       <label>
         <input
           type="checkbox"
+          className="tick"
           checked={task.done}
           onChange={() => {
             if (!task.done) onCompleted();
@@ -47,7 +96,7 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
         />
         <span className="task-title">{task.title}</span>
       </label>
-      {task.due && <span className={`chip${overdue ? " warn" : ""}`}>{relativeDay(task.due, today)}</span>}
+      {task.due && !task.done && <span className={`chip${overdue ? " warn" : task.due === dayKey(today) ? " today" : ""}`}>{relativeDay(task.due, today)}</span>}
       <button
         type="button"
         className="icon-btn small"
@@ -108,18 +157,18 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
 
   return (
     <>
-      <form className="add-form" onSubmit={add}>
-        <label className="sr-only" htmlFor="new-task">
-          New task
-        </label>
-        <input id="new-task" placeholder="Add a task…" value={title} onChange={(e) => setTitle(e.target.value)} autoComplete="off" />
-        <label className="sr-only" htmlFor="new-task-due">
-          Due date (optional)
-        </label>
-        <input id="new-task-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} title="Due date (optional)" />
-        <button type="submit" className="btn" disabled={!title.trim()}>
-          Add
-        </button>
+      <form className="add-form composer" onSubmit={add}>
+        <div className="composer-line">
+          <label className="sr-only" htmlFor="new-task">
+            New task
+          </label>
+          <input id="new-task" placeholder="Add a task…" value={title} onChange={(e) => setTitle(e.target.value)} autoComplete="off" enterKeyHint="done" />
+          <button type="submit" className="btn add" disabled={!title.trim()}>
+            <PlusIcon />
+            Add
+          </button>
+        </div>
+        <DuePicker value={due} onChange={setDue} today={now} idPrefix="new-task" />
       </form>
 
       {open.length === 0 && (

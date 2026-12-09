@@ -303,7 +303,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     <div ref={wrap} className="scene-wrap">
       <svg
         ref={svg}
-        className={`scene sky-${amb.sky} phase-${amb.phase}`}
+        className={`scene sky-${amb.sky} phase-${amb.phase}${open ? " has-open" : ""}`}
         viewBox={viewBoxString(target ?? SCENE)}
         preserveAspectRatio="xMidYMid meet"
         role="group"

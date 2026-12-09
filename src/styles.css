@@ -278,16 +278,28 @@ body {
 .scene .hit {
   fill: transparent;
   stroke: transparent;
-  stroke-width: 0.08;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
   cursor: pointer;
   transition: fill 0.2s, stroke 0.2s;
 }
 
-.scene .hit:hover,
+/* a quiet warm wash; the line only shows for the keyboard */
+@media (hover: hover) {
+  .scene .hit:hover {
+    fill: rgba(255, 232, 180, 0.13);
+  }
+}
+
 .scene .hit:focus-visible {
-  fill: rgba(255, 236, 190, 0.1);
-  stroke: rgba(255, 200, 107, 0.85);
+  fill: rgba(255, 232, 180, 0.13);
+  stroke: rgba(255, 200, 107, 0.9);
   outline: none;
+}
+
+.scene.has-open .hit:hover {
+  fill: transparent;
 }
 
 .scene .hit.is-open {
@@ -658,8 +670,17 @@ input:focus-visible {
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  background: var(--paper-2);
+  color: #9a8c98;
   cursor: default;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.due-chip:focus-visible,
+.switch:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .btn.ghost {
@@ -769,18 +790,60 @@ a {
 
 .task label {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
+  gap: 12px;
+  min-height: 44px;
   cursor: pointer;
 }
 
-.task input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--plum);
+/* a round tick, the same one the hallway panel uses */
+.tick {
+  appearance: none;
+  -webkit-appearance: none;
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid #b9a9b6;
+  background: #fff;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.tick::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0.4);
+  opacity: 0;
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+.tick:hover {
+  border-color: var(--sage);
+}
+
+.tick:checked {
+  background: #7f9e85;
+  border-color: #7f9e85;
+}
+
+.tick:checked::after {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+
+.tick:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .task.done .task-title {
@@ -819,6 +882,117 @@ a {
 .chip.warn {
   background: #f6d9d4;
   color: #8a3d33;
+}
+
+.chip.today {
+  background: #ffe7b8;
+  color: #7a4f12;
+}
+
+/* the task composer: a roomy field, then quick due chips */
+.composer {
+  display: block;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--paper-2);
+}
+
+.composer-line {
+  display: flex;
+  gap: 8px;
+}
+
+.composer-line input {
+  flex: 1 1 auto;
+  padding: 11px 13px;
+  border-color: transparent;
+  font-size: 1rem;
+}
+
+.btn.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 16px 0 12px;
+  min-height: 44px;
+}
+
+.composer .btn.add:disabled {
+  background: #e6dccb;
+  color: #8e7f8c;
+}
+
+.due-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.due-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.due-chip:hover {
+  color: var(--ink);
+}
+
+.due-chip[aria-pressed="true"] {
+  background: var(--plum);
+  box-shadow: none;
+  color: var(--paper);
+}
+
+.due-other {
+  position: relative;
+}
+
+/* kept in the layout so showPicker() can open it, but never seen */
+.due-other input[type="date"] {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row-form {
+  display: block;
+}
+
+.row-form > input {
+  width: 100%;
+}
+
+.row-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.row-form-foot .due-picker {
+  margin-top: 8px;
+}
+
+.row-form-foot .btn {
+  margin-top: 8px;
 }
 
 /* calendar */
@@ -988,7 +1162,15 @@ a {
 }
 
 .facts dd {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts abbr {
+  text-decoration: none;
+  font-weight: 500;
 }
 
 .hours {
@@ -998,6 +1180,9 @@ a {
   list-style: none;
   padding: 0 0 8px;
   margin: 0;
+  scrollbar-width: thin;
+  /* fades at the edge, so the strip reads as one you can scroll */
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
 
 .hours li {
@@ -1011,6 +1196,7 @@ a {
   border-radius: 12px;
   background: var(--paper-2);
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .rain-chance {
@@ -1101,7 +1287,9 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 0;
+  gap: 16px;
+  min-height: 44px;
+  padding: 4px 0;
 }
 
 .switch {
@@ -1110,8 +1298,9 @@ a {
   height: 26px;
   border: 0;
   border-radius: 13px;
-  background: #cfc4cc;
+  background: #b7abb5;
   cursor: pointer;
+  flex: none;
   transition: background 0.2s;
 }
 
@@ -1124,11 +1313,12 @@ a {
   height: 20px;
   border-radius: 50%;
   background: #fff;
+  box-shadow: 0 1px 3px rgba(46, 34, 48, 0.3);
   transition: transform 0.2s;
 }
 
 .switch[aria-checked="true"] {
-  background: #e6a640;
+  background: #d9922e;
 }
 
 .switch[aria-checked="true"]::after {

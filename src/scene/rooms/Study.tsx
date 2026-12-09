@@ -107,11 +107,13 @@ function GlassDoors({ dark }: { dark: number }) {
           {/* reflections, which fade after dark so they don't read as beams of light */}
           <path d={`M0.5,${h - 0.3} L1.6,0.3 L1.9,0.3 L0.8,${h - 0.3} Z`} fill="#FFFFFF" opacity={0.08 * (1 - dark * 0.75)} />
           <path d={`M2.8,${h - 0.3} L3.5,1.2 L3.65,1.2 L2.95,${h - 0.3} Z`} fill="#FFFFFF" opacity={0.06 * (1 - dark * 0.75)} />
-          {[0, w / 2, w].map((u) => (
-            <rect key={u} x={u - 0.03} y={0} width={0.06} height={h} fill={tint(PAL.charcoal)} />
-          ))}
-          <rect x={0} y={0} width={w} height={0.06} fill={tint(PAL.charcoal)} />
-          <rect x={0} y={h - 0.06} width={w} height={0.06} fill={tint(PAL.charcoal)} />
+          {/* one big pane in a slim, soft frame, so nothing heavy cuts across the bed behind it */}
+          <g fill={tint("#4A4450")} opacity={0.7}>
+            <rect x={0} y={0} width={0.045} height={h} />
+            <rect x={w - 0.045} y={0} width={0.045} height={h} />
+            <rect x={0} y={0} width={w} height={0.045} />
+          </g>
+          <rect x={0} y={h - 0.05} width={w} height={0.05} fill={tint(PAL.charcoal)} />
         </g>
       </Decal>
     </g>
