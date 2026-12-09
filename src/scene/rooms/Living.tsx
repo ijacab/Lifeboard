@@ -211,7 +211,7 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
           </>
         ) : (
           // before the sofa: two more floor cushions against the back wall
-          <>
+          home.has("floor-cushions") && <>
             <Zabuton at={[6.4, 2.2, 0.02]} color={PAL.linen} />
             <Zabuton at={[7.55, 2.25, 0.02]} color={PAL.indigo2} />
           </>
@@ -228,8 +228,12 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
           <BareBulb bulb={room.lamp} lit={lit} ceiling={GH} />
         )}
         {home.has("low-table") && <LowTable />}
-        <Zabuton at={[6.0, 4.15, 0.02]} color={PAL.indigo2} />
-        <Zabuton at={[8.95, 4.25, 0.02]} color={PAL.matcha} />
+        {home.has("floor-cushions") && (
+          <>
+            <Zabuton at={[6.0, 4.15, 0.02]} color={PAL.indigo2} />
+            <Zabuton at={[8.95, 4.25, 0.02]} color={PAL.matcha} />
+          </>
+        )}
         {home.has("monstera") && <Plant at={[5.75, 4.95, 0]} scale={1.2} pot={PAL.white} kind="monstera" />}
       </g>
     </RoomLight>

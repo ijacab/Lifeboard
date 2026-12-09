@@ -412,8 +412,8 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
             </Decal>
           </>
         ) : (
-          // to begin with: a white folding table and two stools
-          <>
+          // to begin with: a white folding table and two stools, once bought
+          home.has("folding-table") && <>
             <FloorShadow at={[1.1, 2.55 + DY, 0]} size={[1.4, 0.85]} h={1.3} />
             <Cyl at={[1.45, 2.05 + DY, 0]} r={0.22} h={0.85} color={PAL.ash} />
             <Cyl at={[2.15, 2.05 + DY, 0]} r={0.22} h={0.85} color={PAL.ash} />

@@ -3,7 +3,8 @@ import type { Ambience } from "../data/environment";
 import type { RoomId } from "../data/types";
 import { LightCtx } from "../iso/primitives";
 import { AllClear, BloomCtx } from "./allClear";
-import { BackVolume, GroundShell, Rooftop, UpperShell } from "./Tower";
+import { BackVolume, GroundShell, Rooftop, TerraceRoof, UpperShell } from "./Tower";
+import { builtRooms } from "../data/catalogue";
 import type { LightEnv, Lighting } from "./lighting";
 import { Bedroom } from "./rooms/Bedroom";
 import { Kitchen } from "./rooms/Kitchen";
@@ -25,28 +26,36 @@ interface Props {
 }
 
 /**
- * The flat on top of the tower: its shell, roof and five rooms, furnished from `glance.home`.
- * Drawn for home, and the same way, smaller, for a neighbour.
+ * The flat on top of the tower: its shell, roof and the rooms bought so far, furnished from
+ * `glance.home`. Where a room isn't built yet the tower's bare roof shows. Drawn for home, and the
+ * same way, smaller, for a neighbour.
  */
 export function Flat({ amb, glance, lit, env, ext, catIn }: Props) {
+  const built = builtRooms(glance.home);
   return (
     <>
       <LightCtx.Provider value={ext}>
-        <Rooftop amb={amb} />
-        <UpperShell />
-        <BackVolume amb={amb} />
+        <Rooftop amb={amb} built={built} />
+        <UpperShell amb={amb} built={built} />
+        {built.attic && <BackVolume amb={amb} />}
       </LightCtx.Provider>
       <BloomCtx.Provider value={glance.clear}>
-        <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />
+        {built.bedroom && <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />}
         <Study amb={amb} env={env} lit={lit.study} glance={glance} cat={catIn("study")} />
-        <Terrace amb={amb} env={env} lit={lit.attic} glance={glance} cat={catIn("attic")} />
+        {built.attic ? (
+          <Terrace amb={amb} env={env} lit={lit.attic} glance={glance} cat={catIn("attic")} />
+        ) : (
+          <LightCtx.Provider value={ext}>
+            <TerraceRoof amb={amb} />
+          </LightCtx.Provider>
+        )}
         <LightCtx.Provider value={ext}>
-          <GroundShell />
+          <GroundShell amb={amb} built={built} />
         </LightCtx.Provider>
-        <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
-        <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
+        {built.kitchen && <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />}
+        {built.hearth && <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />}
       </BloomCtx.Provider>
-      {glance.clear && <AllClear />}
+      {glance.clear && <AllClear built={built} />}
     </>
   );
 }

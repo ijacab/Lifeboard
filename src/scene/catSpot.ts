@@ -1,8 +1,8 @@
 import type { Ambience } from "../data/environment";
 import type { P3 } from "../iso/projection";
 import type { CatPose } from "./Cat";
-import { FULL, homeOf, type Owned } from "../data/catalogue";
-import { UZ } from "./geometry";
+import { FULL, homeOf, roomBuilt, type Owned } from "../data/catalogue";
+import { FUTON, UZ } from "./geometry";
 
 export type CatRoom = "kitchen" | "hearth" | "attic" | "study" | "bedroom";
 
@@ -35,6 +35,9 @@ const BARE = {
   bed: { room: "bedroom", at: [2.75, -2.4, UZ + 0.46], pose: "sleep" },
 } satisfies Record<keyof typeof SPOTS, CatSpot>;
 
+/** Curled up on the mattress on the study floor, before there's a bedroom. */
+const MATTRESS: CatSpot = { room: "study", at: [FUTON.x0 + 1.5, (FUTON.y0 + FUTON.y1) / 2, UZ + 0.3], pose: "sleep" };
+
 /** Which upgrade each spot needs (the dining bench is the second tier of the dining set). */
 const NEEDS: Record<keyof typeof SPOTS, [string, number]> = {
   pouf: ["sofa", 1],
@@ -51,7 +54,12 @@ const NEEDS: Record<keyof typeof SPOTS, [string, number]> = {
  */
 export function catSpot(amb: Ambience, owned: Owned = FULL): CatSpot {
   const home = homeOf(owned);
-  const key = pick(amb);
+  let key = pick(amb);
+  // only rooms that are built: bedtime on the study's mattress, anything else in the study
+  if (!roomBuilt(owned, SPOTS[key].room)) {
+    if (key === "bed") return MATTRESS;
+    key = "beanbag";
+  }
   const [id, tier] = NEEDS[key];
   return home.tier(id) >= tier ? SPOTS[key] : BARE[key];
 }

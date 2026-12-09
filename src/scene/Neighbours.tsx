@@ -8,6 +8,7 @@ import type { Reserve, Size } from "./camera";
 import { Flat } from "./Flat";
 import { makeLighting } from "./lighting";
 import { lightEnvs } from "./Scene";
+import { builtRooms } from "../data/catalogue";
 import { TowerBody } from "./Tower";
 import type { Glance } from "./types";
 
@@ -85,7 +86,7 @@ interface Props {
 export const Neighbour = memo(
   function Neighbour({ flat, slot, amb, glance, lit, onVisit }: Props) {
     const { x, y, s, tag } = slot;
-    const { inside, outside } = lightEnvs(amb, lit, true);
+    const { inside, outside } = lightEnvs(amb, lit, true, builtRooms(flat.owned));
     const ext = makeLighting(outside, [5, 3, 0]);
     const name = flatName(flat);
     const r = slotRect(slot);

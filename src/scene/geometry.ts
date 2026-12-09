@@ -29,6 +29,18 @@ export const TERRACE_TOP = UZ + 3.2;
 export function studyTop(x: number): number {
   return CEIL + (RISE * (x - LOFT_X)) / (W - LOFT_X);
 }
+/** Where the study's roof starts: over the step down to the bedroom, or over its own wall when there's no bedroom yet. */
+export function studyRoofFrom(bedroom: boolean): number {
+  return bedroom ? LOFT_X - 0.14 : LOFT_X - WALL - 0.03;
+}
+/** The foot of the aerial: on the bedroom's flat roof, or low on the study's sloping roof before there's a bedroom. */
+export function mastBase(bedroom: boolean): P3 {
+  if (bedroom) return [0.75, -UD - 0.12, BED_CEIL + SLAB + 0.1];
+  const x = LOFT_X + 0.55;
+  return [x, -UD - 0.12, studyTop(x) + SLAB];
+}
+/** Where the mattress lies on the study floor until there's a bedroom: along the front, under the window. */
+export const FUTON = { x0: 4.8, x1: 7.0, y0: -1.42, y1: -0.12 };
 /** The kitchen's glass dining bay, pushed out in front of the lower floor. */
 export const BAY = { x1: 3.5, d: 1.5 };
 /** The tower's footprint: the flat, its terraces, and everything below them. */

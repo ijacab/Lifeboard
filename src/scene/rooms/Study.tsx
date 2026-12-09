@@ -5,12 +5,13 @@ import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
 import { Books, Chair, CornerShade, Cushion, Cyl, FloorShadow, Frustum, Paper, Plant, Rug, Table } from "../furniture";
 import { Grain, Planks } from "../detail";
-import { BED_CEIL, CEIL, LOFT_X, PAL, ROOMS, UD, UZ, W, studyTop } from "../geometry";
+import { BED_CEIL, CEIL, FUTON, LOFT_X, PAL, ROOMS, UD, UZ, W, studyTop } from "../geometry";
 import { RoomLight } from "../light";
-import { DeskLamp } from "../lamps";
+import { BareBulb, DeskLamp } from "../lamps";
 import { LoungeChair } from "../Tower";
 import type { GlanceTask, RoomProps } from "../types";
-import { homeOf } from "../../data/catalogue";
+import { homeOf, roomBuilt } from "../../data/catalogue";
+import { WindowView } from "../WindowView";
 import { Clutter } from "../clutter";
 
 const room = ROOMS.find((r) => r.id === "study")!;
@@ -83,6 +84,35 @@ function Pinboard({ open, tasks }: { open: number; tasks: GlanceTask[] }) {
       </g>
     </Decal>
     </>
+  );
+}
+
+/** The window in the study's own left wall, before there's a bedroom beside it: the city, and a sill. */
+const WIN = { y0: -4.2, y1: -0.6, z0: UZ + 1.0, z1: UZ + 3.7 };
+function SideWindow({ amb }: Pick<RoomProps, "amb">) {
+  return (
+    <g>
+      <Decal plane="x" at={[X0 + 0.002, WIN.y1, WIN.z1]} size={[WIN.y1 - WIN.y0, WIN.z1 - WIN.z0]}>
+        <WindowView amb={amb} w={WIN.y1 - WIN.y0} h={WIN.z1 - WIN.z0} panes={[3, 1]} />
+      </Decal>
+      <Box at={[X0, WIN.y0 - 0.08, WIN.z0 - 0.06]} size={[0.14, WIN.y1 - WIN.y0 + 0.16, 0.06]} color={shade(PAL.white, -0.04)} />
+    </g>
+  );
+}
+
+/** A mattress on the floor with a pillow and a rumpled duvet: the bed, before there's a bedroom. */
+function Futon() {
+  const { x0, x1, y0, y1 } = FUTON;
+  const linen = "#EFEAE2";
+  const duvet = "#E2D8C8";
+  return (
+    <g>
+      <FloorShadow at={[x0, y0, UZ]} size={[x1 - x0, y1 - y0]} h={0.25} />
+      <Box at={[x0, y0, UZ]} size={[x1 - x0, y1 - y0, 0.2]} color={linen} soft />
+      <Cushion at={[x0 + 0.08, y0 + 0.18, UZ + 0.2]} size={[0.5, y1 - y0 - 0.36, 0.16]} color="#F7F4EF" />
+      <Box at={[x0 + 0.75, y0 - 0.03, UZ + 0.1]} size={[x1 - x0 - 0.73, y1 - y0 + 0.06, 0.2]} color={duvet} soft />
+      <Box at={[x0 + 0.7, y0 - 0.02, UZ + 0.3]} size={[0.3, y1 - y0 + 0.04, 0.05]} color={linen} soft />
+    </g>
   );
 }
 
@@ -281,6 +311,8 @@ function Bookcase() {
 
 export function Study({ amb, env, lit, glance, cat }: RoomProps) {
   const home = homeOf(glance.home);
+  const bedroom = roomBuilt(glance.home, "bedroom");
+  const desk = home.has("plain-desk");
   return (
     <RoomLight env={env} center={[7.3, -2.5, UZ + 1.5]}>
       <g className="room" data-room="study">
@@ -288,24 +320,33 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
         <Planks x0={X0} x1={W} y0={Y0} y1={0} z={UZ} color={PAL.lightOak} width={0.45} />
         <BackWall />
         <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
-        <GlassDoors dark={amb.dark} />
+        {bedroom ? <GlassDoors dark={amb.dark} /> : <SideWindow amb={amb} />}
         <Pinboard open={glance.openTasks} tasks={glance.tasks} />
         {home.has("bookcase") && <Bookcase />}
 
         {home.has("study-rug") && <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />}
-        <SunPatch win={{ plane: "x", at: X0, from: Y0 + 0.2, to: -0.15, z0: UZ, z1: CEIL - 0.1, panes: 2 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
-        <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
-        <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={home.has("desk-chair") ? 1.1 : 0.5} />
-        <Desk lit={lit} />
-        {home.has("desk-chair") ? (
-          <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
+        {bedroom ? (
+          <SunPatch win={{ plane: "x", at: X0, from: Y0 + 0.2, to: -0.15, z0: UZ, z1: CEIL - 0.1, panes: 2 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
         ) : (
-          // a plain stool until there's a chair
+          <SunPatch win={{ plane: "x", at: X0, from: WIN.y0, to: WIN.y1, z0: WIN.z0, z1: WIN.z1, panes: 3 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
+        )}
+        {desk && (
           <>
-            <Cyl at={[5.85, -3.5, UZ]} r={0.24} h={0.62} color={PAL.ash} />
-            <Cyl at={[5.85, -3.5, UZ + 0.62]} r={0.26} h={0.05} color={shade(PAL.ash, 0.08)} />
+            <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
+            <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={home.has("desk-chair") ? 1.1 : 0.5} />
+            <Desk lit={lit} />
+            {home.has("desk-chair") ? (
+              <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
+            ) : (
+              // a plain stool until there's a chair
+              <>
+                <Cyl at={[5.85, -3.5, UZ]} r={0.24} h={0.62} color={PAL.ash} />
+                <Cyl at={[5.85, -3.5, UZ + 0.62]} r={0.26} h={0.05} color={shade(PAL.ash, 0.08)} />
+              </>
+            )}
           </>
         )}
+        {!bedroom && <Futon />}
 
         {home.has("reading-nook") && (
           <>
@@ -322,6 +363,7 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
         )}
         <Clutter room="study" load={glance.load} home={home} />
         {cat}
+        {!desk && <BareBulb bulb={room.lamp} lit={lit} ceiling={studyTop(room.lamp[0])} />}
 
         {/* a reading corner on the open side: a big rubber plant, a lounge chair and a stool */}
         {home.has("rubber-plant") && (

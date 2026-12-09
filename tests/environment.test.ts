@@ -91,16 +91,28 @@ describe("overrides and the cat", () => {
 
   it("keeps the cat on what the flat has: the mattress before the bed, a cushion before the sofa", () => {
     const now = new Date(2026, 11, 8, 12);
+    // every room built, nothing in them
+    const R = { "room-bedroom": 1, "room-kitchen": 1, "room-hearth": 1, "room-attic": 1 };
     const late = ambience(now, undefined, { time: "23:00", sky: "clear" });
     const evening = ambience(now, undefined, { time: "20:30", sky: "clear" });
-    expect(catSpot(late, {}).at[2]).toBeLessThan(catSpot(late).at[2]);
-    expect(catSpot(late, {}).room).toBe("bedroom");
-    expect(catSpot(evening, {}).at[2]).toBeLessThan(0.3);
-    expect(catSpot(evening, { sofa: 1 })).toEqual(catSpot(evening));
+    expect(catSpot(late, R).at[2]).toBeLessThan(catSpot(late).at[2]);
+    expect(catSpot(late, R).room).toBe("bedroom");
+    expect(catSpot(evening, R).at[2]).toBeLessThan(0.3);
+    expect(catSpot(evening, { ...R, sofa: 1 })).toEqual(catSpot(evening));
     // the dining bench is the dining set's second step
     const morning = ambience(now, undefined, { time: "08:00", sky: "clear" });
-    expect(catSpot(morning, { dining: 1 }).at[2]).toBeLessThan(0.1);
-    expect(catSpot(morning, { dining: 2 })).toEqual(catSpot(morning));
+    expect(catSpot(morning, { ...R, dining: 1 }).at[2]).toBeLessThan(0.1);
+    expect(catSpot(morning, { ...R, dining: 2 })).toEqual(catSpot(morning));
+  });
+
+  it("keeps the cat in rooms that are built: bedtime on the study's mattress before there's a bedroom", () => {
+    const now = new Date(2026, 11, 8, 12);
+    for (const time of ["03:00", "08:00", "13:00", "17:30", "20:30", "23:00"])
+      for (const sky of ["clear", "rain"] as const) expect(catSpot(ambience(now, undefined, { time, sky }), {}).room).toBe("study");
+    const late = catSpot(ambience(now, undefined, { time: "23:00", sky: "clear" }), {});
+    expect(late.pose).toBe("sleep");
+    expect(late.at[2]).toBeGreaterThan(catSpot(ambience(now, undefined, { time: "13:00", sky: "clear" }), {}).at[2]);
+    expect(catSpot(ambience(now, undefined, { time: "08:00", sky: "clear" }), { "room-kitchen": 1 }).room).toBe("kitchen");
   });
 
   it("turns how much is waiting into clutter levels", () => {

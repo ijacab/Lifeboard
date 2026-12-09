@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react";
 import { Face } from "../iso/primitives";
 import { iso, type P3 } from "../iso/projection";
-import { BED_CEIL, LOFT_X, PAL, SLAB, studyTop, TOWER, UD, UZ, W, WALL } from "./geometry";
+import { BED_CEIL, PAL, SLAB, mastBase, studyRoofFrom, studyTop, TOWER, UD, UZ, W, WALL } from "./geometry";
+import type { RoomId } from "../data/types";
 
 /**
  * The flat when everything due is done: strings of fairy lights along the roofline and the terrace
@@ -48,9 +49,8 @@ function FairyString({ from, to, swags, sag = 0.28, every = 0.42, seed = 0 }: { 
   );
 }
 
-/** A small pennant flying from the top of the aerial on the bedroom roof. */
-function Pennant() {
-  const base: P3 = [0.75, -UD - 0.12, BED_CEIL + SLAB + 0.1];
+/** A small pennant flying from the top of the aerial. */
+function Pennant({ base }: { base: P3 }) {
   const top: P3 = [base[0], base[1], base[2] + 1.72];
   const low: P3 = [base[0], base[1], base[2] + 1.36];
   return (
@@ -62,21 +62,25 @@ function Pennant() {
 }
 
 /** Everything that switches on when the list is clear. Drawn last, over the rooms. */
-export function AllClear() {
+export function AllClear({ built }: { built: Record<RoomId, boolean> }) {
   const yb = -UD + 0.25;
-  const xs = LOFT_X - 0.14;
+  const xs = studyRoofFrom(built.bedroom);
   const xe = W + 0.6;
   const roof = (x: number) => studyTop(x) + SLAB + 0.04;
   const rail = UZ + 1.17;
   return (
     <g className="all-clear" aria-hidden="true">
-      <Pennant />
+      <Pennant base={mastBase(built.bedroom)} />
       {/* the roofline: the bedroom's flat roof, then up the study's slope */}
-      <FairyString from={[-WALL, yb, BED_CEIL + SLAB + 0.14]} to={[xs, yb, BED_CEIL + SLAB + 0.14]} swags={3} sag={0.22} seed={1} />
+      {built.bedroom && <FairyString from={[-WALL, yb, BED_CEIL + SLAB + 0.14]} to={[xs, yb, BED_CEIL + SLAB + 0.14]} swags={3} sag={0.22} seed={1} />}
       <FairyString from={[xs, yb, roof(xs)]} to={[xe, yb, roof(xe)]} swags={4} sag={0.26} seed={2} />
       {/* along the terrace rail */}
-      <FairyString from={[TOWER.x1, -UD, rail]} to={[TOWER.x1, 0.02, rail]} swags={3} seed={3} />
-      <FairyString from={[W + 0.05, 0.02, rail]} to={[TOWER.x1, 0.02, rail]} swags={3} seed={4} />
+      {built.attic && (
+        <>
+          <FairyString from={[TOWER.x1, -UD, rail]} to={[TOWER.x1, 0.02, rail]} swags={3} seed={3} />
+          <FairyString from={[W + 0.05, 0.02, rail]} to={[TOWER.x1, 0.02, rail]} swags={3} seed={4} />
+        </>
+      )}
     </g>
   );
 }

@@ -6,6 +6,7 @@ import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Reserve, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
+import { builtRooms } from "../data/catalogue";
 import { Flat } from "./Flat";
 import { publicGlance } from "./glance";
 import { Neighbour, placeNeighbours, type Slot } from "./Neighbours";
@@ -83,15 +84,20 @@ function lampAt(room: RoomId): P3 {
   return ROOMS.find((r) => r.id === room)!.lamp;
 }
 
-/** Sky light plus every lamp that is on, and the tea light. Outside, the lamps reach out more weakly through the open rooms. */
-export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower = false): { inside: LightEnv; outside: LightEnv } {
+const ALL_BUILT: Record<RoomId, boolean> = { study: true, kitchen: true, attic: true, hearth: true, bedroom: true };
+
+/**
+ * Sky light plus every lamp that is on, and the tea light. Outside, the lamps reach out more weakly
+ * through the open rooms. Only rooms that are built have lamps (and only the living room the tea light).
+ */
+export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower = false, built = ALL_BUILT): { inside: LightEnv; outside: LightEnv } {
   const ambient = ambientFor(amb.phase, amb.sky);
   const lamps: Light[] = (Object.keys(LAMPS) as RoomId[])
-    .filter((r) => lit[r])
+    .filter((r) => lit[r] && built[r])
     .map((r) => ({ at: lampAt(r), color: LAMP_WARM, ...LAMPS[r] }));
   const candle: Light = { at: CANDLE_AT, color: FIRE_GLOW, power: amb.dark * 0.5, kind: "omni" };
   return {
-    inside: { ambient, lights: amb.dark > 0.3 ? [...lamps, candle] : lamps, lowPower },
+    inside: { ambient, lights: amb.dark > 0.3 && built.hearth ? [...lamps, candle] : lamps, lowPower },
     outside: { ambient, lights: lamps.map((l) => ({ ...l, power: l.power * 0.45 })), lowPower },
   };
 }
@@ -114,12 +120,16 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8, tall && !reserve ? 0.3 : 0.5);
   }, [size, reserve]);
 
+  const built = builtRooms(glance.home);
+  const builtKey = (Object.keys(built) as RoomId[]).map((r) => (built[r] ? 1 : 0)).join("");
+
   const target = useMemo(() => {
     if (!size) return null;
-    if (!open) return overview;
+    // a room that isn't built yet has nothing to zoom in on: its sheet opens over the whole flat
+    if (!open || !built[open]) return overview;
     const room = ROOMS.find((r) => r.id === open)!;
     return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, sheets), size.w < 600 ? 4 : 24);
-  }, [size, open, overview, sheets]);
+  }, [size, open, overview, sheets, builtKey]);
 
   // Glide the viewBox to the target. Written straight to the DOM so the scene does not re-render each frame.
   useEffect(() => {
@@ -149,7 +159,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} content={glance.clear} />;
   const catIn = (room: RoomId) => (spot.room === room ? cat : null);
   const litKey = (Object.keys(lit) as RoomId[]).map((r) => (lit[r] ? 1 : 0)).join("");
-  const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit, lowPower), [amb.phase, amb.sky, amb.dark, litKey, lowPower]);
+  const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit, lowPower, built), [amb.phase, amb.sky, amb.dark, litKey, lowPower, builtKey]);
   const ext = useMemo(() => makeLighting(outside, [5, 3, 0]), [outside]);
   const [catX, catY] = iso(spot.at);
 
@@ -347,7 +357,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         {world}
         {/* hit areas */}
         <g className="hits">
-          {ROOMS.map((r) => (
+          {ROOMS.filter((r) => built[r.id]).map((r) => (
             <polygon
               key={r.id}
               className={`hit${open === r.id ? " is-open" : ""}`}
@@ -365,7 +375,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
               <title>{describe(r.id)}</title>
             </polygon>
           ))}
-          {onLamp && ROOMS.filter((r) => r.id === open).map((r) => {
+          {onLamp && ROOMS.filter((r) => r.id === open && built[r.id]).map((r) => {
             const [x, y] = iso(r.lamp);
             const label = `${lit[r.id] ? "Switch off" : "Switch on"} the ${ROOM_LABEL[r.id].toLowerCase()} lamp`;
             return (
