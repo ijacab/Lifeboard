@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { WORDS, recentWords, reviewDeck, wordOfDay } from "../src/data/korean";
+import { WORDS, recentWords, reviewDeck, tierOf, wordOfDay } from "../src/data/korean";
+import { load } from "../src/data/reducer";
 
 describe("the word list", () => {
   it("has a year's worth of unique words", () => {
@@ -40,6 +41,43 @@ describe("wordOfDay", () => {
     const next = wordOfDay(d, { [today.ko]: "known" });
     expect(next.ko).not.toBe(today.ko);
     expect(wordOfDay(d, { [today.ko]: "learning" }).ko).toBe(today.ko);
+  });
+});
+
+describe("commonest first", () => {
+  it("has a solid core of everyday words", () => {
+    expect(WORDS.filter((w) => tierOf(w.ko) === 1).length).toBeGreaterThanOrEqual(180);
+  });
+  it("starts with everyday words, whenever you begin", () => {
+    for (const start of ["2026-12-09", "2027-03-01"]) {
+      const s = new Date(start + "T12:00");
+      for (let i = 0; i < 60; i++) {
+        const w = wordOfDay(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i), {}, start);
+        expect(tierOf(w.ko), w.ko).toBe(1);
+      }
+    }
+  });
+  it("still steps past words you know", () => {
+    const start = "2026-12-09";
+    const d = new Date(2026, 11, 20);
+    const w = wordOfDay(d, {}, start);
+    const next = wordOfDay(d, { [w.ko]: "known" }, start);
+    expect(next.ko).not.toBe(w.ko);
+    expect(tierOf(next.ko)).toBe(1);
+  });
+  it("gets to the rarer words only after the common ones", () => {
+    const tiers = Array.from({ length: WORDS.length }, (_, i) => tierOf(wordOfDay(new Date(2026, 11, 9 + i), {}, "2026-12-09").ko));
+    expect(tiers).toEqual([...tiers].sort());
+    expect(new Set(tiers)).toEqual(new Set([1, 2, 3]));
+  });
+  it("begins on the day a save first loads", () => {
+    const today = new Date(2026, 11, 9, 8);
+    expect(load(null, today).korean.start).toBe("2026-12-09");
+    expect(load(JSON.stringify({ version: 2, korean: { marks: {}, box: {} } }), today).korean.start).toBe("2026-12-09");
+    expect(load(JSON.stringify({ version: 2, korean: { marks: {}, box: {}, start: "2026-11-01" } }), today).korean.start).toBe("2026-11-01");
+  });
+  it("doesn't list days before you began", () => {
+    expect(recentWords(new Date(2026, 11, 12), 14, {}, "2026-12-09").map((r) => r.date)).toEqual(["2026-12-12", "2026-12-11", "2026-12-10", "2026-12-09"]);
   });
 });
 

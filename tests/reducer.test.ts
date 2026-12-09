@@ -60,16 +60,18 @@ describe("lamps", () => {
 
 describe("storage", () => {
   it("round-trips and survives junk", () => {
-    const s = add(initialState, "keep me", "a");
-    expect(load(save(s))).toEqual(s);
-    expect(load("not json")).toEqual(initialState);
-    expect(load(null)).toEqual(initialState);
-    expect(load(JSON.stringify({ version: 2 }))).toEqual(initialState);
+    const today = new Date(2026, 11, 9);
+    const fresh = { ...initialState, korean: { ...initialState.korean, start: "2026-12-09" } };
+    const s = add(fresh, "keep me", "a");
+    expect(load(save(s), today)).toEqual(s);
+    expect(load("not json", today)).toEqual(fresh);
+    expect(load(null, today)).toEqual(fresh);
+    expect(load(JSON.stringify({ version: 2 }), today)).toEqual(fresh);
   });
 
   it("fills settings added later", () => {
     const old = { version: 1, tasks: [], events: [], settings: { unit: "f" } };
-    expect(load(JSON.stringify(old)).settings).toEqual({ unit: "f", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show" });
+    expect(load(JSON.stringify(old)).settings).toEqual({ unit: "f", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show", koreanCardAudio: false, koreanAutoSay: false });
   });
 });
 
@@ -82,7 +84,7 @@ describe("version 2", () => {
     expect(s.settings.unit).toBe("f");
     expect(s.settings.voice).toBe(false);
     expect(s.shopping).toEqual([]);
-    expect(s.korean).toEqual({ marks: {}, box: {} });
+    expect(s.korean).toMatchObject({ marks: {}, box: {} });
     expect(load(save(s))).toEqual(s);
   });
 

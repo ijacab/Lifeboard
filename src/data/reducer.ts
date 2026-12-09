@@ -9,7 +9,7 @@ export const initialState: AppState = {
   version: 2,
   tasks: [],
   events: [],
-  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show" },
+  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show", koreanCardAudio: false, koreanAutoSay: false },
   lamps: {},
   shopping: [],
   shopHistory: [],
@@ -182,7 +182,7 @@ function step(state: AppState, action: Action): AppState {
       if (!action.knew) marks[action.id] = "learning";
       return {
         ...state,
-        korean: { marks, box: { ...state.korean.box, [action.id]: action.knew ? Math.min(5, box + 1) : 1 } },
+        korean: { ...state.korean, marks, box: { ...state.korean.box, [action.id]: action.knew ? Math.min(5, box + 1) : 1 } },
       };
     }
     case "event/add":
@@ -218,12 +218,13 @@ export function lampOn(state: AppState, room: RoomId, autoOn: boolean): boolean 
   return autoOn;
 }
 
-export function load(raw: string | null): AppState {
-  if (!raw) return initialState;
+export function load(raw: string | null, today = new Date()): AppState {
+  const fresh = { ...initialState, korean: { ...initialState.korean, start: dayKey(today) } };
+  if (!raw) return fresh;
   try {
     // version 1 had only tasks, events, settings and lamps; everything since starts empty
     const parsed = JSON.parse(raw) as Partial<Omit<AppState, "version">> & { version?: number };
-    if (parsed.version !== 1 && parsed.version !== 2) return initialState;
+    if (parsed.version !== 1 && parsed.version !== 2) return fresh;
     return {
       ...initialState,
       ...parsed,
@@ -234,11 +235,12 @@ export function load(raw: string | null): AppState {
       lamps: parsed.lamps ?? {},
       shopping: Array.isArray(parsed.shopping) ? parsed.shopping : [],
       shopHistory: Array.isArray(parsed.shopHistory) ? parsed.shopHistory : [],
-      korean: { marks: parsed.korean?.marks ?? {}, box: parsed.korean?.box ?? {} },
+      // words start from the commonest on the day this version first runs
+      korean: { marks: parsed.korean?.marks ?? {}, box: parsed.korean?.box ?? {}, start: parsed.korean?.start ?? dayKey(today) },
       clearDays: Array.isArray(parsed.clearDays) ? parsed.clearDays : [],
     };
   } catch {
-    return initialState;
+    return fresh;
   }
 }
 

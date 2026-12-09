@@ -240,6 +240,7 @@ export function App() {
           onMore={() => openRoom("study")}
           onShopping={() => openRoom("kitchen", "shopping")}
           meaning={state.settings.koreanMeaning}
+          koreanAudio={state.settings.koreanCardAudio}
           onKorean={() => openRoom("bedroom")}
         />
       )}

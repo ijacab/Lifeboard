@@ -1,49 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppState, useDispatch } from "../data/store";
 import { recentWords, reviewDeck, wordOfDay, type KoreanWord } from "../data/korean";
 import { relativeDay } from "../data/dates";
-
-/** The device's own Korean voice, if it has one; nothing leaves the device. */
-function useKoreanVoice(): SpeechSynthesisVoice | null {
-  const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
-  useEffect(() => {
-    if (typeof speechSynthesis === "undefined") return;
-    const pick = () => setVoice(speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("ko")) ?? null);
-    pick();
-    speechSynthesis.addEventListener("voiceschanged", pick);
-    return () => speechSynthesis.removeEventListener("voiceschanged", pick);
-  }, []);
-  return voice;
-}
-
-function Say({ text, voice, label }: { text: string; voice: SpeechSynthesisVoice | null; label: string }) {
-  if (!voice) return null;
-  return (
-    <button
-      type="button"
-      className="icon-btn say"
-      aria-label={label}
-      onClick={() => {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.voice = voice;
-        u.lang = voice.lang;
-        u.rate = 0.85;
-        speechSynthesis.speak(u);
-      }}
-    >
-      <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 10v4h3l5 4V6L7 10z" />
-        <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />
-      </svg>
-    </button>
-  );
-}
+import { Say, sayKorean, useKoreanVoice } from "./Say";
 
 const POS_LABEL: Record<KoreanWord["pos"], string> = { noun: "noun", verb: "verb", adjective: "adjective", adverb: "adverb", expression: "expression" };
 
 /** One flashcard at a time from the words of past days: think of the meaning, turn it over, say how it went. */
-function Review({ deck, onDone }: { deck: KoreanWord[]; onDone: () => void }) {
+function Review({ deck, voice, onDone }: { deck: KoreanWord[]; voice: SpeechSynthesisVoice | null; onDone: () => void }) {
   const dispatch = useDispatch();
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(false);
@@ -74,9 +38,12 @@ function Review({ deck, onDone }: { deck: KoreanWord[]; onDone: () => void }) {
       <p className="muted small">
         Card {i + 1} of {deck.length}
       </p>
-      <p className="ko-word ko-card-word" lang="ko">
-        {card.ko}
-      </p>
+      <div className="ko-head">
+        <p className="ko-word ko-card-word" lang="ko">
+          {card.ko}
+        </p>
+        <Say text={card.ko} voice={voice} label={`Say ${card.ko}`} />
+      </div>
       {shown ? (
         <>
           <p className="ko-rom">{card.rom}</p>
@@ -114,13 +81,22 @@ export function KoreanSheet({ now }: { now: Date }) {
   const dispatch = useDispatch();
   const voice = useKoreanVoice();
   const [reviewing, setReviewing] = useState<KoreanWord[] | null>(null);
-  const word = wordOfDay(now, korean.marks);
+  const word = wordOfDay(now, korean.marks, korean.start);
   // the words as they came, day by day; one marked known since stays listed, so it can be unmarked
-  const recent = recentWords(now, 15)
+  const recent = recentWords(now, 15, {}, korean.start)
     .filter((r) => r.word.ko !== word.ko)
     .slice(0, 14);
   const deck = reviewDeck(now, korean);
   const mark = (id: string, m: "known" | "learning" | null) => dispatch({ type: "korean/mark", id, mark: m });
+  const set = (patch: Partial<typeof settings>) => dispatch({ type: "settings/set", patch });
+
+  // once per opening, as soon as the voice is ready (voices load late on some browsers)
+  const said = useRef(false);
+  useEffect(() => {
+    if (!settings.koreanAutoSay || !voice || said.current) return;
+    said.current = true;
+    sayKorean(word.ko, voice);
+  }, [settings.koreanAutoSay, voice, word.ko]);
 
   return (
     <>
@@ -163,7 +139,7 @@ export function KoreanSheet({ now }: { now: Date }) {
       <section className="group">
         <h3>Review</h3>
         {reviewing ? (
-          <Review deck={reviewing} onDone={() => setReviewing(null)} />
+          <Review deck={reviewing} voice={voice} onDone={() => setReviewing(null)} />
         ) : deck.length ? (
           <>
             <p className="muted small">A few words from past days, shakiest first.</p>
@@ -201,9 +177,9 @@ export function KoreanSheet({ now }: { now: Date }) {
       </section>
 
       <section className="group">
-        <h3>On the hallway card</h3>
+        <h3>Settings</h3>
         <fieldset className="segmented">
-          <legend>Meaning</legend>
+          <legend>Meaning on the hallway card</legend>
           {(
             [
               ["show", "Show it"],
@@ -211,12 +187,27 @@ export function KoreanSheet({ now }: { now: Date }) {
             ] as const
           ).map(([v, label]) => (
             <label key={v}>
-              <input type="radio" name="ko-meaning" checked={settings.koreanMeaning === v} onChange={() => dispatch({ type: "settings/set", patch: { koreanMeaning: v } })} />
+              <input type="radio" name="ko-meaning" checked={settings.koreanMeaning === v} onChange={() => set({ koreanMeaning: v })} />
               <span>{label}</span>
             </label>
           ))}
         </fieldset>
-        {!voice && <p className="muted small">This device has no Korean voice, so words can’t be read aloud here.</p>}
+        <ul className="switches">
+          {(
+            [
+              ["koreanCardAudio", "Speaker button on the hallway card"],
+              ["koreanAutoSay", "Say the word when I open this"],
+            ] as const
+          ).map(([key, label]) => (
+            <li key={key}>
+              <span>{label}</span>
+              <button type="button" role="switch" aria-checked={settings[key]} className="switch" disabled={!voice} onClick={() => set({ [key]: !settings[key] })}>
+                <span className="sr-only">{label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!voice && <p className="muted small">This device has no Korean voice, so words can’t be read aloud here. Phones and tablets usually have one; on a Raspberry Pi, use your phone for the sound.</p>}
       </section>
     </>
   );

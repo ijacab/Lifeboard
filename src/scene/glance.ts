@@ -57,7 +57,7 @@ export function buildGlance(state: AppState, amb: Ambience): Glance {
       return { count: left.length, names: left.map((i) => i.name) };
     })(),
     korean: (() => {
-      const w = wordOfDay(now, state.korean.marks);
+      const w = wordOfDay(now, state.korean.marks, state.korean.start);
       return { ko: w.ko, rom: w.rom, en: w.en };
     })(),
   };

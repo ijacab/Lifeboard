@@ -48,6 +48,8 @@ export interface ShopHistory {
 export interface KoreanProgress {
   marks: Record<string, "known" | "learning">;
   box: Record<string, number>;
+  /** The day (YYYY-MM-DD) the words began: the commonest come first from here. */
+  start?: string;
 }
 
 export interface CalEvent {
@@ -82,6 +84,10 @@ export interface Settings {
   voice: boolean;
   /** The Korean word's meaning: shown, or hidden until tapped. */
   koreanMeaning: "show" | "tap";
+  /** A speaker button beside the word on the hallway card. */
+  koreanCardAudio: boolean;
+  /** Read today's word aloud when the Korean sheet opens. */
+  koreanAutoSay: boolean;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

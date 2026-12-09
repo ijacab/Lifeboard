@@ -1,5 +1,5 @@
 import type { KoreanProgress } from "./types";
-import { dayKey } from "./dates";
+import { dayKey, fromDayKey } from "./dates";
 
 export type PartOfSpeech = "noun" | "verb" | "adjective" | "adverb" | "expression";
 
@@ -102,7 +102,7 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["교통", "gyotong", "traffic, transport", "n", "출퇴근 시간에는 교통이 복잡해요.", "Traffic is heavy at rush hour."],
   ["길", "gil", "road, way", "n", "길을 잃어버렸어요.", "I've lost my way."],
   ["신호등", "sinhodeung", "traffic light", "n", "신호등이 초록색으로 바뀌었어요.", "The light turned green."],
-  ["횡단보도", "hoengdanbodo", "pedestrian crossing", "n", "횡단보도에서 건너세요.", "Cross at the pedestrian crossing."],
+  ["다음", "daeum", "next", "n", "다음 역에서 내려요.", "I get off at the next station."],
   ["비행기", "bihaenggi", "plane", "n", "비행기가 한 시간 늦게 출발했어요.", "The plane left an hour late."],
   ["공항", "gonghang", "airport", "n", "공항까지 얼마나 걸려요?", "How long does it take to get to the airport?"],
   ["여권", "yeogwon", "passport", "n", "여권을 잃어버리면 큰일이에요.", "Losing your passport would be a disaster."],
@@ -116,7 +116,7 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["짐", "jim", "luggage", "n", "짐이 너무 무거워요.", "The luggage is too heavy."],
   ["출발", "chulbal", "departure", "n", "출발 시간이 언제예요?", "What time do we leave?"],
   ["도착", "dochak", "arrival", "n", "도착 시간을 알려 주세요.", "Let me know your arrival time."],
-  ["환전", "hwanjeon", "currency exchange", "n", "공항에서 환전했어요.", "I changed money at the airport."],
+  ["기회", "gihoe", "chance, opportunity", "n", "한국에 갈 기회가 생겼어요.", "I've got a chance to go to Korea."],
   ["음식", "eumsik", "food", "n", "한국 음식 중에서 뭘 제일 좋아해요?", "What's your favourite Korean food?"],
   ["반찬", "banchan", "side dishes", "n", "반찬을 더 주실 수 있어요?", "Could we have more side dishes?"],
   ["국물", "gungmul", "soup, broth", "n", "국물이 진하고 맛있어요.", "The broth is rich and tasty."],
@@ -167,8 +167,8 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["연습", "yeonseup", "practice", "n", "매일 조금씩 연습하면 늘어요.", "If you practise a little every day, you'll improve."],
   ["실력", "sillyeok", "skill, ability", "n", "한국어 실력이 많이 늘었어요.", "Your Korean has improved a lot."],
   ["졸업", "joreop", "graduation", "n", "내년 2월에 졸업해요.", "I graduate next February."],
-  ["입학", "iphak", "starting school", "n", "동생이 대학교에 입학했어요.", "My younger sibling has started university."],
-  ["장학금", "janghakgeum", "scholarship", "n", "장학금을 받아서 기뻐요.", "I'm happy I got a scholarship."],
+  ["경우", "gyeongu", "case, situation (if)", "n", "비가 오는 경우에는 집에 있을 거예요.", "If it rains, I'll stay home."],
+  ["사실", "sasil", "fact; actually", "n", "사실은 저도 잘 몰라요.", "Actually, I don't really know either."],
   ["전공", "jeongong", "major (at university)", "n", "전공이 뭐예요?", "What's your major?"],
   ["경제", "gyeongje", "economy", "n", "요즘 경제가 어려워요.", "The economy is tough these days."],
   ["뉴스", "nyuseu", "news", "n", "아침마다 뉴스를 들어요.", "I listen to the news every morning."],
@@ -197,7 +197,7 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["작년", "jangnyeon", "last year", "n", "작년에 한국에 처음 갔어요.", "I went to Korea for the first time last year."],
   ["내년", "naenyeon", "next year", "n", "내년에는 꼭 일본에 가고 싶어요.", "I really want to go to Japan next year."],
   ["생일", "saengil", "birthday", "n", "생일 축하해요!", "Happy birthday!"],
-  ["기념일", "ginyeomil", "anniversary", "n", "오늘은 우리 결혼기념일이에요.", "Today's our wedding anniversary."],
+  ["느낌", "neukkim", "feeling, impression", "n", "느낌이 좋아요.", "I've got a good feeling about it."],
   ["명절", "myeongjeol", "traditional holiday", "n", "명절에는 가족들이 다 모여요.", "The whole family gets together on the holidays."],
   ["설날", "seollal", "Lunar New Year", "n", "설날에 할머니 댁에 가요.", "We go to Grandma's at Lunar New Year."],
   ["추석", "chuseok", "Chuseok, the harvest festival", "n", "추석에 송편을 만들었어요.", "We made songpyeon at Chuseok."],
@@ -212,8 +212,8 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["구름", "gureum", "cloud", "n", "하늘에 구름 한 점 없어요.", "There's not a cloud in the sky."],
   ["하늘", "haneul", "sky", "n", "오늘은 하늘이 정말 파래요.", "The sky is really blue today."],
   ["소나기", "sonagi", "rain shower", "n", "갑자기 소나기가 내렸어요.", "There was a sudden shower."],
-  ["장마", "jangma", "rainy season", "n", "장마가 시작돼서 매일 비가 와요.", "The rainy season has started, so it rains every day."],
-  ["태풍", "taepung", "typhoon", "n", "태풍 때문에 비행기가 취소됐어요.", "The flight was cancelled because of the typhoon."],
+  ["정도", "jeongdo", "about, around; degree", "n", "30분 정도 걸려요.", "It takes about 30 minutes."],
+  ["상황", "sanghwang", "situation", "n", "지금 상황이 좀 복잡해요.", "The situation is a bit complicated right now."],
   ["햇빛", "haetbit", "sunlight", "n", "햇빛이 너무 강해서 모자를 썼어요.", "The sun was so strong I wore a hat."],
   ["계절", "gyejeol", "season", "n", "어느 계절을 제일 좋아해요?", "Which season do you like best?"],
   ["봄", "bom", "spring", "n", "봄에는 벚꽃이 피어요.", "Cherry blossoms bloom in spring."],
@@ -301,7 +301,7 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["화나다", "hwanada", "to get angry", "v", "친구가 약속을 잊어버려서 화났어요.", "I got cross because my friend forgot our plans."],
   ["싸우다", "ssauda", "to fight, argue", "v", "어제 동생이랑 싸웠어요.", "I argued with my younger sibling yesterday."],
   ["사과하다", "sagwahada", "to apologise", "v", "먼저 사과하는 게 좋아요.", "It's best to apologise first."],
-  ["화해하다", "hwahaehada", "to make up", "v", "싸운 친구와 화해했어요.", "I made up with the friend I'd argued with."],
+  ["확인하다", "hwaginhada", "to check, confirm", "v", "메일을 확인해 주세요.", "Please check your email."],
   ["축하하다", "chukahada", "to congratulate", "v", "졸업을 축하해요!", "Congratulations on your graduation!"],
   ["감사하다", "gamsahada", "to be thankful", "v", "도와주셔서 정말 감사합니다.", "Thank you so much for helping."],
   ["익숙해지다", "iksukaejida", "to get used to", "v", "새 동네에 익숙해졌어요.", "I've got used to the new neighbourhood."],
@@ -439,8 +439,39 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["마음에 들다", "maeume deulda", "to like, be to your liking", "x", "새 집이 정말 마음에 들어요.", "I really like the new place."],
   ["시간이 나다", "sigani nada", "to have free time", "x", "시간이 나면 같이 커피 마셔요.", "Let's have coffee when you've got time."],
   ["덕분에", "deokbune", "thanks to (you)", "x", "덕분에 잘 끝났어요.", "Thanks to you, it went well."],
+  ["그냥", "geunyang", "just, simply; for no reason", "adv", "그냥 집에서 쉬고 싶어요.", "I just want to rest at home."],
+  ["제일", "jeil", "the most, best", "adv", "한국 음식 중에서 뭐가 제일 좋아요?", "What's your favourite Korean food?"],
+  ["사용하다", "sayonghada", "to use", "v", "이 앱을 매일 사용해요.", "I use this app every day."],
+  ["알아보다", "araboda", "to look into, find out", "v", "비행기 표를 알아보고 있어요.", "I'm looking into plane tickets."],
   ["때문에", "ttaemune", "because of", "x", "비 때문에 경기가 취소됐어요.", "The match was rained off."]
 ];
+
+/**
+ * How common each word is, after the National Institute of Korean Language's learner word grades:
+ * tier 1 is the everyday core (grade A and the commonest of B), tier 3 the less frequent or more
+ * specialised (grade C and seasonal words). Words in neither list are tier 2.
+ */
+// prettier-ignore
+const TIER_1 = new Set([
+  "약속", "계획", "생각", "이유", "문제", "방법", "준비", "연락", "이야기", "질문", "부탁", "도움", "걱정", "기분", "마음", "사랑", "부모님", "아이", "동네", "청소", "빨래", "설거지", "쓰레기",
+  "냉장고", "침대", "창문", "우산", "지갑", "휴대폰", "가격", "시장", "편의점", "은행", "병원", "약국", "지하철", "길", "비행기", "공항", "여행", "예약", "사진", "짐", "음식", "반찬", "간식", "맛",
+  "배달", "요리", "고기", "채소", "과일", "김치", "차", "음료수", "회의", "출근", "퇴근", "회사", "휴가", "일정", "숙제", "시험", "수업", "단어", "뜻", "연습", "뉴스", "건강", "감기", "약", "머리",
+  "손", "눈", "운동", "산책", "잠", "스트레스", "요즘", "주말", "오전", "오후", "저녁", "밤", "생일", "시간", "동안", "처음", "마지막", "날씨", "바람", "하늘", "계절", "여름", "겨울", "사실",
+  "상황", "다음", "기회", "경우", "느낌", "정도", "기다리다", "찾다", "잊어버리다", "잃어버리다", "빌리다", "고르다", "바꾸다", "끝나다", "시작하다", "도와주다", "만나다", "이해하다", "물어보다", "보내다", "받다",
+  "내리다", "타다", "걷다", "도착하다", "돌아오다", "쉬다", "일어나다", "씻다", "입다", "쓰다", "넣다", "주문하다", "느끼다", "웃다", "울다", "배우다", "버리다", "켜다", "끄다", "열다", "닫다", "들다",
+  "걸리다", "생기다", "확인하다", "사용하다", "알아보다", "정하다", "바쁘다", "피곤하다", "배고프다", "배부르다", "맛있다", "맵다", "덥다", "춥다", "깨끗하다", "조용하다", "편하다", "가깝다", "멀다", "쉽다",
+  "어렵다", "재미있다", "기쁘다", "슬프다", "중요하다", "필요하다", "다르다", "늦다", "괜찮다", "비슷하다", "벌써", "아직", "갑자기", "자주", "가끔", "항상", "별로", "전혀", "꼭", "아마", "정말", "너무",
+  "조금", "천천히", "빨리", "같이", "혼자", "다시", "먼저", "잠깐", "나중에", "그냥", "제일", "열심히", "아까", "계속", "수고하셨습니다", "잘 먹겠습니다", "오랜만이에요", "마음에 들다", "때문에",
+]);
+// prettier-ignore
+const TIER_3 = new Set([
+  "우정", "신호등", "경치", "기념품", "양념", "전공", "경제", "명절", "설날", "추석", "기온", "습도", "소나기", "햇빛", "강", "별", "환경", "눈치", "정", "서랍", "전하다", "갈아타다", "건너다",
+  "들르다", "신다", "굽다", "볶다", "썰다", "섞다", "맛보다", "바라다", "익숙해지다", "복습하다", "아끼다", "잠그다", "늘다", "줄이다", "잘되다", "한가하다", "습하다", "외롭다", "부럽다", "부끄럽다", "아쉽다",
+  "답답하다", "착하다", "똑똑하다", "부지런하다", "게으르다", "이르다", "신기하다", "푹", "아무래도", "그러게요", "어쩔 수 없다", "신경 쓰다", "시간이 나다",
+]);
+
+export type Tier = 1 | 2 | 3;
+export const tierOf = (ko: string): Tier => (TIER_1.has(ko) ? 1 : TIER_3.has(ko) ? 3 : 2);
 
 export const WORDS: KoreanWord[] = ROWS.map(([ko, rom, en, pos, exKo, exEn]) => ({ ko, rom, en, pos: POS[pos], ex: { ko: exKo, en: exEn } }));
 const BY_ID = new Map(WORDS.map((w) => [w.ko, w]));
@@ -460,47 +491,61 @@ function rng(seed: number) {
 }
 
 const orders = new Map<number, KoreanWord[]>();
-/** The whole list shuffled once per year. */
-function yearOrder(year: number): KoreanWord[] {
-  let o = orders.get(year);
+/**
+ * One pass through the list: the commonest words first, then the middling, then the rarer, each
+ * tier shuffled (differently each pass) so it doesn't read like a textbook.
+ */
+function passOrder(pass: number): KoreanWord[] {
+  let o = orders.get(pass);
   if (!o) {
-    const r = rng(year * 7919 + 17);
-    o = [...WORDS];
-    for (let i = o.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [o[i], o[j]] = [o[j], o[i]];
-    }
-    orders.set(year, o);
+    const r = rng(pass * 7919 + 17);
+    const shuffle = (ws: KoreanWord[]) => {
+      for (let i = ws.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [ws[i], ws[j]] = [ws[j], ws[i]];
+      }
+      return ws;
+    };
+    o = ([1, 2, 3] as const).flatMap((t) => shuffle(WORDS.filter((w) => tierOf(w.ko) === t)));
+    orders.set(pass, o);
   }
   return o;
 }
 
-function dayOfYear(d: Date): number {
-  const start = new Date(d.getFullYear(), 0, 1);
-  return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start.getTime()) / 86400000);
+/** Whole days from `start` to `d`, by the calendar (daylight saving doesn't matter). */
+function daysSince(start: string, d: Date): number {
+  const a = fromDayKey(start);
+  return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
 }
+
+/** Where the words began if nobody said: only for old saves and tests. */
+const DEFAULT_START = "2026-01-01";
 
 /**
- * Today's word: the next one in this year's shuffled order, stepping past any you've marked as
- * known. The same date always gives the same word (until you mark it known).
+ * Today's word: the next in this pass's order (commonest first, counted from the day you began),
+ * stepping past any you've marked as known. The same date always gives the same word (until you
+ * mark it known).
  */
-export function wordOfDay(date: Date, marks: KoreanProgress["marks"] = {}): KoreanWord {
-  const order = yearOrder(date.getFullYear());
-  const start = dayOfYear(date) % order.length;
+export function wordOfDay(date: Date, marks: KoreanProgress["marks"] = {}, start = DEFAULT_START): KoreanWord {
+  const n = daysSince(start, date);
+  const pass = Math.floor(n / WORDS.length);
+  const order = passOrder(pass);
+  const at = n - pass * WORDS.length;
   for (let k = 0; k < order.length; k++) {
-    const w = order[(start + k) % order.length];
+    const w = order[(at + k) % order.length];
     if (marks[w.ko] !== "known") return w;
   }
-  return order[start];
+  return order[at];
 }
 
-/** The words of the last `days` days, newest first, without repeats; today's included. */
-export function recentWords(today: Date, days: number, marks: KoreanProgress["marks"] = {}): { date: string; word: KoreanWord }[] {
+/** The words of the last `days` days (never before you began), newest first, without repeats; today's included. */
+export function recentWords(today: Date, days: number, marks: KoreanProgress["marks"] = {}, start = DEFAULT_START): { date: string; word: KoreanWord }[] {
   const out: { date: string; word: KoreanWord }[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < days; i++) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-    const w = wordOfDay(d, marks);
+    if (daysSince(start, d) < 0) break;
+    const w = wordOfDay(d, marks, start);
     if (seen.has(w.ko)) continue;
     seen.add(w.ko);
     out.push({ date: dayKey(d), word: w });
@@ -513,7 +558,7 @@ export function recentWords(today: Date, days: number, marks: KoreanProgress["ma
  * (box 1 is the shakiest), today's word left out because it's still new.
  */
 export function reviewDeck(today: Date, progress: KoreanProgress, size = 10): KoreanWord[] {
-  return recentWords(today, 60)
+  return recentWords(today, 60, {}, progress.start)
     .slice(1)
     .map((r) => r.word)
     .filter((w) => progress.marks[w.ko] !== "known")

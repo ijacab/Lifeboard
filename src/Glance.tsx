@@ -5,6 +5,7 @@ import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
 import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvWord } from "./data/outlook";
 import { addDays, dayKey, formatTime, hhmmOf } from "./data/dates";
 import { BagIcon, RepeatIcon, SkyIcon } from "./sheets/icons";
+import { Say, useKoreanVoice } from "./sheets/Say";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
 const LEAVE_MS = 900;
@@ -24,6 +25,8 @@ interface Props {
   onShopping: () => void;
   /** Today's Korean word: its meaning shown, or kept back until tapped. */
   meaning: "show" | "tap";
+  /** A speaker button beside the word (only where the device has a Korean voice). */
+  koreanAudio: boolean;
   onKorean: () => void;
 }
 
@@ -31,7 +34,8 @@ interface Props {
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, onKorean }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, koreanAudio, onKorean }, ref) {
+  const voice = useKoreanVoice();
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
   const timers = useRef(leaving);
@@ -100,7 +104,10 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
           <p className="glance-time">
             <time>{time}</time>
           </p>
-          <KoreanWord word={facts.korean} meaning={meaning} onOpen={onKorean} />
+          <div className="glance-ko-box">
+            {koreanAudio && <Say text={facts.korean.ko} voice={voice} label={`Say ${facts.korean.ko}`} className="glance-say" size={18} />}
+            <KoreanWord word={facts.korean} meaning={meaning} onOpen={onKorean} />
+          </div>
         </div>
         <p className="glance-date">
           {d.weekday}, {d.day} {month}
