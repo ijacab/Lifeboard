@@ -49,10 +49,12 @@ function Rock({ at, r, h, seed, color = "#B9B2A8" }: { at: P3; r: number; h: num
   const side = light.at([at[0], at[1], at[2] + h / 2], [0.6, 0.6, 0.2]);
   const d = (ps: P2[]) => "M" + ps.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(" L") + " Z";
   const [cx, cy] = iso([at[0], at[1], at[2] + h * 0.75]);
+  // raked rings catch whatever light falls on the gravel, so they dim at night
+  const ring1 = light.at(at, [0, 0, 1])("#FFFFFF");
   return (
     <g>
       {[1.5, 1.9].map((k) => (
-        <path key={k} className="soft" d={d(ringPts(at, r * k, 0, Math.PI * 2, 28))} fill="none" style={{ stroke: "#FFFFFF", strokeOpacity: 0.35, strokeWidth: 0.025 }} />
+        <path key={k} className="soft" d={d(ringPts(at, r * k, 0, Math.PI * 2, 28))} fill="none" style={{ stroke: ring1, strokeOpacity: 0.35, strokeWidth: 0.025 }} />
       ))}
       <ellipse className="soft" cx={iso(at)[0] + 0.06} cy={iso(at)[1] + 0.04} rx={r * 1.45} ry={r * 0.75} fill="#1E1428" opacity={0.22} />
       <path d={d(shape)} fill={side(shade(color, -0.25))} />
@@ -64,7 +66,7 @@ function Rock({ at, r, h, seed, color = "#B9B2A8" }: { at: P3; r: number; h: num
 }
 
 /** Raked gravel with two stones and stepping slabs. */
-function GravelGarden() {
+function GravelGarden({ dark }: { dark: number }) {
   const x0 = 12.1;
   const x1 = LEDGE_X - 0.2;
   const y0 = -2.7;
@@ -74,7 +76,7 @@ function GravelGarden() {
     <g>
       <Box at={[x0 - 0.08, y0 - 0.08, UZ]} size={[x1 - x0 + 0.16, y1 - y0 + 0.16, 0.05]} color={PAL.concrete} />
       <Face fill="#DAD6CE" className="soft" points={[[x0, y0, z + 0.03], [x1, y0, z + 0.03], [x1, y1, z + 0.03], [x0, y1, z + 0.03]]} />
-      <Texture plane="z" at={[x0, y0, z + 0.035]} size={[x1 - x0, y1 - y0]} pattern="gravel" />
+      <Texture plane="z" at={[x0, y0, z + 0.035]} size={[x1 - x0, y1 - y0]} pattern="gravel" opacity={1 - dark * 0.55} />
       <Rock at={[12.75, -1.85, z + 0.035]} r={0.36} h={0.38} seed={3} />
       <Rock at={[13.6, -1.0, z + 0.035]} r={0.24} h={0.24} seed={7} color="#C6BFB5" />
       <Plant at={[13.85, -2.25, z]} scale={0.7} pot="#3E4A5E" kind="bonsai" />
@@ -98,7 +100,7 @@ export function Nook({ amb, env, lit, cat }: Omit<RoomProps, "glance">) {
         {cat}
         <FloorShadow at={[LANTERN_AT[0] - 0.3, LANTERN_AT[1] - 0.3, UZ + 0.02]} size={[0.6, 0.6]} h={1.4} />
         <StoneLantern at={LANTERN_AT} lit={lit} />
-        <GravelGarden />
+        <GravelGarden dark={amb.dark} />
         <FloorShadow at={[10.8, -1.3, UZ + 0.02]} size={[0.6, 0.6]} h={1.2} />
         <Plant at={[11.1, -1.0, UZ]} scale={0.85} pot={PAL.terracotta} kind="maple" />
         <GlassRail from={[TOWER.x1, -UD, UZ]} len={UD} axis="y" />

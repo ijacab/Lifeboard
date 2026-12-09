@@ -316,14 +316,14 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
   const wet = amb.sky === "rain" || amb.sky === "drizzle";
   const base =
     amb.sky === "storm"
-      ? mix("#7A7F96", "#262A44", dark)
+      ? mix("#9599AB", "#2C3150", dark)
       : wet
         ? mix("#CDD1DB", "#3A4064", dark * 1.05)
         : heavy
           ? mix("#EEF0F5", "#434A6E", dark * 1.05)
           : mix("#FFFFFF", "#434A6E", dark * 1.05);
   const cloudLit = warm ? mix(base, "#FFE0BC", 0.45) : base;
-  const cloudBelly = mix(base, warm ? "#B98AA6" : mix(wet ? "#7D86A6" : "#8E9AC2", "#1E2342", dark), wet ? 0.42 : heavy ? 0.3 : 0.24);
+  const cloudBelly = mix(base, warm ? "#B98AA6" : mix(wet || amb.sky === "storm" ? "#5B6384" : "#8E9AC2", "#161A33", dark), amb.sky === "storm" ? 0.58 : wet ? 0.42 : heavy ? 0.3 : 0.24);
 
   // mountains: the far range hazed towards the sky, the near one darker; left faces catch the sun
   const sunLight = warm ? "#FFCB94" : "#FFF6E6";

@@ -95,7 +95,8 @@ function Bed() {
           {[0.3, 0.6, 0.9].map((v) => (
             <path key={v} d={`M0.05,${v} Q${(w - 0.04) / 2},${v + 0.04} ${w - 0.09},${v}`} style={{ stroke: "#8C7F6C", strokeWidth: 0.016, opacity: 0.35 }} />
           ))}
-          <path d={`M0.4,0.12 q0.25,0.18 0.55,0.1`} style={{ stroke: "#FFFFFF", strokeWidth: 0.03, opacity: 0.35 }} />
+          {/* a soft fold in the duvet */}
+          <path d={`M0.25,0.08 Q0.6,0.3 1.05,0.2 Q0.62,0.22 0.25,0.08 Z`} style={{ fill: "#5E5244", stroke: "none", opacity: 0.14 }} />
           <path d={`M1.5,0.75 q0.3,0.12 0.6,0.02`} style={{ stroke: "#8C7F6C", strokeWidth: 0.02, opacity: 0.25 }} />
         </g>
       </Decal>
@@ -188,7 +189,12 @@ function FootBench() {
       <Box at={[7.85, y + 0.05, TZ]} size={[0.08, 0.4, 0.4]} color={shade(PAL.lightOak, -0.15)} />
       <Box at={[6.05, y, TZ + 0.4]} size={[2.0, 0.5, 0.07]} color={PAL.lightOak} />
       <Texture plane="z" at={[6.05, y, TZ + 0.471]} size={[2.0, 0.5]} pattern="slats" opacity={0.5} />
-      <Box at={[6.3, y + 0.08, TZ + 0.47]} size={[0.55, 0.34, 0.12]} color={PAL.terracotta} soft />
+      {/* two folded blankets, the top one a little smaller */}
+      <Box at={[6.3, y + 0.08, TZ + 0.47]} size={[0.56, 0.36, 0.065]} color={PAL.terracotta} soft />
+      <Box at={[6.34, y + 0.11, TZ + 0.535]} size={[0.5, 0.31, 0.06]} color="#E8DFD0" soft />
+      <Decal plane="y" at={[6.34, y + 0.421, TZ + 0.595]} size={[0.5, 0.06]}>
+        <rect className="decal-shape" y={0.026} width={0.5} height={0.008} fill={PAL.indigo} opacity={0.6} />
+      </Decal>
     </g>
   );
 }
