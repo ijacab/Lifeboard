@@ -7,9 +7,8 @@ import { dayKey } from "../data/dates";
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
   { id: "kitchen", name: "Kitchen pendant" },
-  { id: "attic", name: "Balcony lantern" },
+  { id: "attic", name: "Terrace stone lantern" },
   { id: "hearth", name: "Living room paper lamp" },
-  { id: "nook", name: "Terrace stone lantern" },
   { id: "bedroom", name: "Bedroom bedside lamp" },
 ];
 
@@ -143,7 +142,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
             <dt>
               <kbd>1</kbd>–<kbd>5</kbd>
             </dt>
-            <dd>Study, Kitchen, Balcony, Living room, Bedroom</dd>
+            <dd>Study, Kitchen, Terrace, Living room, Bedroom</dd>
           </div>
           <div>
             <dt>

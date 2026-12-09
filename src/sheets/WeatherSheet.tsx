@@ -156,7 +156,7 @@ export function WeatherSheet({ status, now }: { status: WeatherStatus; now: Date
     <>
       {status.kind === "loading" && <p className="muted">Looking out of the window…</p>}
       {status.kind === "no-place" && (
-        <p className="notice">Your browser didn’t share a location, so the balcony can’t see the weather yet. Pick a town below.</p>
+        <p className="notice">Your browser didn’t share a location, so the terrace can’t see the weather yet. Pick a town below.</p>
       )}
       {status.kind === "error" && <p className="notice">Couldn’t reach the weather service ({status.message}).{w ? " Showing the last forecast." : ""}</p>}
       {status.kind === "ready" && status.stale && <p className="muted small">Updating…</p>}

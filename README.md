@@ -1,12 +1,12 @@
 # Lifeboard
 
-A three-storey apartment at the top of a city tower that keeps your day. Each room is a part of your life you can step into:
+A two-storey apartment at the top of a city tower that keeps your day. Each room is a part of your life you can step into:
 
 | Room | Key | What it holds | What it shows from outside |
 | --- | --- | --- | --- |
 | Study | `1` | Tasks: overdue, today, coming up, whenever, done | A note on the cork board for each thing to do |
 | Kitchen | `2` | Calendar: month view, plans for each day | Today on the fridge calendar, the next plan on the letter board |
-| Balcony | `3` | Weather: now, the next hours, the week, and the place | The thermometer, and the weather itself falling on it |
+| Terrace | `3` | Weather: now, the next hours, the week, and the place | The thermometer, the washing out to dry, and the weather itself falling on it |
 | Living room | `4` | Units, clock, lamps, backups | The clock on the wall |
 | Bedroom | `5` | The hallway display and its quiet hours | The bedside clock |
 
@@ -36,6 +36,6 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 ## How it's built
 
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
-- `src/scene`: the apartment. `geometry.ts` lays out the three floors, each set back one room behind and above the one below, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
+- `src/scene`: the apartment. `geometry.ts` lays out the two floors, the upper one set back one room behind and above the lower, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
 - `src/data`: state and its reducer, dates, the calendar source, daylight, and weather.
 - `src/sheets`: the panel each room opens.

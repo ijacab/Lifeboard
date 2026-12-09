@@ -1,9 +1,9 @@
 import type { Ambience } from "../data/environment";
 import type { P3 } from "../iso/projection";
 import type { CatPose } from "./Cat";
-import { TZ, UZ } from "./geometry";
+import { UZ } from "./geometry";
 
-export type CatRoom = "kitchen" | "hearth" | "nook" | "study" | "bedroom";
+export type CatRoom = "kitchen" | "hearth" | "attic" | "study" | "bedroom";
 
 export interface CatSpot {
   room: CatRoom;
@@ -14,12 +14,12 @@ export interface CatSpot {
 const SPOTS = {
   // the sofa cushion, the dining bench, the terrace bench, the study's floor cushion, the bed
   pouf: { room: "hearth", at: [7.15, 2.95, 0.68], pose: "sleep" },
-  chair: { room: "kitchen", at: [2.2, 4.1, 0.82], pose: "sit" },
-  bench: { room: "nook", at: [11.4, -4.1, UZ + 0.85], pose: "sit" },
-  benchNap: { room: "nook", at: [11.6, -4.1, UZ + 0.85], pose: "sleep" },
+  chair: { room: "kitchen", at: [2.2, 6.3, 0.82], pose: "sit" },
+  bench: { room: "attic", at: [11.3, -2.35, UZ + 0.85], pose: "sit" },
+  benchNap: { room: "attic", at: [11.5, -2.35, UZ + 0.85], pose: "sleep" },
   beanbag: { room: "study", at: [5.8, -2.05, UZ + 0.26], pose: "sleep" },
   // curled up at the foot of the bed, late at night
-  bed: { room: "bedroom", at: [7.55, -7.3, TZ + 0.78], pose: "sleep" },
+  bed: { room: "bedroom", at: [2.75, -2.4, UZ + 0.78], pose: "sleep" },
 } satisfies Record<string, CatSpot>;
 
 const WET = ["drizzle", "rain", "storm", "snow", "fog"];

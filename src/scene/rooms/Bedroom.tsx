@@ -4,7 +4,7 @@ import { shade } from "../../data/color";
 import { CornerShade, Cushion, Cyl, FloorShadow, Pillow, Plant, Rug } from "../furniture";
 import { iso, type P3 } from "../../iso/projection";
 import { Grain, Planks, Texture } from "../detail";
-import { BATH_X, PAL, ROOMS, TCEIL, TY, TZ, UD, W } from "../geometry";
+import { BED_CEIL, LOFT_X, PAL, ROOMS, UD, UZ } from "../geometry";
 import { RoomLight } from "../light";
 import { TableLamp } from "../lamps";
 import { WindowView } from "../WindowView";
@@ -12,54 +12,66 @@ import { Shoji } from "./Living";
 import type { RoomProps } from "../types";
 
 const room = ROOMS.find((r) => r.id === "bedroom")!;
-const X0 = BATH_X;
-const Y1 = -UD;
-const H = TCEIL - TZ;
-const BED = { x0: 5.75, x1: 8.35, y0: TY + 0.05, y1: -6.85 };
-/** Where the glass wall to the bath ends and its sliding door begins. */
-const DOOR_Y = -6.55;
+const X1 = LOFT_X;
+const Y0 = -UD;
+const H = BED_CEIL - UZ;
+const BED = { x0: 1.0, x1: 3.6, y0: Y0 + 0.05, y1: -1.85 };
+/** Where the duvet is folded back, and where the throw lies across the foot. */
+const FOLD_Y = BED.y0 + 1.25;
+const THROW_Y = BED.y1 - 0.45;
 
-/** The bath's glass wall, with an etched band at eye height and a sliding door at the front. */
-function GlassWall() {
-  const tint = useTint();
+/** The back wall: a wide window over the bed onto the mountains, one shoji panel drawn across. */
+function BackWall({ amb }: Pick<RoomProps, "amb">) {
+  const wx = 0.75;
+  const ww = 3.3;
+  const wz = UZ + 1.7;
+  const wh = H - 2.0;
   return (
     <g>
-      <Face raw fill="#D6E6EC" points={[[X0, TY, TZ], [X0, Y1, TZ], [X0, Y1, TCEIL], [X0, TY, TCEIL]]} opacity={0.1} className="soft" />
-      <Decal plane="x" at={[X0, Y1, TCEIL]} size={[-UD - TY, H]}>
-        <g className="decal-shape">
-          <rect x={0} y={H - 1.75} width={-UD - TY} height={0.3} fill="#FFFFFF" opacity={0.12} />
-          <path d={`M1.6,${H - 0.2} L2.6,0.3 L2.85,0.3 L1.85,${H - 0.2} Z`} fill="#FFFFFF" opacity={0.07} />
-          <path d={`M3.6,${H - 0.2} L4.1,1.6 L4.2,1.6 L3.7,${H - 0.2} Z`} fill="#FFFFFF" opacity={0.06} />
-        </g>
-        {[0.02, Y1 - DOOR_Y, -UD - TY - 0.02].map((u) => (
-          <rect key={u} x={u - 0.02} y={0} width={0.04} height={H} fill={tint(PAL.charcoal)} opacity={0.75} />
-        ))}
-        <rect x={0} y={0} width={-UD - TY} height={0.06} fill={tint(PAL.charcoal)} />
-        <rect x={0} y={H - 0.05} width={-UD - TY} height={0.05} fill={tint(PAL.charcoal)} />
-        <rect x={Y1 - DOOR_Y - 0.2} y={H - 2.2} width={0.05} height={0.6} rx={0.025} fill={tint("#B8B5AF")} />
+      <Face fill={PAL.white} points={[[0, Y0, UZ], [X1, Y0, UZ], [X1, Y0, BED_CEIL], [0, Y0, BED_CEIL]]} />
+      <Box at={[wx - 0.08, Y0, wz - 0.12]} size={[ww + 0.16, 0.1, 0.12]} color={PAL.lightOak} />
+      <Decal plane="y" at={[wx, Y0 + 0.01, wz + wh]} size={[ww, wh]}>
+        <WindowView amb={amb} w={ww} h={wh} panes={[3, 1]} />
       </Decal>
+      <Box at={[wx - 0.05, Y0, wz - 0.04]} size={[1.15, 0.06, wh + 0.04]} color={PAL.lightOak} />
+      <Decal plane="y" at={[wx - 0.02, Y0 + 0.07, wz + wh - 0.03]} size={[1.09, wh - 0.06]}>
+        <Shoji w={1.09} h={wh - 0.06} />
+      </Decal>
+      <Box at={[0, Y0, UZ]} size={[X1, 0.04, 0.12]} color={shade(PAL.white, -0.08)} />
     </g>
   );
 }
 
-function BackWall({ amb }: Pick<RoomProps, "amb">) {
-  const wx = 4.4;
-  const ww = 4.2;
-  const wz = TZ + 1.75;
-  const wh = H - 2.05;
+/** The side wall, with its skirting. */
+function SideWall() {
   return (
     <g>
-      <Face fill={PAL.white} points={[[X0, TY, TZ], [W, TY, TZ], [W, TY, TCEIL], [X0, TY, TCEIL]]} />
-      {/* a wide window over the bed onto the mountains, one shoji panel drawn across */}
-      <Box at={[wx - 0.08, TY, wz - 0.12]} size={[ww + 0.16, 0.1, 0.12]} color={PAL.lightOak} />
-      <Decal plane="y" at={[wx, TY + 0.01, wz + wh]} size={[ww, wh]}>
-        <WindowView amb={amb} w={ww} h={wh} panes={[3, 1]} />
+      <Face fill={PAL.white} points={[[0, Y0, UZ], [0, 0, UZ], [0, 0, BED_CEIL], [0, Y0, BED_CEIL]]} />
+      <Box at={[0, Y0, UZ]} size={[0.04, UD, 0.12]} color={shade(PAL.white, -0.08)} />
+    </g>
+  );
+}
+
+/** A hanging scroll: an ink-wash mountain on cream paper, oak rollers and a cord. */
+function Scroll({ y, z }: { y: number; z: number }) {
+  const tint = useTint();
+  const w = 0.62;
+  const h = 1.55;
+  return (
+    <g>
+      <Decal plane="x" at={[0.012, y + w, z]} size={[w, h + 0.3]}>
+        <rect className="decal-shape" x={0.05} y={0.34} width={w - 0.04} height={h - 0.1} fill="#1E1428" opacity={0.1} />
+        <path d={`M0.08,0.24 L${w / 2},0.02 L${w - 0.08},0.24`} fill="none" stroke={tint("#5E4A3A")} strokeWidth={0.012} />
+        <rect x={0.02} y={0.24} width={w - 0.04} height={h} fill={tint("#EFE6D2")} />
+        <rect x={0.07} y={0.36} width={w - 0.14} height={h - 0.3} fill={tint("#F7F1E3")} />
+        {/* the painting: two ridges in grey wash, a red seal */}
+        <path d={`M0.1,1.05 L0.22,0.82 L0.3,0.9 L0.4,0.68 L0.52,0.95 L0.52,1.1 L0.1,1.1 Z`} fill={tint("#9A979E")} opacity={0.75} />
+        <path d={`M0.1,1.2 L0.18,1.06 L0.3,1.14 L0.42,1.0 L0.52,1.12 L0.52,1.28 L0.1,1.28 Z`} fill={tint("#5E5B66")} opacity={0.8} />
+        <circle cx={0.42} cy={0.56} r={0.05} fill={tint("#D8D0BE")} opacity={0.9} />
+        <rect x={0.13} y={1.42} width={0.05} height={0.05} fill={tint(PAL.terracotta)} />
+        <rect x={0} y={0.2} width={w} height={0.05} rx={0.02} fill={tint(PAL.walnut)} />
+        <rect x={-0.02} y={h + 0.22} width={w + 0.04} height={0.06} rx={0.03} fill={tint(PAL.walnut)} />
       </Decal>
-      <Box at={[wx - 0.05, TY, wz - 0.04]} size={[1.45, 0.06, wh + 0.04]} color={PAL.lightOak} />
-      <Decal plane="y" at={[wx - 0.02, TY + 0.07, wz + wh - 0.03]} size={[1.39, wh - 0.06]}>
-        <Shoji w={1.39} h={wh - 0.06} />
-      </Decal>
-      <Box at={[X0, TY, TZ]} size={[W - X0, 0.04, 0.12]} color={shade(PAL.white, -0.08)} />
     </g>
   );
 }
@@ -70,27 +82,26 @@ function Bed() {
   const w = x1 - x0;
   const linen = "#EFEAE2";
   const duvet = "#E2D8C8";
-  const fold = 8.7;
   return (
     <g>
       {/* slatted oak headboard against the wall */}
-      <Box at={[x0 - 0.2, TY, TZ]} size={[w + 0.4, 0.12, 1.35]} color={PAL.lightOak} />
-      <Texture plane="y" at={[x0 - 0.2, TY + 0.121, TZ + 1.35]} size={[w + 0.4, 1.35]} pattern="slats" opacity={0.7} />
-      <Box at={[x0 + 0.15, y0 + 0.15, TZ]} size={[w - 0.3, y1 - y0 - 0.3, 0.12]} color={shade(PAL.charcoal, 0.1)} />
-      <Box at={[x0, y0 + 0.12, TZ + 0.12]} size={[w, y1 - y0 - 0.12, 0.2]} color={PAL.lightOak} />
-      <Decal plane="z" at={[x0, y0 + 0.12, TZ + 0.321]} size={[w, y1 - y0 - 0.12]}>
+      <Box at={[x0 - 0.2, Y0, UZ]} size={[w + 0.4, 0.12, 1.35]} color={PAL.lightOak} />
+      <Texture plane="y" at={[x0 - 0.2, Y0 + 0.121, UZ + 1.35]} size={[w + 0.4, 1.35]} pattern="slats" opacity={0.7} />
+      <Box at={[x0 + 0.15, y0 + 0.15, UZ]} size={[w - 0.3, y1 - y0 - 0.3, 0.12]} color={shade(PAL.charcoal, 0.1)} />
+      <Box at={[x0, y0 + 0.12, UZ + 0.12]} size={[w, y1 - y0 - 0.12, 0.2]} color={PAL.lightOak} />
+      <Decal plane="z" at={[x0, y0 + 0.12, UZ + 0.321]} size={[w, y1 - y0 - 0.12]}>
         <Grain w={w} h={y1 - y0 - 0.12} color={PAL.lightOak} seed={21} density={0.06} />
       </Decal>
       {/* mattress and pillows */}
-      <Box at={[x0 + 0.1, y0 + 0.2, TZ + 0.32]} size={[w - 0.2, y1 - y0 - 0.3, 0.3]} color={linen} soft />
-      <Cushion at={[x0 + 0.2, y0 + 0.26, TZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
-      <Cushion at={[x0 + 1.4, y0 + 0.26, TZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
-      <Pillow at={[x0 + 0.95, y0 + 0.98, TZ + 0.66]} w={0.72} h={0.44} lean={0.55} color={PAL.sage} />
+      <Box at={[x0 + 0.1, y0 + 0.2, UZ + 0.32]} size={[w - 0.2, y1 - y0 - 0.3, 0.3]} color={linen} soft />
+      <Cushion at={[x0 + 0.2, y0 + 0.26, UZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
+      <Cushion at={[x0 + 1.4, y0 + 0.26, UZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
+      <Pillow at={[x0 + 0.95, y0 + 0.98, UZ + 0.66]} w={0.72} h={0.44} lean={0.55} color={PAL.sage} />
       {/* duvet, folded back at the top, hanging over the sides */}
-      <Box at={[x0 + 0.02, -fold, TZ + 0.42]} size={[w - 0.04, y1 + fold - 0.02, 0.33]} color={duvet} soft />
-      <Box at={[x0 + 0.04, -fold - 0.02, TZ + 0.73]} size={[w - 0.08, 0.42, 0.06]} color={linen} soft />
+      <Box at={[x0 + 0.02, FOLD_Y, UZ + 0.42]} size={[w - 0.04, y1 - FOLD_Y - 0.02, 0.33]} color={duvet} soft />
+      <Box at={[x0 + 0.04, FOLD_Y - 0.02, UZ + 0.73]} size={[w - 0.08, 0.42, 0.06]} color={linen} soft />
       {/* quilted channels across the duvet, and a couple of soft folds */}
-      <Decal plane="z" at={[x0 + 0.02, -fold + 0.42, TZ + 0.751]} size={[w - 0.04, y1 + fold - 0.44]}>
+      <Decal plane="z" at={[x0 + 0.02, FOLD_Y + 0.42, UZ + 0.751]} size={[w - 0.04, y1 - FOLD_Y - 0.44]}>
         <g className="decal-shape" fill="none" strokeLinecap="round">
           {[0.3, 0.6, 0.9].map((v) => (
             <path key={v} d={`M0.05,${v} Q${(w - 0.04) / 2},${v + 0.04} ${w - 0.09},${v}`} style={{ stroke: "#8C7F6C", strokeWidth: 0.016, opacity: 0.35 }} />
@@ -101,9 +112,9 @@ function Bed() {
         </g>
       </Decal>
       {/* an indigo knitted throw folded across the foot */}
-      <Box at={[x0 - 0.01, -7.3, TZ + 0.5]} size={[w + 0.02, y1 + 7.3 + 0.03, 0.27]} color={PAL.indigo2} soft />
-      <Texture plane="z" at={[x0 + 0.05, -7.25, TZ + 0.771]} size={[w - 0.1, 0.36]} pattern="knit" opacity={0.6} />
-      <Texture plane="y" at={[x0 + 0.05, y1 + 0.031, TZ + 0.76]} size={[w - 0.1, 0.24]} pattern="knit" opacity={0.6} />
+      <Box at={[x0 - 0.01, THROW_Y, UZ + 0.5]} size={[w + 0.02, y1 - THROW_Y + 0.03, 0.27]} color={PAL.indigo2} soft />
+      <Texture plane="z" at={[x0 + 0.05, THROW_Y + 0.05, UZ + 0.771]} size={[w - 0.1, 0.36]} pattern="knit" opacity={0.6} />
+      <Texture plane="y" at={[x0 + 0.05, y1 + 0.031, UZ + 0.76]} size={[w - 0.1, 0.24]} pattern="knit" opacity={0.6} />
     </g>
   );
 }
@@ -113,8 +124,8 @@ function Nightstand({ x }: { x: number }) {
   const tint = useTint();
   return (
     <g>
-      <Box at={[x, TY + 0.1, TZ]} size={[0.75, 0.65, 0.55]} color={PAL.lightOak} />
-      <Decal plane="y" at={[x, TY + 0.751, TZ + 0.55]} size={[0.75, 0.55]}>
+      <Box at={[x, Y0 + 0.1, UZ]} size={[0.75, 0.65, 0.55]} color={PAL.lightOak} />
+      <Decal plane="y" at={[x, Y0 + 0.751, UZ + 0.55]} size={[0.75, 0.55]}>
         <rect x={0.05} y={0.06} width={0.65} height={0.2} fill={tint(shade(PAL.lightOak, 0.06))} />
         <rect x={0.05} y={0.06} width={0.65} height={0.2} fill="none" stroke={tint(shade(PAL.lightOak, -0.3))} strokeWidth={0.012} />
         <rect x={0.3} y={0.13} width={0.15} height={0.03} rx={0.015} fill={tint(shade(PAL.lightOak, -0.4))} />
@@ -162,19 +173,21 @@ function BudVase({ at: [x, y, z] }: { at: P3 }) {
 
 function Wardrobe() {
   const tint = useTint();
-  const x = 9.2;
-  const d = 0.75;
-  const h = H - 0.05;
+  const y0 = -1.62;
+  const y1 = -0.08;
+  const d = 0.62;
+  const h = H - 0.08;
+  const w = y1 - y0;
   return (
     <g>
-      <Box at={[x, TY, TZ]} size={[W - x, d, h]} color={PAL.lightOak} right={shade(PAL.white, -0.12)} />
-      <Decal plane="y" at={[x, TY + d + 0.001, TZ + h]} size={[W - x, h]}>
-        <Grain w={W - x} h={h} color={PAL.lightOak} seed={31} along="v" density={0.07} />
-        <rect x={(W - x) / 2 - 0.01} y={0.05} width={0.02} height={h - 0.15} fill={tint(shade(PAL.lightOak, -0.35))} />
-        <rect x={0.06} y={h * 0.45} width={0.04} height={0.45} rx={0.02} fill={tint(shade(PAL.lightOak, -0.4))} />
-        <rect x={W - x - 0.1} y={h * 0.45} width={0.04} height={0.45} rx={0.02} fill={tint(shade(PAL.lightOak, -0.4))} />
-        <rect y={h - 0.1} width={W - x} height={0.1} fill={tint(shade(PAL.charcoal, 0.2))} />
-        <rect y={0} width={W - x} height={0.05} fill={tint(shade(PAL.charcoal, 0.1))} />
+      <Box at={[0, y0, UZ]} size={[d, w, h]} color={PAL.lightOak} />
+      <Decal plane="x" at={[d + 0.001, y1, UZ + h]} size={[w, h]}>
+        <Grain w={w} h={h} color={PAL.lightOak} seed={31} along="v" density={0.07} />
+        <rect x={w / 2 - 0.01} y={0.05} width={0.02} height={h - 0.15} fill={tint(shade(PAL.lightOak, -0.35))} />
+        <rect x={w / 2 - 0.12} y={h * 0.45} width={0.04} height={0.45} rx={0.02} fill={tint(shade(PAL.lightOak, -0.4))} />
+        <rect x={w / 2 + 0.08} y={h * 0.45} width={0.04} height={0.45} rx={0.02} fill={tint(shade(PAL.lightOak, -0.4))} />
+        <rect y={h - 0.1} width={w} height={0.1} fill={tint(shade(PAL.charcoal, 0.2))} />
+        <rect y={0} width={w} height={0.05} fill={tint(shade(PAL.charcoal, 0.1))} />
       </Decal>
     </g>
   );
@@ -182,17 +195,17 @@ function Wardrobe() {
 
 /** A slatted oak bench at the foot of the bed. */
 function FootBench() {
-  const y = -6.6;
+  const y = -1.7;
   return (
     <g>
-      <Box at={[6.15, y + 0.05, TZ]} size={[0.08, 0.4, 0.4]} color={shade(PAL.lightOak, -0.15)} />
-      <Box at={[7.85, y + 0.05, TZ]} size={[0.08, 0.4, 0.4]} color={shade(PAL.lightOak, -0.15)} />
-      <Box at={[6.05, y, TZ + 0.4]} size={[2.0, 0.5, 0.07]} color={PAL.lightOak} />
-      <Texture plane="z" at={[6.05, y, TZ + 0.471]} size={[2.0, 0.5]} pattern="slats" opacity={0.5} />
+      <Box at={[1.4, y + 0.05, UZ]} size={[0.08, 0.4, 0.4]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[3.1, y + 0.05, UZ]} size={[0.08, 0.4, 0.4]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[1.3, y, UZ + 0.4]} size={[2.0, 0.5, 0.07]} color={PAL.lightOak} />
+      <Texture plane="z" at={[1.3, y, UZ + 0.471]} size={[2.0, 0.5]} pattern="slats" opacity={0.5} />
       {/* two folded blankets, the top one a little smaller */}
-      <Box at={[6.3, y + 0.08, TZ + 0.47]} size={[0.56, 0.36, 0.065]} color={PAL.terracotta} soft />
-      <Box at={[6.34, y + 0.11, TZ + 0.535]} size={[0.5, 0.31, 0.06]} color="#E8DFD0" soft />
-      <Decal plane="y" at={[6.34, y + 0.421, TZ + 0.595]} size={[0.5, 0.06]}>
+      <Box at={[1.55, y + 0.08, UZ + 0.47]} size={[0.56, 0.36, 0.065]} color={PAL.terracotta} soft />
+      <Box at={[1.59, y + 0.11, UZ + 0.535]} size={[0.5, 0.31, 0.06]} color="#E8DFD0" soft />
+      <Decal plane="y" at={[1.59, y + 0.421, UZ + 0.595]} size={[0.5, 0.06]}>
         <rect className="decal-shape" y={0.026} width={0.5} height={0.008} fill={PAL.indigo} opacity={0.6} />
       </Decal>
     </g>
@@ -201,34 +214,36 @@ function FootBench() {
 
 export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
   return (
-    <RoomLight env={env} center={[7.0, -7.5, TZ + 1.5]}>
+    <RoomLight env={env} center={[2.3, -2.5, UZ + 1.5]}>
       <g className="room" data-room="bedroom">
-        <Face fill={PAL.lightOak} points={[[X0, TY, TZ], [W, TY, TZ], [W, Y1, TZ], [X0, Y1, TZ]]} />
-        <Planks x0={X0} x1={W} y0={TY} y1={Y1} z={TZ} color={PAL.lightOak} width={0.45} />
+        <Face fill={PAL.lightOak} points={[[0, Y0, UZ], [X1, Y0, UZ], [X1, 0, UZ], [0, 0, UZ]]} />
+        <Planks x0={0} x1={X1} y0={Y0} y1={0} z={UZ} color={PAL.lightOak} width={0.45} />
         <BackWall amb={amb} />
-        <CornerShade x0={X0} x1={W} y0={TY} y1={Y1} z={TZ} h={H} left={false} />
-        <GlassWall />
+        <SideWall />
+        <CornerShade x0={0} x1={X1} y0={Y0} y1={0} z={UZ} h={H} />
+        <Scroll y={-3.95} z={UZ + 3.35} />
 
-        <Rug at={[5.2, -8.6, TZ]} size={[3.8, 3.2]} color="#DCD3C4" stripe={PAL.indigo2} plain />
-        <SunPatch win={{ plane: "y", at: TY, from: 4.4 + 1.45, to: 4.4 + 4.2, z0: TZ + 1.75, z1: TCEIL - 0.3, panes: 2 }} floor={{ z: TZ, x0: X0, x1: W, y0: TY, y1: Y1 }} />
-        <FloorShadow at={[4.7, TY + 0.1, TZ]} size={[0.75, 0.65]} h={0.55} />
-        <FloorShadow at={[8.45, TY + 0.1, TZ]} size={[0.75, 0.65]} h={0.55} />
-        <FloorShadow at={[9.2, TY, TZ]} size={[W - 9.2, 0.75]} h={2.5} />
-        <FloorShadow at={[6.05, -6.6, TZ]} size={[2.0, 0.5]} h={0.45} />
-        <Nightstand x={4.7} />
+        <Rug at={[0.55, -4.3, UZ]} size={[3.6, 3.0]} color="#DCD3C4" stripe={PAL.indigo2} plain />
+        <SunPatch win={{ plane: "y", at: Y0, from: 0.75 + 1.15, to: 0.75 + 3.3, z0: UZ + 1.7, z1: BED_CEIL - 0.3, panes: 2 }} floor={{ z: UZ, x0: 0, x1: X1, y0: Y0, y1: 0 }} />
+        <FloorShadow at={[0.15, Y0 + 0.1, UZ]} size={[0.75, 0.65]} h={0.55} />
+        <FloorShadow at={[3.7, Y0 + 0.1, UZ]} size={[0.75, 0.65]} h={0.55} />
+        <FloorShadow at={[1.3, -1.7, UZ]} size={[2.0, 0.5]} h={0.45} />
+        <Nightstand x={0.15} />
         {/* two books under the clock, and a celadon bud vase with a sprig */}
-        <Box at={[4.78, TY + 0.22, TZ + 0.55]} size={[0.42, 0.3, 0.05]} color={PAL.indigo2} />
-        <Box at={[4.8, TY + 0.24, TZ + 0.6]} size={[0.38, 0.27, 0.04]} color="#E9E2D6" />
-        <BudVase at={[5.25, TY + 0.42, TZ + 0.55]} />
-        <BedsideClock {...glance.clock} at={[4.75, TY + 0.55, TZ + 0.55]} />
-        <FloorShadow at={[BED.x0, BED.y0, TZ]} size={[BED.x1 - BED.x0, BED.y1 - BED.y0]} h={0.6} />
+        <Box at={[0.23, Y0 + 0.22, UZ + 0.55]} size={[0.42, 0.3, 0.05]} color={PAL.indigo2} />
+        <Box at={[0.25, Y0 + 0.24, UZ + 0.6]} size={[0.38, 0.27, 0.04]} color="#E9E2D6" />
+        <BudVase at={[0.7, Y0 + 0.42, UZ + 0.55]} />
+        <BedsideClock {...glance.clock} at={[0.2, Y0 + 0.55, UZ + 0.55]} />
+        <FloorShadow at={[BED.x0, BED.y0, UZ]} size={[BED.x1 - BED.x0, BED.y1 - BED.y0]} h={0.6} />
         <Bed />
         {cat}
-        <Nightstand x={8.45} />
-        <TableLamp bulb={room.lamp} lit={lit} table={TZ + 0.55} />
-        <Wardrobe />
+        <Nightstand x={3.7} />
+        <TableLamp bulb={room.lamp} lit={lit} table={UZ + 0.55} />
         <FootBench />
-        <Plant at={[9.45, -5.6, TZ]} scale={1.05} pot={PAL.white} kind="fern" />
+        <FloorShadow at={[0, -1.62, UZ]} size={[0.62, 1.54]} h={2.5} />
+        <Wardrobe />
+        <FloorShadow at={[3.85, -0.75, UZ]} size={[0.6, 0.6]} h={1.0} />
+        <Plant at={[4.15, -0.45, UZ]} scale={0.95} pot={PAL.white} kind="fern" />
       </g>
     </RoomLight>
   );

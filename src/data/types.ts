@@ -1,7 +1,7 @@
-export type RoomId = "attic" | "study" | "nook" | "kitchen" | "hearth" | "bedroom";
+export type RoomId = "attic" | "study" | "kitchen" | "hearth" | "bedroom";
 
-/** Rooms that open a sheet. The nook is just for sitting in. */
-export type SheetRoom = "study" | "kitchen" | "attic" | "hearth" | "bedroom";
+/** Rooms that open a sheet: all of them. */
+export type SheetRoom = RoomId;
 
 export interface Task {
   id: string;

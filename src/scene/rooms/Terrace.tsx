@@ -1,19 +1,29 @@
 import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
-import { iso, type P3 } from "../../iso/projection";
-import { Cyl, FloorShadow, Plant } from "../furniture";
-import { Bamboo, SnowCover, Texture } from "../detail";
-import { CEIL, LOFT_X, PAL, ROOMS, UD, UZ } from "../geometry";
+import { hull, iso, type P2, type P3 } from "../../iso/projection";
+import { Cushion, Cyl, FloorShadow, Plant, ringPts } from "../furniture";
+import { Bamboo, SnowCover, Texture, rnd } from "../detail";
+import { LEDGE_X, PAL, ROOMS, TERRACE_TOP, TOWER, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
-import { Andon } from "../lamps";
+import { StoneLantern } from "../lamps";
 import { GlassRail } from "../Tower";
 import type { RoomProps } from "../types";
 
+/**
+ * The sky terrace beside the upper floor, and where the weather lives: a thermometer on the wall,
+ * washing out on a stand when it's dry, a bench, a small gravel garden and a stone lantern.
+ */
 const room = ROOMS.find((r) => r.id === "attic")!;
-const X1 = LOFT_X;
 const Y0 = -UD;
+/** The stone lantern stands in the gravel garden, under the terrace's lamp. */
+const LANTERN_AT: P3 = [room.lamp[0], room.lamp[1], UZ + 0.03];
+const AC_X = W + 0.2;
+const THERMO_X = W + 1.55;
+const LAUNDRY = { x0: W + 2.3, x1: W + 4.35, y: -3.55 };
+const BENCH = { x: 10.45, y: -2.75 };
+const WET = ["drizzle", "rain", "storm", "snow"];
 
-/** An outdoor thermometer on the corner column. Its mercury follows the real temperature. */
+/** An outdoor thermometer on the terrace wall. Its mercury follows the real temperature. */
 function Thermometer({ level, temp }: { level: number; temp?: string }) {
   const tint = useTint();
   const top = 0.2;
@@ -21,8 +31,8 @@ function Thermometer({ level, temp }: { level: number; temp?: string }) {
   const fill = bottom - (bottom - top) * level;
   return (
     <g>
-    <Box at={[0.1, -5.33, UZ + 1.2]} size={[0.07, 0.5, 1.85]} color="#E9E5DC" />
-    <Decal plane="x" at={[0.171, -4.83, UZ + 3.05]} size={[0.5, 1.9]}>
+    <Box at={[THERMO_X, -UD, UZ + 1.2]} size={[0.5, 0.07, 1.85]} color="#E9E5DC" />
+    <Decal plane="y" at={[THERMO_X, -UD + 0.071, UZ + 3.05]} size={[0.5, 1.9]}>
       <rect width={0.5} height={1.85} rx={0.04} fill={tint("#F4F1EA")} />
       <rect className="decal-shape" x={0.03} y={0.03} width={0.44} height={1.79} rx={0.03} fill="none" stroke={tint("#D8D2C6")} strokeWidth={0.015} />
       {[0.35, 0.6, 0.85, 1.1, 1.35].map((y) => (
@@ -42,13 +52,13 @@ function Thermometer({ level, temp }: { level: number; temp?: string }) {
 }
 
 /**
- * The air-conditioning unit every flat has on its balcony: a fan behind a round grille, fins down
+ * The air-conditioning unit every flat has outside: a fan behind a round grille, fins down
  * the side, a service panel, rubber feet, and its insulated pipes running up the wall.
  */
 function AirCon() {
   const tint = useTint();
-  const x = 0.55;
-  const y = Y0 + 0.15;
+  const x = AC_X;
+  const y = Y0 + 0.12;
   const w = 1.2;
   const d = 0.55;
   const h = 0.85;
@@ -58,8 +68,8 @@ function AirCon() {
   return (
     <g>
       {/* the pipe cover up the wall, behind the unit */}
-      <Box at={[x + 0.08, Y0, UZ + 0.5]} size={[0.14, 0.1, CEIL - UZ - 0.9]} color="#E4E1DB" />
-      <Box at={[x + 0.08, Y0, CEIL - 0.4]} size={[0.5, 0.1, 0.14]} color="#E4E1DB" />
+      <Box at={[x + 0.9, Y0, UZ + 0.5]} size={[0.14, 0.1, TERRACE_TOP - UZ - 0.9]} color="#E4E1DB" />
+      <Box at={[x + 0.9, Y0, TERRACE_TOP - 0.4]} size={[0.5, 0.1, 0.14]} color="#E4E1DB" />
       <Box at={[x + 0.1, y + 0.05, UZ]} size={[0.12, d - 0.1, 0.1]} color={PAL.charcoal} />
       <Box at={[x + w - 0.22, y + 0.05, UZ]} size={[0.12, d - 0.1, 0.1]} color={PAL.charcoal} />
       <Box at={[x, y, z]} size={[w, d, h]} color={body} />
@@ -99,25 +109,24 @@ function AirCon() {
   );
 }
 
-/** A drying pole hung from the balcony ceiling, with the washing on it. */
+/** A freestanding drying stand with the washing on it. Taken in when it rains. */
 function Laundry({ wet }: { wet: boolean }) {
   const tint = useTint();
-  const y = -3.55;
-  const z = UZ + 2.35;
+  const y = LAUNDRY.y;
+  const z = UZ + 2.2;
   const items: { x: number; w: number; h: number; color: string; kind: "shirt" | "towel" }[] = wet
     ? []
     : [
-        { x: 1.0, w: 0.75, h: 0.95, color: "#F2EFE9", kind: "shirt" },
-        { x: 1.9, w: 0.55, h: 1.15, color: PAL.indigo2, kind: "towel" },
-        { x: 2.6, w: 0.7, h: 0.9, color: "#C9D9E3", kind: "shirt" },
-        { x: 3.4, w: 0.4, h: 0.8, color: PAL.terracotta, kind: "towel" },
+        { x: LAUNDRY.x0 + 0.18, w: 0.72, h: 0.92, color: "#F2EFE9", kind: "shirt" },
+        { x: LAUNDRY.x0 + 1.05, w: 0.52, h: 1.08, color: PAL.indigo2, kind: "towel" },
+        { x: LAUNDRY.x0 + 1.7, w: 0.66, h: 0.86, color: "#C9D9E3", kind: "shirt" },
       ];
-  const a = iso([0.8, y, z]);
-  const b = iso([3.8, y, z]);
+  const a = iso([LAUNDRY.x0, y, z]);
+  const b = iso([LAUNDRY.x1 + 0.05, y, z]);
   return (
     <g>
       {/* a freestanding drying stand: two uprights on splayed feet, a pole across the top */}
-      {[0.8, 3.75].map((px) => (
+      {[LAUNDRY.x0, LAUNDRY.x1].map((px) => (
         <g key={px}>
           <Box at={[px - 0.03, y - 0.32, UZ]} size={[0.06, 0.64, 0.04]} color="#B8B5AF" />
           <Box at={[px - 0.025, y - 0.025, UZ]} size={[0.05, 0.05, z - UZ + 0.04]} color="#C8C5BF" />
@@ -193,19 +202,6 @@ function Planter({ at: [x, y, z], size: [w, d, h] }: { at: P3; size: P3 }) {
   );
 }
 
-/** A small slatted teak stool. */
-function Stool({ at: [x, y, z] }: { at: P3 }) {
-  const teak = "#9A6B45";
-  return (
-    <g>
-      <Box at={[x + 0.04, y + 0.04, z]} size={[0.06, 0.47, 0.42]} color={shade(teak, -0.1)} />
-      <Box at={[x + 0.45, y + 0.04, z]} size={[0.06, 0.47, 0.42]} color={shade(teak, -0.1)} />
-      <Box at={[x, y, z + 0.42]} size={[0.55, 0.55, 0.06]} color={teak} />
-      <Texture plane="z" at={[x, y, z + 0.481]} size={[0.55, 0.55]} pattern="slats" opacity={0.6} />
-    </g>
-  );
-}
-
 /** A metal watering can with a long spout and a curved handle. */
 function WateringCan({ at: [x, y, z] }: { at: P3 }) {
   const light = useLight();
@@ -224,36 +220,103 @@ function WateringCan({ at: [x, y, z] }: { at: P3 }) {
   );
 }
 
-const WET = ["drizzle", "rain", "storm", "snow"];
+function Bench() {
+  const x = BENCH.x;
+  const y = BENCH.y;
+  return (
+    <g>
+      <Box at={[x + 0.1, y + 0.15, UZ]} size={[0.24, 0.5, 0.72]} color={PAL.concrete} />
+      <Box at={[x + 1.66, y + 0.15, UZ]} size={[0.24, 0.5, 0.72]} color={PAL.concrete} />
+      <Box at={[x, y, UZ + 0.72]} size={[2.0, 0.8, 0.12]} color={PAL.ash} />
+      <Texture plane="z" at={[x, y, UZ + 0.841]} size={[2.0, 0.8]} pattern="slats" opacity={0.55} />
+      <Cushion at={[x + 0.18, y + 0.1, UZ + 0.84]} size={[0.62, 0.62, 0.1]} color={PAL.indigo2} tuft />
+    </g>
+  );
+}
 
-export function Balcony({ amb, env, lit, glance, cat }: RoomProps) {
+/**
+ * A garden rock: an irregular boulder with a lit crown, a shaded flank, a patch of moss, a shadow
+ * at its foot, and rings raked in the gravel around it.
+ */
+function Rock({ at, r, h, seed, color = "#B9B2A8" }: { at: P3; r: number; h: number; seed: number; color?: string }) {
+  const light = useLight();
+  const rand = rnd(seed);
+  const n = 9;
+  const jit = Array.from({ length: n }, () => 0.75 + rand() * 0.4);
+  const ring = (z: number, k: number): P2[] =>
+    jit.map((j, i) => {
+      const a = (i / n) * Math.PI * 2 + seed;
+      return iso([at[0] + Math.cos(a) * r * j * k, at[1] + Math.sin(a) * r * j * k, z]);
+    });
+  const base = ring(at[2], 1);
+  const crown = ring(at[2] + h, 0.55);
+  const shape = hull([...base, ...crown]);
+  const top = light.at([at[0], at[1], at[2] + h], [0.3, 0.3, 0.9]);
+  const side = light.at([at[0], at[1], at[2] + h / 2], [0.6, 0.6, 0.2]);
+  const d = (ps: P2[]) => "M" + ps.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(" L") + " Z";
+  const [cx, cy] = iso([at[0], at[1], at[2] + h * 0.75]);
+  // raked rings catch whatever light falls on the gravel, so they dim at night
+  const ring1 = light.at(at, [0, 0, 1])("#FFFFFF");
+  return (
+    <g>
+      {[1.5, 1.9].map((k) => (
+        <path key={k} className="soft" d={d(ringPts(at, r * k, 0, Math.PI * 2, 28))} fill="none" style={{ stroke: ring1, strokeOpacity: 0.35, strokeWidth: 0.025 }} />
+      ))}
+      <ellipse className="soft" cx={iso(at)[0] + 0.06} cy={iso(at)[1] + 0.04} rx={r * 1.45} ry={r * 0.75} fill="#1E1428" opacity={0.22} />
+      <path d={d(shape)} fill={side(shade(color, -0.25))} />
+      <path d={d(hull([...crown, ...ring(at[2] + h * 0.45, 0.9).slice(4, 9)]))} fill={top(color)} />
+      <ellipse cx={cx - r * 0.25} cy={cy - h * 0.15} rx={r * 0.35} ry={r * 0.16} fill={top("#FFFFFF")} opacity={0.18} className="soft" />
+      <ellipse cx={cx + r * 0.3} cy={cy + h * 0.1} rx={r * 0.3} ry={r * 0.14} fill={top(PAL.moss)} opacity={0.75} className="soft" />
+    </g>
+  );
+}
+
+/** Raked gravel with two stones and stepping slabs. */
+function GravelGarden({ dark }: { dark: number }) {
+  const x0 = 12.75;
+  const x1 = LEDGE_X - 0.15;
+  const y0 = -2.55;
+  const y1 = -0.35;
+  const z = UZ + 0.03;
+  return (
+    <g>
+      <Box at={[x0 - 0.08, y0 - 0.08, UZ]} size={[x1 - x0 + 0.16, y1 - y0 + 0.16, 0.05]} color={PAL.concrete} />
+      <Face fill="#DAD6CE" className="soft" points={[[x0, y0, z + 0.03], [x1, y0, z + 0.03], [x1, y1, z + 0.03], [x0, y1, z + 0.03]]} />
+      <Texture plane="z" at={[x0, y0, z + 0.035]} size={[x1 - x0, y1 - y0]} pattern="gravel" opacity={1 - dark * 0.55} />
+      <Rock at={[13.8, -0.95, z + 0.035]} r={0.33} h={0.36} seed={3} />
+      <Rock at={[13.05, -2.05, z + 0.035]} r={0.2} h={0.2} seed={7} color="#C6BFB5" />
+      <Plant at={[13.05, -0.75, z]} scale={0.8} pot="#3E4A5E" kind="maple" />
+    </g>
+  );
+}
+
+export function Terrace({ amb, env, lit, glance, cat }: RoomProps) {
+  const x0 = W + 0.05;
   const wet = WET.includes(amb.sky);
   return (
-    <RoomLight env={env} center={[2.3, -2.5, UZ + 1.5]}>
+    <RoomLight env={env} center={[12.4, -2.5, UZ + 1]}>
       <g className="room" data-room="attic">
-        {/* grey porcelain pavers */}
-        <Face fill={wet ? "#8F949A" : "#B5B2AD"} points={[[0, Y0, UZ], [X1, Y0, UZ], [X1, 0, UZ], [0, 0, UZ]]} />
-        <Texture plane="z" at={[0, Y0, UZ + 0.003]} size={[X1, UD]} pattern="pavers" />
-        {amb.sky === "snow" && <SnowCover x0={0} x1={X1} y0={Y0} y1={0} z={UZ + 0.004} seed={3} />}
-        <GlassRail from={[-0.25, Y0 + 0.2, UZ]} len={UD - 0.2} axis="y" />
+        <Face fill={wet ? shade(PAL.concrete, -0.1) : shade(PAL.concrete, 0.08)} points={[[x0, -UD, UZ + 0.01], [TOWER.x1, -UD, UZ + 0.01], [TOWER.x1, 0, UZ + 0.01], [x0, 0, UZ + 0.01]]} />
+        <Texture plane="z" at={[x0, -UD, UZ + 0.012]} size={[TOWER.x1 - x0, UD]} pattern="pavers" />
+        {amb.sky === "snow" && <SnowCover x0={x0} x1={TOWER.x1} y0={-UD + 0.55} y1={0} z={UZ + 0.014} seed={11} />}
         <Thermometer level={glance.tempLevel} temp={glance.temp} />
+        <FloorShadow at={[AC_X, Y0 + 0.12, UZ]} size={[1.2, 0.55]} h={0.9} />
         <AirCon />
-        <FloorShadow at={[0.55, Y0 + 0.15, UZ]} size={[1.2, 0.55]} h={0.9} />
-        {/* a long planter of bamboo along the rail, and pots */}
-        <FloorShadow at={[2.0, Y0 + 0.05, UZ]} size={[2.4, 0.5]} h={0.5} />
-        <Planter at={[2.0, Y0 + 0.05, UZ]} size={[2.4, 0.5, 0.5]} />
-        <Bamboo at={[2.6, Y0 + 0.3, UZ + 0.5]} h={2.4} seed={7} />
-        <Bamboo at={[3.7, Y0 + 0.3, UZ + 0.5]} h={2.1} seed={9} n={4} />
+        {/* a long planter of bamboo along the back wall */}
+        <FloorShadow at={[W + 2.3, Y0 + 0.05, UZ]} size={[TOWER.x1 - W - 2.4, 0.5]} h={0.5} />
+        <Planter at={[W + 2.3, Y0 + 0.05, UZ]} size={[TOWER.x1 - W - 2.4, 0.5, 0.5]} />
+        <Bamboo at={[12.9, Y0 + 0.3, UZ + 0.5]} h={2.6} seed={11} />
+        <Bamboo at={[14.1, Y0 + 0.3, UZ + 0.5]} h={2.2} seed={13} n={4} />
         <Laundry wet={wet} />
-        <Plant at={[0.55, -1.2, UZ]} scale={0.9} pot={PAL.terracotta} />
-        <Plant at={[1.45, -0.65, UZ]} scale={0.62} pot={shade(PAL.terracotta, -0.08)} kind="fern" />
-        {/* a stool and a watering can */}
-        <FloorShadow at={[2.65, -1.85, UZ]} size={[0.55, 0.55]} h={0.5} />
-        <Stool at={[2.65, -1.85, UZ]} />
-        <WateringCan at={[3.6, -0.6, UZ]} />
+        <FloorShadow at={[BENCH.x, BENCH.y, UZ + 0.02]} size={[2.0, 0.8]} h={0.9} />
+        <Bench />
         {cat}
-        <FloorShadow at={[room.lamp[0] - 0.25, room.lamp[1] - 0.25, UZ]} size={[0.5, 0.5]} h={0.8} />
-        <Andon bulb={room.lamp} lit={lit} floor={UZ} />
+        <GravelGarden dark={amb.dark} />
+        <FloorShadow at={[LANTERN_AT[0] - 0.3, LANTERN_AT[1] - 0.3, LANTERN_AT[2] + 0.01]} size={[0.6, 0.6]} h={1.4} />
+        <StoneLantern at={LANTERN_AT} lit={lit} />
+        <WateringCan at={[11.75, -0.55, UZ]} />
+        <GlassRail from={[TOWER.x1, -UD, UZ]} len={UD} axis="y" />
+        <GlassRail from={[x0, 0.02, UZ]} len={TOWER.x1 - x0} axis="x" />
       </g>
     </RoomLight>
   );

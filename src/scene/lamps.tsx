@@ -208,20 +208,6 @@ export function DeskLamp({ bulb, base, lit, color = PAL.iron }: { bulb: P3; base
   );
 }
 
-/** A small wall light: a bracket and a frosted globe, on a wall facing +y. */
-export function WallLight({ bulb, lit }: { bulb: P3; lit: boolean }) {
-  const tint = useTint();
-  const [x, y] = iso(bulb);
-  return (
-    <g>
-      <Box at={[bulb[0] - 0.08, bulb[1] - 0.25, bulb[2] - 0.2]} size={[0.16, 0.25, 0.08]} color={PAL.iron} />
-      <circle cx={x} cy={y} r={0.17} fill={lit ? "#FFF3D6" : tint("#D9D6CF")} />
-      <circle cx={x - 0.05} cy={y - 0.05} r={0.05} fill="#fff" opacity={lit ? 0.9 : 0.35} className="soft" />
-      {lit && <Bloom at={bulb} r={1.2} />}
-    </g>
-  );
-}
-
 /** A stone garden lantern (a tōrō). `at` is where it stands; the firebox holds the light. */
 export function StoneLantern({ at, lit }: { at: P3; lit: boolean }) {
   const [x, y, z] = at;
@@ -251,45 +237,3 @@ function FireboxWindow({ lit }: { lit: boolean }) {
   return <rect x={0.1} y={0.08} width={0.24} height={0.22} rx={0.03} fill={lit ? "#FFD58A" : tint("#2E2A36")} className="decal-shape" />;
 }
 
-/**
- * A floor andon: a square paper lantern in a dark wooden frame, on a low base. `bulb` is its
- * middle; it stands on `floor`.
- */
-export function Andon({ bulb, lit, floor }: { bulb: P3; lit: boolean; floor: number }) {
-  const tint = useTint();
-  const [x, y] = bulb;
-  const s = 0.44;
-  const h = 0.62;
-  const z0 = floor + 0.1;
-  const wood = PAL.walnut;
-  const x0 = x - s / 2;
-  const y0 = y - s / 2;
-  const kumiko = (
-    <g className="decal-shape" fill="none" style={{ stroke: lit ? "#C98E4A" : tint(shade(PAL.washi, -0.3)), strokeWidth: 0.012 }}>
-      <line x1={s / 2} y1={0} x2={s / 2} y2={h} />
-      <line x1={0} y1={h / 3} x2={s} y2={h / 3} />
-      <line x1={0} y1={(2 * h) / 3} x2={s} y2={(2 * h) / 3} />
-    </g>
-  );
-  return (
-    <g>
-      <Box at={[x0 - 0.03, y0 - 0.03, floor]} size={[s + 0.06, s + 0.06, 0.1]} color={wood} />
-      {lit ? <Box at={[x0, y0, z0]} size={[s, s, h]} color="#FFE2A8" top="#FFF2D2" left="#FFD994" right="#FFCC80" raw /> : <Box at={[x0, y0, z0]} size={[s, s, h]} color={PAL.washi} />}
-      <Decal plane="y" at={[x0, y0 + s + 0.001, z0 + h]} size={[s, h]}>
-        {kumiko}
-      </Decal>
-      <Decal plane="x" at={[x0 + s + 0.001, y0 + s, z0 + h]} size={[s, h]}>
-        {kumiko}
-      </Decal>
-      {[
-        [x0 - 0.02, y0 + s - 0.02],
-        [x0 + s - 0.02, y0 + s - 0.02],
-        [x0 + s - 0.02, y0 - 0.02],
-      ].map(([px, py]) => (
-        <Box key={`${px}${py}`} at={[px, py, z0]} size={[0.04, 0.04, h]} color={wood} />
-      ))}
-      <Box at={[x0 - 0.03, y0 - 0.03, z0 + h]} size={[s + 0.06, s + 0.06, 0.04]} color={wood} />
-      {lit && <Bloom at={[x, y, z0 + h * 0.55]} r={1.1} />}
-    </g>
-  );
-}

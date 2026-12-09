@@ -6,25 +6,22 @@ import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
-import { BackVolume, Backdrop, GroundShell, RoofDeck, Rooftop, TopShell, TowerBody, UpperShell } from "./Tower";
+import { BackVolume, Backdrop, GroundShell, Rooftop, TowerBody, UpperShell } from "./Tower";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
-import { Balcony } from "./rooms/Balcony";
 import { CANDLE_AT, Living } from "./rooms/Living";
 import { Kitchen } from "./rooms/Kitchen";
-import { NOOK_LAMP, Nook } from "./rooms/Nook";
+import { Terrace } from "./rooms/Terrace";
 import { Study } from "./rooms/Study";
 import { SunCtx, sunAt } from "./sun";
-import { BATH_LIGHT, Bath } from "./rooms/Bath";
 import { Bedroom } from "./rooms/Bedroom";
 import type { Glance } from "./types";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
   kitchen: "Kitchen",
-  attic: "Balcony",
+  attic: "Terrace",
   hearth: "Living room",
-  nook: "Sky terrace",
   bedroom: "Bedroom",
 };
 
@@ -66,13 +63,12 @@ const LAMPS: Record<RoomId, { power: number; kind: LightKind }> = {
   kitchen: { power: 8, kind: "shade" },
   hearth: { power: 7, kind: "omni" },
   study: { power: 1.8, kind: "desk" },
-  attic: { power: 3.2, kind: "omni" },
-  nook: { power: 2.4, kind: "omni" },
+  attic: { power: 2.4, kind: "omni" },
   bedroom: { power: 3, kind: "shade" },
 };
 
 function lampAt(room: RoomId): P3 {
-  return room === "nook" ? NOOK_LAMP : ROOMS.find((r) => r.id === room)!.lamp;
+  return ROOMS.find((r) => r.id === room)!.lamp;
 }
 
 /** Sky light plus every lamp that is on, and the tea light. Outside, the lamps reach out more weakly through the open rooms. */
@@ -81,8 +77,6 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   const lamps: Light[] = (Object.keys(LAMPS) as RoomId[])
     .filter((r) => lit[r])
     .map((r) => ({ at: lampAt(r), color: LAMP_WARM, ...LAMPS[r] }));
-  // the bath's wall light comes on with the bedside lamp
-  if (lit.bedroom) lamps.push({ at: BATH_LIGHT, color: LAMP_WARM, power: 1.5, kind: "omni" });
   const candle: Light = { at: CANDLE_AT, color: FIRE_GLOW, power: amb.dark * 0.5, kind: "omni" };
   return {
     inside: { ambient, lights: amb.dark > 0.3 ? [...lamps, candle] : lamps, lowPower },
@@ -91,7 +85,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
 }
 
 /** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
-const FLAT: Rect = { x: -6.3, y: -19.9, w: 26, h: 28.6 };
+const FLAT: Rect = { x: -6.7, y: -12.8, w: 24.4, h: 21.4 };
 
 export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -279,19 +273,13 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         <LightCtx.Provider value={ext}>
           <Backdrop amb={amb} />
           <TowerBody amb={amb} />
-          <Rooftop />
-          <TopShell />
-          <RoofDeck amb={amb} />
-        </LightCtx.Provider>
-        <Bath amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={null} />
-        <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />
-        <LightCtx.Provider value={ext}>
-          <BackVolume amb={amb} />
+          <Rooftop amb={amb} />
           <UpperShell />
+          <BackVolume amb={amb} />
         </LightCtx.Provider>
-        <Balcony amb={amb} env={env} lit={lit.attic} glance={glance} cat={null} />
+        <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />
         <Study amb={amb} env={env} lit={lit.study} glance={glance} cat={catIn("study")} />
-        <Nook amb={amb} env={env} lit={lit.nook} cat={catIn("nook")} />
+        <Terrace amb={amb} env={env} lit={lit.attic} glance={glance} cat={catIn("attic")} />
         <LightCtx.Provider value={ext}>
           <GroundShell />
         </LightCtx.Provider>
@@ -366,22 +354,6 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
               </circle>
             );
           })}
-          <circle
-            className="lamp-hit"
-            cx={iso(NOOK_LAMP)[0]}
-            cy={iso(NOOK_LAMP)[1]}
-            r={0.55}
-            role="button"
-            tabIndex={0}
-            aria-label={`${lit.nook ? "Switch off" : "Switch on"} the terrace lantern`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onLamp("nook");
-            }}
-            onKeyDown={press(() => onLamp("nook"))}
-          >
-            <title>Terrace lantern</title>
-          </circle>
           <circle
             className="cat-hit"
             cx={catX}

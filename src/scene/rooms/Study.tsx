@@ -1,12 +1,13 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
-import { iso } from "../../iso/projection";
-import { Books, Chair, CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Paper, Plant, Rug, Table } from "../furniture";
+import { iso, type P3 } from "../../iso/projection";
+import { Books, Chair, CornerShade, Cushion, Cyl, FloorShadow, Frustum, Paper, Plant, Rug, Table } from "../furniture";
 import { Grain, Planks } from "../detail";
-import { CEIL, LOFT_X, PAL, ROOMS, TZ, UD, UZ, W } from "../geometry";
+import { BED_CEIL, CEIL, LOFT_X, PAL, ROOMS, UD, UZ, W, WALL, studyTop } from "../geometry";
 import { RoomLight } from "../light";
 import { DeskLamp } from "../lamps";
+import { LoungeChair } from "../Tower";
 import type { RoomProps } from "../types";
 
 const room = ROOMS.find((r) => r.id === "study")!;
@@ -15,8 +16,9 @@ const Y0 = -UD;
 const H = CEIL - UZ;
 /** The desk's left end, against the back wall. */
 const DESK_X = 4.9;
-/** The stair up to the bedroom, along the study's open right side. */
-const STAIR = { x: 9.03, y: -0.55, run: 0.36, rise: (TZ - UZ) / 13, steps: 12, depth: 0.95 };
+/** The clerestory: a ribbon of glass high in the back wall, its head following the roof up. */
+const CLR = { x0: 6.75, x1: 9.6, z0: CEIL + 0.12, gap: 0.34 };
+const clrTop = (x: number) => studyTop(x) - CLR.gap;
 
 const NOTE_COLORS = [PAL.honey, "#F2C6CF", PAL.cream, PAL.sage, "#BFD6E6", PAL.lilac];
 
@@ -26,8 +28,8 @@ function Pinboard({ open }: { open: number }) {
   const shown = Math.min(open, 9);
   return (
     <>
-    <Box at={[4.64, Y0, UZ + 3.95 - 1.51]} size={[2.47, 0.06, 1.57]} color={PAL.lightOak} />
-    <Decal plane="y" at={[4.7, Y0 + 0.061, UZ + 3.95]} size={[2.35, 1.45]}>
+    <Box at={[4.84, Y0, UZ + 3.55 - 1.51]} size={[2.47, 0.06, 1.57]} color={PAL.lightOak} />
+    <Decal plane="y" at={[4.9, Y0 + 0.061, UZ + 3.55]} size={[2.35, 1.45]}>
       <rect width={2.35} height={1.45} fill={tint("#D9CDB8")} />
       <rect className="decal-shape" width={2.35} height={1.45} fill="url(#weave)" opacity={0.35} />
       {Array.from({ length: shown }, (_, i) => {
@@ -86,26 +88,74 @@ function TatamiEdge({ s }: { s: number }) {
   );
 }
 
-/** Full-height sliding glass doors to the balcony, so the balcony stays in view behind them. */
+/**
+ * The glass wall between the study and the bedroom, up to the bedroom's lower ceiling, so the
+ * bedroom stays in view behind it. Above it the study's own wall steps up.
+ */
 function GlassDoors() {
   const tint = useTint();
   const y0 = Y0 + 0.2;
   const y1 = -0.15;
   const w = y1 - y0;
+  const h = BED_CEIL - UZ;
   return (
     <g>
-      <Face raw fill="#CFE3EA" points={[[X0, y0, UZ], [X0, y1, UZ], [X0, y1, CEIL - 0.1], [X0, y0, CEIL - 0.1]]} opacity={0.1} className="soft" />
-      <Decal plane="x" at={[X0, y1, CEIL - 0.1]} size={[w, H - 0.1]}>
+      <Face raw fill="#CFE3EA" points={[[X0, y0, UZ], [X0, y1, UZ], [X0, y1, BED_CEIL], [X0, y0, BED_CEIL]]} opacity={0.1} className="soft" />
+      <Decal plane="x" at={[X0, y1, BED_CEIL]} size={[w, h]}>
         <g className="decal-shape">
-          <path d={`M0.5,${H - 0.4} L1.6,0.3 L1.9,0.3 L0.8,${H - 0.4} Z`} fill="#FFFFFF" opacity={0.08} />
-          <path d={`M2.8,${H - 0.4} L3.5,1.2 L3.65,1.2 L2.95,${H - 0.4} Z`} fill="#FFFFFF" opacity={0.06} />
+          <path d={`M0.5,${h - 0.3} L1.6,0.3 L1.9,0.3 L0.8,${h - 0.3} Z`} fill="#FFFFFF" opacity={0.08} />
+          <path d={`M2.8,${h - 0.3} L3.5,1.2 L3.65,1.2 L2.95,${h - 0.3} Z`} fill="#FFFFFF" opacity={0.06} />
           {[0, w / 2, w].map((u) => (
-            <rect key={u} x={u - 0.03} y={0} width={0.06} height={H - 0.1} fill={tint(PAL.charcoal)} />
+            <rect key={u} x={u - 0.03} y={0} width={0.06} height={h} fill={tint(PAL.charcoal)} />
           ))}
           <rect x={0} y={0} width={w} height={0.06} fill={tint(PAL.charcoal)} />
-          <rect x={0} y={H - 0.16} width={w} height={0.06} fill={tint(PAL.charcoal)} />
+          <rect x={0} y={h - 0.06} width={w} height={0.06} fill={tint(PAL.charcoal)} />
         </g>
       </Decal>
+    </g>
+  );
+}
+
+/**
+ * The study's back wall, rising with the roof, with the clerestory cut through it so the real sky
+ * shows. Drawn as the four pieces round the opening, then the opening's reveals and its frame.
+ */
+function BackWall() {
+  const tint = useTint();
+  const { x0, x1, z0 } = CLR;
+  const xc = X0 + ((z0 - CEIL) * (W - X0)) / (studyTop(W) - CEIL);
+  const wall = (pts: [number, number][]) => <Face fill={PAL.white} points={pts.map(([x, z]): P3 => [x, Y0, z])} />;
+  const reveal = shade(PAL.white, -0.1);
+  const t0 = clrTop(x0);
+  const t1 = clrTop(x1);
+  // the frame, drawn on the wall plane from the top of the opening's left edge
+  const top = studyTop(x1);
+  const w = x1 - x0;
+  const vOf = (x: number) => top - clrTop(x);
+  const mullions = [0.25, 0.5, 0.75].map((f) => x0 + f * w);
+  return (
+    <g>
+      {wall([[X0, UZ], [W, UZ], [W, z0], [xc, z0], [X0, CEIL]])}
+      {wall([[xc, z0], [x0, z0], [x0, studyTop(x0)]])}
+      {wall([[x1, z0], [W, z0], [W, studyTop(W)], [x1, studyTop(x1)]])}
+      {wall([[x0, t0], [x1, t1], [x1, studyTop(x1)], [x0, studyTop(x0)]])}
+      {/* the reveals: the sill and the left jamb, through the wall's thickness */}
+      <Face fill={reveal} points={[[x0, Y0 - WALL, z0], [x1, Y0 - WALL, z0], [x1, Y0, z0], [x0, Y0, z0]]} />
+      <Face fill={shade(PAL.white, -0.05)} points={[[x0, Y0 - WALL, z0], [x0, Y0, z0], [x0, Y0, t0], [x0, Y0 - WALL, t0]]} />
+      <Face raw fill="#D7E6EE" points={[[x0, Y0 - 0.2, z0], [x1, Y0 - 0.2, z0], [x1, Y0 - 0.2, t1], [x0, Y0 - 0.2, t0]]} opacity={0.12} className="soft" />
+      <Decal plane="y" at={[x0, Y0 - 0.2, top]} size={[w, top - z0]}>
+        <g className="decal-shape" fill={tint(PAL.charcoal)}>
+          <path d={`M0,${vOf(x0)} L${w},${vOf(x1)} L${w},${vOf(x1) + 0.06} L0,${vOf(x0) + 0.06} Z`} />
+          <rect x={0} y={top - z0 - 0.06} width={w} height={0.06} />
+          <rect x={0} y={vOf(x0)} width={0.06} height={top - z0 - vOf(x0)} />
+          <rect x={w - 0.06} y={vOf(x1)} width={0.06} height={top - z0 - vOf(x1)} />
+          {mullions.map((x) => (
+            <rect key={x} x={x - x0 - 0.025} y={vOf(x)} width={0.05} height={top - z0 - vOf(x)} />
+          ))}
+        </g>
+      </Decal>
+      {/* the step: the study's wall carried up above the bedroom's ceiling, seen in section */}
+      <Box at={[X0 - 0.12, Y0, BED_CEIL + 0.1]} size={[0.12, 0.3, CEIL - BED_CEIL - 0.1]} color={PAL.white} />
     </g>
   );
 }
@@ -164,7 +214,7 @@ function Desk({ lit }: { lit: boolean }) {
   );
 }
 
-/** A full-height oak bookcase on the back wall, beside the top of the stair. */
+/** A full-height oak bookcase on the back wall, under the clerestory. */
 function Bookcase() {
   const tint = useTint();
   const x = 7.65;
@@ -221,7 +271,7 @@ export function Study({ env, lit, glance, cat }: RoomProps) {
       <g className="room" data-room="study">
         <Face fill={PAL.lightOak} points={[[X0, Y0, UZ], [W, Y0, UZ], [W, 0, UZ], [X0, 0, UZ]]} />
         <Planks x0={X0} x1={W} y0={Y0} y1={0} z={UZ} color={PAL.lightOak} width={0.45} />
-        <Face fill={PAL.white} points={[[X0, Y0, UZ], [W, Y0, UZ], [W, Y0, CEIL], [X0, Y0, CEIL]]} />
+        <BackWall />
         <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
         <GlassDoors />
         <Pinboard open={glance.openTasks} />
@@ -245,8 +295,15 @@ export function Study({ env, lit, glance, cat }: RoomProps) {
         <Cyl at={[6.6, -1.85, UZ + 0.5]} r={0.08} h={0.1} color="#E7E1D6" />
         {cat}
 
-        <FloatingStair at={[STAIR.x, STAIR.y, UZ]} along="-y" run={STAIR.run} rise={STAIR.rise} steps={STAIR.steps} depth={STAIR.depth} />
-        <Plant at={[8.35, -0.55, UZ]} scale={1.1} pot={PAL.charcoal} />
+        {/* a reading corner on the open side: a big rubber plant, a lounge chair and a stool */}
+        <FloorShadow at={[9.15, -4.95, UZ]} size={[0.75, 0.75]} h={1.8} />
+        <Plant at={[9.5, -4.6, UZ]} scale={1.45} pot={PAL.charcoal} />
+        <FloorShadow at={[8.35, -2.45, UZ]} size={[1.05, 1.05]} h={0.9} />
+        <LoungeChair at={[8.35, -2.45, UZ]} />
+        <FloorShadow at={[9.55, -1.35, UZ]} size={[0.52, 0.52]} h={0.5} />
+        <Frustum at={[9.8, -1.1, UZ]} r0={0.24} r1={0.28} h={0.48} color={PAL.lightOak} />
+        <Box at={[9.6, -1.28, UZ + 0.48]} size={[0.38, 0.28, 0.06]} color={PAL.indigo2} />
+        <Box at={[9.63, -1.25, UZ + 0.54]} size={[0.34, 0.25, 0.05]} color="#E9E2D6" />
       </g>
     </RoomLight>
   );

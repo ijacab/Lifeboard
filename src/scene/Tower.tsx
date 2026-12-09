@@ -3,11 +3,11 @@ import type { Ambience } from "../data/environment";
 import { skyPaint, sunProgress, type SkyPaint } from "../data/daylight";
 import { mix, shade } from "../data/color";
 import { Box, Decal, Face, useTint } from "../iso/primitives";
-import { iso, planeMatrix, type P3 } from "../iso/projection";
-import { Cushion, Cyl, FloorShadow, Frustum, Pillow, Plant, Table } from "./furniture";
-import { Bamboo, Planks, SnowCover, Texture } from "./detail";
+import { iso, type P3 } from "../iso/projection";
+import { Cushion, Cyl, FloorShadow, Frustum, Pillow, Plant } from "./furniture";
+import { Bamboo, SnowCover } from "./detail";
 import { seeded } from "./seeded";
-import { CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TCEIL, TOWER, TY, TZ, UD, UZ, W, WALL } from "./geometry";
+import { BAY, BED_CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TERRACE_TOP, TOWER, UD, UZ, W, WALL, studyTop } from "./geometry";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HEAVY = ["cloudy", "fog", "drizzle", "rain", "snow", "storm"];
@@ -21,7 +21,7 @@ const STOREY = GH + SLAB;
 /** Sky arc in screen space: rises low on the left, tops out in the open sky left of the tower at midday, and sets behind the city before it reaches the building. */
 function arc(p: number): [number, number] {
   const lift = Math.sin(Math.PI * p);
-  return [-14 + p * 10.5 + lift * 1.3, -5.2 - lift * 10.8];
+  return [-11 + p * 8.5 + lift * 2.7, -4.2 - lift * 6.9];
 }
 
 const f2 = (v: number) => v.toFixed(2);
@@ -347,7 +347,7 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
             key={i}
             className={i % 5 === 0 ? "star twinkle" : "star"}
             cx={-16 + seeded(i, 1) * 44}
-            cy={-19 + seeded(i, 2) * 13}
+            cy={-14.5 + seeded(i, 2) * 10.5}
             r={0.035 + seeded(i, 3) * 0.06}
             fill="#FFF6DA"
             style={i % 5 === 0 ? { animationDelay: i % 2 ? "-1.5s" : "0s" } : undefined}
@@ -372,7 +372,7 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
       )}
       {Array.from({ length: cloudCount }, (_, i) => {
         const cx = -16 + ((i + 0.2 + seeded(i, 5) * 0.6) * 42) / cloudCount;
-        const cy = -16.2 + seeded(i, 6) * 6.2 + (heavy ? -1 : 0);
+        const cy = -12.3 + seeded(i, 6) * 4.4 + (heavy ? 0.3 : 0);
         const s = (0.7 + seeded(i, 7) * 0.7) * (heavy ? 1.25 : 1);
         const c = cumulus(i, cx, cy, s, heavy ? 0.6 : 0);
         return (
@@ -440,13 +440,9 @@ export function TowerBody({ amb }: { amb: Ambience }) {
       <Decal plane="y" at={[x0, GD, -SLAB]} size={[x1 - x0, DEPTH]}>
         <Facade w={x1 - x0} h={DEPTH} lights={paint.lights} seed={2} />
       </Decal>
-      <Face fill={shade(conc, -0.18)} points={[[x1, y0, -DEPTH], [x1, GD, -DEPTH], [x1, GD, 0], [x1, 0, 0], [x1, 0, UZ], [x1, -UD, UZ], [x1, -UD, TZ], [x1, y0, TZ]]} />
+      <Face fill={shade(conc, -0.18)} points={[[x1, y0, -DEPTH], [x1, GD, -DEPTH], [x1, GD, 0], [x1, 0, 0], [x1, 0, UZ], [x1, y0, UZ]]} />
       <Decal plane="x" at={[x1, GD, -SLAB]} size={[GD - y0, DEPTH]}>
         <Facade w={GD - y0} h={DEPTH} lights={paint.lights} seed={4} />
-      </Decal>
-      {/* the storeys beside the flat, behind the sky terrace and below the roof deck */}
-      <Decal plane="x" at={[x1, -UD, TZ - SLAB]} size={[-UD - y0, 2 * STOREY]}>
-        <Facade w={-UD - y0} h={2 * STOREY} lights={paint.lights} seed={6} />
       </Decal>
       <Decal plane="x" at={[x1, 0, UZ - SLAB]} size={[UD, STOREY]}>
         <Facade w={UD} h={STOREY} lights={paint.lights} seed={8} />
@@ -516,7 +512,7 @@ export function GlassRail({ from, len, axis, h = 1.1 }: { from: P3; len: number;
 }
 
 /** A low teak lounge chair with thick outdoor cushions, its back to the plinth wall. */
-function LoungeChair({ at: [x, y, z] }: { at: P3 }) {
+export function LoungeChair({ at: [x, y, z] }: { at: P3 }) {
   const teak = "#9A6B45";
   const s = 1.05;
   return (
@@ -572,130 +568,46 @@ function DeckLines({ w, d }: { w: number; d: number }) {
   );
 }
 
-/** The cut through the roof slab over the upper floor, the parapet, and what stands on the roof. */
-export function Rooftop() {
-  const conc = PAL.concrete;
-  return (
-    <g>
-      <Box at={[-WALL, TY - WALL, TCEIL]} size={[W + WALL, WALL + 0.25, SLAB + 0.1]} color={conc} top={shade(conc, 0.12)} />
-      <Box at={[-WALL, TY - WALL, TCEIL + SLAB + 0.1]} size={[W + WALL, 0.2, 0.45]} color={shade(conc, 0.06)} />
-    </g>
-  );
-}
-
 /**
- * The roof beside the bedroom, over the building behind the sky terrace: the bedroom's roof
- * garden (a timber deck with floor seats round a low table, a red maple, lights strung overhead),
- * gravel round it, the lift's plant room and an aerial mast with its warning light.
+ * The roofs over the upper floor, cut through at the back like the walls: a low flat roof over the
+ * bedroom with an aerial on it, then the study's monopitch roof stepping up from it and climbing to
+ * an eave over the sky terrace.
  */
-export function RoofDeck({ amb }: { amb: Ambience }) {
+export function Rooftop({ amb }: { amb: Ambience }) {
   const paint = skyPaint(amb.phase, amb.sky);
-  const { x1, y0 } = TOWER;
-  const z = TZ + 0.01;
   const conc = PAL.concrete;
-  const deck = "#A27A58";
-  const dz = z + 0.1;
-  const room = { x: 11.6, y: y0 + 0.1, w: 2.6, d: 2.1, h: 1.7 };
-  const front = room.y + room.d;
-  const lit = paint.lights > 0.2;
-  // a string of lights from the plant room's corner out to the rail, sagging between
-  const strand = (from: P3, to: P3, n: number) => {
-    const [ax, ay] = iso(from);
-    const [bx, by] = iso(to);
-    const mx = (ax + bx) / 2;
-    const my = (ay + by) / 2 + 0.45;
-    const pts = Array.from({ length: n }, (_, i) => {
-      const t = (i + 0.5) / n;
-      return [(1 - t) * (1 - t) * ax + 2 * (1 - t) * t * mx + t * t * bx, (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * my + t * t * by];
-    });
-    return { d: `M${ax},${ay} Q${mx},${my} ${bx},${by}`, pts };
-  };
-  // from the top of the bedroom's glass wall, out to a rail post and back to the plant room
-  const strands = [strand([W + 0.02, -7.7, z + 2.6], [x1 - 0.05, -5.9, z + 1.15], 9), strand([W + 0.02, -5.5, z + 2.6], [room.x + room.w, front, z + room.h], 8)];
+  const snow = amb.sky === "snow";
+  const ya = -UD - WALL;
+  const yb = -UD + 0.25;
+  // the study roof, from over the step to an eave past the study
+  const xs = LOFT_X - 0.14;
+  const xe = W + 0.6;
+  const zb = (x: number) => studyTop(x);
+  const zt = (x: number) => studyTop(x) + SLAB;
+  const mast: P3 = [0.75, -UD - 0.12, BED_CEIL + SLAB + 0.1];
   return (
     <g>
-      <Face fill="#BDB8B1" points={[[W, y0, z], [x1, y0, z], [x1, -UD, z], [W, -UD, z]]} />
-      <Texture plane="z" at={[W, y0, z + 0.003]} size={[x1 - W, -UD - y0]} pattern="gravel" opacity={0.4} />
-      {amb.sky === "snow" && <SnowCover x0={W} x1={x1} y0={y0} y1={-UD} z={z + 0.004} seed={5} />}
-      {/* the lift's plant room: a louvred vent and a steel door */}
-      <Box at={[room.x, room.y, z]} size={[room.w, room.d, room.h]} color={shade(conc, 0.02)} top={shade(conc, 0.14)} />
-      <Box at={[room.x - 0.05, room.y - 0.05, z + room.h]} size={[room.w + 0.1, room.d + 0.1, 0.08]} color={shade(conc, 0.08)} top={amb.sky === "snow" ? "#E9EDF2" : shade(conc, 0.16)} />
-      <Decal plane="y" at={[11.95, front + 0.001, z + 1.4]} size={[1.05, 0.95]}>
-        <g className="decal-shape">
-          <rect width={1.05} height={0.95} fill={shade(conc, -0.25)} />
-          <rect x={0.04} y={0.04} width={0.97} height={0.87} fill={PAL.charcoal} opacity={0.85} />
-          {[0.1, 0.24, 0.38, 0.52, 0.66, 0.8].map((v) => (
-            <g key={v}>
-              <rect x={0.06} y={v} width={0.93} height={0.07} fill="#FFFFFF" opacity={0.22} />
-              <rect x={0.06} y={v + 0.07} width={0.93} height={0.025} fill="#000000" opacity={0.35} />
-            </g>
-          ))}
-        </g>
-      </Decal>
-      <Decal plane="y" at={[13.3, front + 0.001, z + 1.42]} size={[0.72, 1.42]}>
-        <g className="decal-shape">
-          <rect width={0.72} height={1.42} fill={shade(conc, -0.22)} />
-          <rect x={0.04} y={0.04} width={0.64} height={1.38} fill="#6E7480" />
-          <rect x={0.1} y={0.12} width={0.52} height={0.5} fill="#FFFFFF" opacity={0.07} />
-          <rect x={0.1} y={0.74} width={0.52} height={0.56} fill="#FFFFFF" opacity={0.05} />
-          <rect x={0.55} y={0.72} width={0.08} height={0.03} rx={0.015} fill="#D8D8DE" />
-          <rect x={0.04} y={0.04} width={0.64} height={0.03} fill="#FFFFFF" opacity={0.18} />
-        </g>
-      </Decal>
-      <Decal plane="x" at={[room.x + room.w + 0.001, front - 0.4, z + 1.3]} size={[1.2, 1.05]}>
-        <g className="decal-shape">
-          <rect width={1.2} height={1.05} fill={PAL.charcoal} opacity={0.55} />
-          {[0.12, 0.28, 0.44, 0.6, 0.76].map((v) => (
-            <rect key={v} x={0.06} y={v} width={1.08} height={0.06} fill="#FFFFFF" opacity={0.14} />
-          ))}
-        </g>
-      </Decal>
-      {/* an aerial mast on the plant room, held by guy wires */}
-      <Cyl at={[13.9, y0 + 0.5, z + room.h + 0.08]} r={0.06} h={2.6} color={PAL.charcoal} />
-      <Cyl at={[13.9, y0 + 0.5, z + room.h + 1.9]} r={0.16} h={0.04} color={PAL.charcoal} />
+      {/* the bedroom's flat roof, with a slim metal coping */}
+      <Box at={[-WALL, ya, BED_CEIL]} size={[LOFT_X + WALL, yb - ya, SLAB]} color={conc} top={shade(conc, 0.12)} />
+      <Box at={[-WALL - 0.03, ya - 0.03, BED_CEIL + SLAB]} size={[LOFT_X + WALL + 0.03, yb - ya + 0.06, 0.1]} color={PAL.charcoal} top={snow ? "#E9EDF2" : shade(PAL.charcoal, 0.25)} />
+      {/* an aerial on it, held by guy wires, with a warning light at night */}
+      <Cyl at={mast} r={0.05} h={1.75} color={PAL.charcoal} />
+      <Cyl at={[mast[0], mast[1], mast[2] + 1.25]} r={0.14} h={0.03} color={PAL.charcoal} />
       {(() => {
-        const top = iso([13.9, y0 + 0.5, z + room.h + 1.9]);
-        const ends: P3[] = [[room.x + 0.15, room.y + 0.15, z + room.h + 0.08], [room.x + room.w - 0.1, front - 0.1, z + room.h + 0.08], [room.x + 0.4, front - 0.1, z + room.h + 0.08]];
+        const top = iso([mast[0], mast[1], mast[2] + 1.25]);
+        const ends: P3[] = [[mast[0] - 0.65, mast[1], mast[2]], [mast[0] + 0.75, mast[1], mast[2]]];
         return ends.map((e, i) => {
           const [ex, ey] = iso(e);
-          return <line key={i} x1={top[0]} y1={top[1]} x2={ex} y2={ey} stroke={PAL.charcoal} strokeWidth={0.012} opacity={0.7} />;
+          return <line key={i} x1={top[0]} y1={top[1]} x2={ex} y2={ey} stroke={PAL.charcoal} strokeWidth={0.012} opacity={0.6} />;
         });
       })()}
-      {lit && <Beacon at={[13.9, y0 + 0.5, z + room.h + 2.75]} />}
-      {/* stepping stones from the deck to the door */}
-      <Box at={[13.4, -7.95, z]} size={[0.5, 0.5, 0.04]} color={shade(conc, 0.1)} />
-      <Box at={[13.3, -7.25, z]} size={[0.5, 0.5, 0.04]} color={shade(conc, 0.1)} />
-      {/* the deck, raised a little off the roof */}
-      <Box at={[W + 0.2, -7.95, z]} size={[2.95, 2.8, 0.1]} color={shade(deck, -0.12)} top={deck} />
-      <Planks x0={W + 0.2} x1={W + 3.15} y0={-7.95} y1={-5.15} z={dz + 0.001} color={deck} width={0.3} />
-      {amb.sky === "snow" && <SnowCover x0={W + 0.2} x1={W + 3.15} y0={-7.95} y1={-5.15} z={dz + 0.003} seed={9} amount={0.74} />}
-      {lit && (
-        <g className="soft" transform={planeMatrix("z", [W + 0.2, -7.95, dz + 0.004])}>
-          <ellipse cx={1.9} cy={1.3} rx={2.4} ry={1.9} fill="url(#candle-glow)" opacity={0.7} />
-        </g>
-      )}
-      <Table at={[10.75, -7.05, dz]} size={[1.0, 0.72]} h={0.42} color={PAL.lightOak} />
-      <Cyl at={[11.05, -6.75, dz + 0.42]} r={0.1} h={0.13} color={PAL.charcoal} />
-      <Cyl at={[11.4, -6.55, dz + 0.42]} r={0.05} h={0.07} color="#E7E1D6" />
-      <Cyl at={[11.5, -6.8, dz + 0.42]} r={0.05} h={0.07} color="#E7E1D6" />
-      <Cushion at={[10.6, -6.15, dz]} size={[0.72, 0.72, 0.15]} color={PAL.indigo2} tuft />
-      <Cushion at={[12.0, -7.05, dz]} size={[0.72, 0.72, 0.15]} color={PAL.terracotta} tuft />
-      <FloorShadow at={[13.85, -6.9, z]} size={[0.6, 0.6]} h={1.6} />
-      <Plant at={[14.15, -6.6, z]} scale={1.3} pot="#8D5B46" kind="maple" />
-      <Plant at={[14.3, -5.55, z]} scale={0.7} pot={PAL.charcoal} kind="fern" />
-      {strands.map((st, i) => (
-        <g key={i}>
-          <path d={st.d} fill="none" style={{ stroke: PAL.charcoal, strokeWidth: 0.012, opacity: 0.6 }} />
-          {st.pts.map(([px, py], k) => (
-            <g key={k}>
-              {lit && <circle cx={px} cy={py + 0.06} r={0.22} fill="url(#candle-glow)" className="soft" />}
-              <circle cx={px} cy={py + 0.06} r={0.045} fill={lit ? "#FFE2A0" : "#E8E2D4"} className="soft" />
-            </g>
-          ))}
-        </g>
-      ))}
-      <GlassRail from={[x1, y0, z]} len={-UD - y0} axis="y" />
-      <GlassRail from={[W + 0.05, -UD + 0.02, z]} len={x1 - W - 0.05} axis="x" />
+      {paint.lights > 0.2 && <Beacon at={[mast[0], mast[1], mast[2] + 1.8]} />}
+      {/* the study's roof: its cut face, its sloping top and the end of the eave */}
+      <Face fill={conc} points={[[xs, yb, zb(xs)], [xe, yb, zb(xe)], [xe, yb, zt(xe)], [xs, yb, zt(xs)]]} />
+      <Face fill={snow ? "#E9EDF2" : shade(conc, 0.12)} points={[[xs, ya, zt(xs)], [xe, ya, zt(xe)], [xe, yb, zt(xe)], [xs, yb, zt(xs)]]} />
+      <Face fill={shade(conc, -0.12)} points={[[xe, ya, zb(xe)], [xe, yb, zb(xe)], [xe, yb, zt(xe)], [xe, ya, zt(xe)]]} />
+      {/* a dark metal fascia along the top edge */}
+      <Face fill={PAL.charcoal} points={[[xs, yb, zt(xs) - 0.08], [xe, yb, zt(xe) - 0.08], [xe, yb, zt(xe)], [xs, yb, zt(xs)]]} />
     </g>
   );
 }
@@ -705,42 +617,18 @@ function Beacon({ at }: { at: P3 }) {
   return <circle className="beacon" cx={x} cy={y} r={0.1} fill="#FF5A4E" />;
 }
 
-/**
- * The top storey's shell: the slab it stands on (also the roof over the floor below), and its back
- * and left walls. Drawn before the top rooms.
- */
-export function TopShell() {
-  const conc = PAL.concrete;
-  return (
-    <g>
-      <Box at={[-WALL, TY - WALL, CEIL]} size={[TOWER.x1 + WALL, -UD - TY + WALL, SLAB]} color={conc} top={shade(conc, 0.1)} />
-      <Box at={[-WALL, TY - WALL, TZ]} size={[W + WALL, WALL, TCEIL - TZ]} color={PAL.white} />
-      <Box at={[-WALL, TY, TZ]} size={[WALL, -UD - TY, TCEIL - TZ]} color={PAL.white} />
-    </g>
-  );
-}
-
-/**
- * The building behind the upper floor, under the top storey: its face is the back wall of the
- * balcony (with a frosted window onto the stair hall) and of the sky terrace.
- */
+/** The wall at the back of the sky terrace: board-marked concrete with a coping, lower than the study. */
 export function BackVolume({ amb }: { amb: Ambience }) {
-  const paint = skyPaint(amb.phase, amb.sky);
   const conc = shade(PAL.concrete, 0.06);
-  const y = -UD;
-  const h = CEIL - UZ;
+  const h = TERRACE_TOP - UZ;
+  const w = TOWER.x1 - W;
   return (
     <g>
-      <Face fill={conc} points={[[-WALL, y, UZ], [LOFT_X, y, UZ], [LOFT_X, y, CEIL], [-WALL, y, CEIL]]} />
-      <Decal plane="y" at={[-WALL, y + 0.005, CEIL]} size={[LOFT_X + WALL, h]}>
-        <BoardForm w={LOFT_X + WALL} h={h} />
-        <HallWindow x={2.2} y={0.55} w={2.2} h={1.55} lights={paint.lights} />
+      <Box at={[W, -UD - WALL, UZ]} size={[w, WALL, h]} color={conc} />
+      <Decal plane="y" at={[W, -UD + 0.002, TERRACE_TOP]} size={[w, h]}>
+        <BoardForm w={w} h={h} />
       </Decal>
-      <Face fill={conc} points={[[W, y, UZ], [TOWER.x1, y, UZ], [TOWER.x1, y, CEIL], [W, y, CEIL]]} />
-      <Decal plane="y" at={[W, y + 0.005, CEIL]} size={[TOWER.x1 - W, h]}>
-        <BoardForm w={TOWER.x1 - W} h={h} />
-        <HallWindow x={1.3} y={0.55} w={2.4} h={1.2} lights={paint.lights * 0.7} />
-      </Decal>
+      <Box at={[W, -UD - WALL - 0.04, TERRACE_TOP]} size={[w + 0.04, WALL + 0.12, 0.1]} color={PAL.charcoal} top={amb.sky === "snow" ? "#E9EDF2" : shade(PAL.charcoal, 0.25)} />
     </g>
   );
 }
@@ -759,31 +647,18 @@ function BoardForm({ w, h }: { w: number; h: number }) {
   );
 }
 
-/** A frosted window onto a lit stair hall, in a thin dark frame. */
-function HallWindow({ x, y, w, h, lights }: { x: number; y: number; w: number; h: number; lights: number }) {
-  const tint = useTint();
-  return (
-    <g>
-      <rect x={x - 0.06} y={y - 0.06} width={w + 0.12} height={h + 0.12} fill={tint(PAL.charcoal)} />
-      <rect x={x} y={y} width={w} height={h} fill={tint("#C9D3D8")} />
-      <rect x={x} y={y} width={w} height={h} fill="#FFE2A8" opacity={lights * 0.65} className="decal-shape" />
-      <rect x={x + w / 2 - 0.025} y={y} width={0.05} height={h} fill={tint(PAL.charcoal)} />
-      <path className="decal-shape" d={`M${x + 0.15},${y + h} L${x + 0.6},${y} L${x + 0.8},${y} L${x + 0.35},${y + h} Z`} fill="#fff" opacity={0.12} />
-      <rect x={x - 0.1} y={y + h + 0.06} width={w + 0.2} height={0.07} fill={tint(shade(PAL.concrete, 0.15))} />
-    </g>
-  );
-}
-
 /** Wall thickness and slabs where the flat is cut open, upstairs. Drawn before the upper rooms. */
 export function UpperShell() {
   const conc = PAL.concrete;
   return (
     <g>
-      {/* the slab the upper floor stands on, and the study's back wall */}
+      {/* the slab the upper floor stands on */}
       <Box at={[-WALL, -UD - WALL, GH]} size={[TOWER.x1 + WALL, UD + WALL, SLAB]} color={conc} top={shade(conc, 0.1)} />
-      <Box at={[LOFT_X, -UD - WALL, UZ]} size={[W - LOFT_X, WALL, CEIL - UZ]} color={PAL.white} />
-      {/* a corner column at the balcony's back, carrying the thermometer */}
-      <Box at={[-WALL, -UD, UZ]} size={[0.5, 0.2, CEIL - UZ]} color={PAL.concrete} />
+      {/* the bedroom's back and side walls */}
+      <Box at={[-WALL, -UD - WALL, UZ]} size={[LOFT_X + WALL, WALL, BED_CEIL - UZ]} color={PAL.white} />
+      <Box at={[-WALL, -UD, UZ]} size={[WALL, UD, BED_CEIL - UZ]} color={PAL.white} />
+      {/* the end of the study's tall back wall, standing above the terrace */}
+      <Face fill={shade(PAL.white, -0.08)} points={[[W, -UD - WALL, UZ], [W, -UD, UZ], [W, -UD, studyTop(W)], [W, -UD - WALL, studyTop(W)]]} />
     </g>
   );
 }
@@ -794,7 +669,15 @@ export function GroundShell() {
   return (
     <g>
       <Box at={[-WALL, 0, -SLAB]} size={[W + WALL, GD, SLAB]} color={conc} top={shade(conc, 0.1)} />
-      <Box at={[-WALL, 0, 0]} size={[WALL, GD, GH]} color={PAL.white} />
+      {/* the dining bay's slab, cantilevered out over the face of the tower, and its shadow there */}
+      <Decal plane="y" at={[-WALL, GD + 0.005, -SLAB]} size={[BAY.x1 + WALL + 0.6, 1.6]}>
+        <g className="decal-shape" fill="#1E1428">
+          <path d={`M0,0 H${BAY.x1 + WALL} L${BAY.x1 + WALL + 0.6},0.9 V1.6 H0 Z`} opacity={0.1} />
+          <path d={`M0,0 H${BAY.x1 + WALL} L${BAY.x1 + WALL + 0.35},0.5 H0 Z`} opacity={0.12} />
+        </g>
+      </Decal>
+      <Box at={[-WALL, GD, -SLAB]} size={[BAY.x1 + WALL, BAY.d, SLAB]} color={conc} top={shade(conc, 0.1)} />
+      <Box at={[-WALL, 0, 0]} size={[WALL, GD + BAY.d, GH]} color={PAL.white} />
       <Box at={[KITCHEN_X - 0.05, 0, GH - 0.3]} size={[0.1, 0.06, 0.3]} color={PAL.white} />
     </g>
   );

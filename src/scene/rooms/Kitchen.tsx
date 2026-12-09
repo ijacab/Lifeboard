@@ -2,9 +2,9 @@ import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { iso, type P3 } from "../../iso/projection";
 import { shade } from "../../data/color";
-import { Chair, CornerShade, Cyl, FloorShadow, Frustum, Plant, Table } from "../furniture";
+import { Chair, CornerShade, Cyl, FloorShadow, Frustum, Plant, Rug, Table } from "../furniture";
 import { Grain, Texture } from "../detail";
-import { GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
+import { BAY, GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
 import { RoomLight } from "../light";
 import { Pendant } from "../lamps";
 import { WindowView } from "../WindowView";
@@ -13,16 +13,19 @@ import type { RoomProps } from "../types";
 const room = ROOMS.find((r) => r.id === "kitchen")!;
 const X1 = KITCHEN_X;
 const TOP = 1.42; // worktop height
+/** The front of the glass bay, and how far the dining set moved out into it. */
+const BY = GD + BAY.d;
+const DY = 2.2;
 
 /** Large pale stone floor tiles, drawn as a grid of joints over the floor face. */
 function FloorTiles() {
   const tint = useTint();
   const lines = [];
   const n = 0.9;
-  for (let u = n; u < X1; u += n) lines.push(<line key={`u${u}`} x1={u} y1={0} x2={u} y2={GD} />);
-  for (let v = n; v < GD; v += n) lines.push(<line key={`v${v}`} x1={0} y1={v} x2={X1} y2={v} />);
+  for (let u = n; u < X1; u += n) lines.push(<line key={`u${u}`} x1={u} y1={0} x2={u} y2={u < BAY.x1 ? BY : GD} />);
+  for (let v = n; v < BY; v += n) lines.push(<line key={`v${v}`} x1={0} y1={v} x2={v < GD ? X1 : BAY.x1} y2={v} />);
   return (
-    <Decal plane="z" at={[0, 0, 0.002]} size={[X1, GD]}>
+    <Decal plane="z" at={[0, 0, 0.002]} size={[X1, BY]}>
       <g className="decal-shape" stroke={tint("#9F978E")} strokeWidth={0.025} opacity={0.6}>
         {lines}
       </g>
@@ -249,15 +252,15 @@ function Curtain() {
   const tint = useTint();
   return (
     <g>
-      <Box at={[0, 4.85, 0.05]} size={[0.16, 0.55, 3.95]} color={PAL.linen} soft />
-      <Decal plane="x" at={[0.16, 5.4, 4.0]} size={[0.55, 3.95]}>
+      <Box at={[0, BY - 0.6, 0.05]} size={[0.16, 0.55, 3.95]} color={PAL.linen} soft />
+      <Decal plane="x" at={[0.16, BY - 0.05, 4.0]} size={[0.55, 3.95]}>
         <g className="decal-shape" stroke={tint(shade(PAL.linen, -0.18))} strokeWidth={0.02}>
           {[0.12, 0.24, 0.36, 0.46].map((u) => (
             <line key={u} x1={u} y1={0.1} x2={u + 0.02} y2={3.9} />
           ))}
         </g>
       </Decal>
-      <Box at={[0, 0.3, 4.0]} size={[0.1, GD - 0.4, 0.05]} color={PAL.charcoal} />
+      <Box at={[0, 0.3, 4.0]} size={[0.1, BY - 0.35, 0.05]} color={PAL.charcoal} />
     </g>
   );
 }
@@ -265,11 +268,38 @@ function Curtain() {
 function Bench() {
   return (
     <g>
-      <Box at={[1.0, 3.9, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
-      <Box at={[1.1, 4.05, 0.22]} size={[1.6, 0.08, 0.07]} color={shade(PAL.lightOak, -0.15)} />
-      <Box at={[2.7, 3.9, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
-      <Box at={[0.9, 3.85, 0.72]} size={[2.0, 0.5, 0.1]} color={PAL.lightOak} />
-      <Texture plane="z" at={[0.9, 3.85, 0.821]} size={[2.0, 0.5]} pattern="slats" opacity={0.25} />
+      <Box at={[1.0, 3.9 + DY, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[1.1, 4.05 + DY, 0.22]} size={[1.6, 0.08, 0.07]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[2.7, 3.9 + DY, 0]} size={[0.1, 0.4, 0.72]} color={shade(PAL.lightOak, -0.15)} />
+      <Box at={[0.9, 3.85 + DY, 0.72]} size={[2.0, 0.5, 0.1]} color={PAL.lightOak} />
+      <Texture plane="z" at={[0.9, 3.85 + DY, 0.821]} size={[2.0, 0.5]} pattern="slats" opacity={0.25} />
+    </g>
+  );
+}
+
+/**
+ * The glass of the dining bay, in front of the table: faint panes on its front and side, and the
+ * slim charcoal frame round them. Only the frame's edges are drawn across the room, so the table
+ * still reads through it.
+ */
+function BayGlass() {
+  const x = BAY.x1;
+  const c = PAL.charcoal;
+  const f = 0.07;
+  return (
+    <g>
+      <Face raw fill="#CFE3EA" points={[[0, BY, 0], [x, BY, 0], [x, BY, GH], [0, BY, GH]]} opacity={0.07} className="soft" />
+      <Face raw fill="#CFE3EA" points={[[x, GD, 0], [x, BY, 0], [x, BY, GH], [x, GD, GH]]} opacity={0.07} className="soft" />
+      {/* a reflection streak on each pane */}
+      <Face raw fill="#FFFFFF" points={[[0.7, BY, 0.4], [1.2, BY, 0.4], [2.2, BY, GH - 0.4], [1.7, BY, GH - 0.4]]} opacity={0.07} className="soft" />
+      <Face raw fill="#FFFFFF" points={[[x, GD + 0.35, 0.6], [x, GD + 0.6, 0.6], [x, GD + 1.2, GH - 0.6], [x, GD + 0.95, GH - 0.6]]} opacity={0.06} className="soft" />
+      {/* sills, heads, the corner post and one mullion */}
+      <Box at={[0, BY - f, 0]} size={[x, f, 0.12]} color={c} />
+      <Box at={[x - f, GD, 0]} size={[f, BAY.d, 0.12]} color={c} />
+      <Box at={[1.75, BY - f, 0.12]} size={[0.05, f, GH - 0.24]} color={c} />
+      <Box at={[x - f, BY - f, 0]} size={[f, f, GH]} color={c} />
+      <Box at={[0, BY - f, GH - 0.12]} size={[x, f, 0.12]} color={c} />
+      <Box at={[x - f, GD, GH - 0.12]} size={[f, BAY.d - f, 0.12]} color={c} />
     </g>
   );
 }
@@ -278,15 +308,16 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
   return (
     <RoomLight env={env} center={[2.6, 2.75, 1.5]}>
       <g className="room" data-room="kitchen">
-        <Face fill="#D9D3CB" points={[[0, 0, 0], [X1, 0, 0], [X1, GD, 0], [0, GD, 0]]} />
+        <Face fill="#D9D3CB" points={[[0, 0, 0], [X1, 0, 0], [X1, GD, 0], [BAY.x1, GD, 0], [BAY.x1, BY, 0], [0, BY, 0]]} />
         <FloorTiles />
-        <SunPatch win={{ plane: "x", at: 0, from: 0.3, to: GD - 0.15, z0: 0.25, z1: GH - 0.2, panes: 3 }} floor={{ z: 0, x0: 0, x1: X1, y0: 0, y1: GD }} />
-        {/* the window wall onto the city */}
-        <Face fill={PAL.white} points={[[0, 0, 0], [0, GD, 0], [0, GD, GH], [0, 0, GH]]} />
-        <Decal plane="x" at={[0, GD - 0.15, GH - 0.2]} size={[GD - 0.45, GH - 0.45]}>
-          <WindowView amb={amb} w={GD - 0.45} h={GH - 0.45} panes={[3, 1]} />
+        <SunPatch win={{ plane: "x", at: 0, from: 0.3, to: GD - 0.1, z0: 0.25, z1: GH - 0.2, panes: 3 }} floor={{ z: 0, x0: 0, x1: X1, y0: 0, y1: GD }} />
+        <SunPatch win={{ plane: "x", at: 0, from: GD - 0.1, to: BY - 0.15, z0: 0.25, z1: GH - 0.2 }} floor={{ z: 0, x0: 0, x1: BAY.x1, y0: GD, y1: BY }} />
+        {/* the window wall onto the city, carried on along the bay */}
+        <Face fill={PAL.white} points={[[0, 0, 0], [0, BY, 0], [0, BY, GH], [0, 0, GH]]} />
+        <Decal plane="x" at={[0, BY - 0.15, GH - 0.2]} size={[BY - 0.45, GH - 0.45]}>
+          <WindowView amb={amb} w={BY - 0.45} h={GH - 0.45} panes={[4, 1]} />
         </Decal>
-        <Box at={[0, 0.3, 0]} size={[0.16, GD - 0.45, 0.22]} color={shade(PAL.white, -0.04)} />
+        <Box at={[0, 0.3, 0]} size={[0.16, BY - 0.45, 0.22]} color={shade(PAL.white, -0.04)} />
         {/* back wall */}
         <Face fill={PAL.white} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, GH], [0, 0, GH]]} />
         <CornerShade x0={0} x1={X1} y0={0} y1={GD} z={0} h={GH} />
@@ -296,24 +327,27 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         <Fridge />
         <FridgeCalendar {...glance.todayLabel} />
 
-        <FloorShadow at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} />
-        <FloorShadow at={[0.95, 1.5, 0]} size={[1.9, 0.75]} h={1.0} />
-        <FloorShadow at={[0.9, 3.85, 0]} size={[2.0, 0.5]} h={0.8} />
-        <Chair at={[1.0, 1.55, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
-        <Chair at={[2.0, 1.55, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
-        <Table at={[0.9, 2.4, 0]} size={[2.0, 1.2]} h={1.45} color={PAL.lightOak} />
-        <Decal plane="z" at={[0.9, 2.4, 1.451]} size={[2.0, 1.2]}>
+        {/* a long runner down the galley, between the counter and the table */}
+        <Rug at={[0.55, 1.35, 0]} size={[3.9, 1.25]} color="#C9B79A" stripe={PAL.indigo2} />
+        <FloorShadow at={[0.9, 2.4 + DY, 0]} size={[2.0, 1.2]} h={1.45} />
+        <FloorShadow at={[0.95, 1.5 + DY, 0]} size={[1.9, 0.75]} h={1.0} />
+        <FloorShadow at={[0.9, 3.85 + DY, 0]} size={[2.0, 0.5]} h={0.8} />
+        <Chair at={[1.0, 1.55 + DY, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
+        <Chair at={[2.0, 1.55 + DY, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
+        <Table at={[0.9, 2.4 + DY, 0]} size={[2.0, 1.2]} h={1.45} color={PAL.lightOak} />
+        <Decal plane="z" at={[0.9, 2.4 + DY, 1.451]} size={[2.0, 1.2]}>
           <Grain w={2.0} h={1.2} color={PAL.lightOak} seed={5} density={0.08} />
         </Decal>
-        <Cyl at={[1.5, 2.9, 1.45]} r={0.17} h={0.1} color="#EDE6DA" />
-        <Cyl at={[2.35, 2.95, 1.45]} r={0.08} h={0.3} color={PAL.charcoal} />
-        <Plant at={[2.35, 2.95, 1.75]} scale={0.25} leaf={PAL.matcha} />
+        <Cyl at={[1.5, 2.9 + DY, 1.45]} r={0.17} h={0.1} color="#EDE6DA" />
+        <Cyl at={[2.35, 2.95 + DY, 1.45]} r={0.08} h={0.3} color={PAL.charcoal} />
+        <Plant at={[2.35, 2.95 + DY, 1.75]} scale={0.25} leaf={PAL.matcha} />
         <Bench />
         {cat}
 
         <Pendant bulb={room.lamp} lit={lit} ceiling={GH} color={PAL.washi} r={0.45} />
-        <FloorShadow at={[0.25, 4.6, 0]} size={[0.6, 0.6]} h={1.2} />
-        <Plant at={[0.55, 4.9, 0]} scale={1.05} pot={PAL.terracotta} kind="snake" />
+        <FloorShadow at={[0.15, BY - 0.75, 0]} size={[0.6, 0.6]} h={1.2} />
+        <Plant at={[0.45, BY - 0.45, 0]} scale={1.05} pot={PAL.terracotta} kind="snake" />
+        <BayGlass />
       </g>
     </RoomLight>
   );

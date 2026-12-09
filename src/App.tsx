@@ -19,7 +19,7 @@ import { NightSheet } from "./sheets/NightSheet";
 import { Glance } from "./Glance";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 
-const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "nook", "bedroom"];
+const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
 const KICKER: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Home", bedroom: "Night" };
 
@@ -42,7 +42,7 @@ export function App() {
   const amb = ambience(realNow, w, overrides);
   const glance = buildGlance(state, amb);
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
-  const autoFor = useCallback((room: RoomId) => (room === "nook" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
+  const autoFor = useCallback((room: RoomId) => (room === "attic" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
   const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
 
   // the hallway display
@@ -108,7 +108,7 @@ export function App() {
       case "kitchen":
         return `Kitchen: calendar${glance.nextEvent ? `, next ${glance.nextEvent.title} ${glance.nextEvent.when}` : ", nothing planned"}`;
       case "attic":
-        return `Balcony: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
+        return `Terrace: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
       case "hearth":
         return "Living room: settings and lamps";
       case "bedroom":
