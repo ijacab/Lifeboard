@@ -1,43 +1,124 @@
+import { forwardRef, useEffect, useRef, useState } from "react";
 import type { Glance as Facts } from "./scene/types";
+import { GLANCE_TASKS } from "./scene/glance";
+import { SKY_WORDS, type Sky } from "./data/weather";
+import { SkyIcon } from "./sheets/icons";
+
+/** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
+const LEAVE_MS = 900;
+
+interface Props {
+  time: string;
+  facts: Facts;
+  sky: Sky;
+  night: boolean;
+  onTick: (id: string) => void;
+  onCheer: () => void;
+  onMore: () => void;
+}
 
 /**
- * The hallway display's glance panel: the time, the date, the next plan, what's left to do and the
- * weather, large enough to read from a few steps away.
+ * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
+ * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export function Glance({ time, facts, sky }: { time: string; facts: Facts; sky: string }) {
-  const { todayLabel: d, nextEvent, openTasks, temp } = facts;
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, onTick, onCheer, onMore }, ref) {
+  const { todayLabel: d, nextEvent, tasks, temp } = facts;
+  const [leaving, setLeaving] = useState<Record<string, number>>({});
+  const timers = useRef(leaving);
+  timers.current = leaving;
+
+  // a ticked task is only marked done once its row has gone; whatever is still pending is done on the way out
+  useEffect(
+    () => () => {
+      for (const [id, t] of Object.entries(timers.current)) {
+        window.clearTimeout(t);
+        onTick(id);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const tick = (id: string) => {
+    const pending = leaving[id];
+    if (pending) {
+      window.clearTimeout(pending);
+      setLeaving(({ [id]: _, ...rest }) => rest);
+      return;
+    }
+    onCheer();
+    const t = window.setTimeout(() => {
+      setLeaving(({ [id]: _, ...rest }) => rest);
+      onTick(id);
+    }, LEAVE_MS);
+    setLeaving((l) => ({ ...l, [id]: t }));
+  };
+
+  // "1 more" would take the same room as the task itself, so show it instead
+  const shown = tasks.length === GLANCE_TASKS + 1 ? tasks : tasks.slice(0, GLANCE_TASKS);
+  const more = tasks.length - shown.length;
+  const month = d.month.charAt(0) + d.month.slice(1).toLowerCase();
+
   return (
-    <section className="glance" aria-label="At a glance">
-      <p className="glance-time">
-        <time>{time}</time>
-      </p>
-      <p className="glance-date">
-        {d.weekday}, {d.day} {d.month.charAt(0) + d.month.slice(1).toLowerCase()}
-      </p>
-      <ul className="glance-facts">
-        <li>
-          <span className="glance-label">Next</span>
-          {nextEvent ? (
-            <span>
-              {nextEvent.title} <em>{nextEvent.when}</em>
-            </span>
-          ) : (
-            <span>Nothing planned</span>
-          )}
-        </li>
-        <li>
-          <span className="glance-label">To do</span>
-          <span>{openTasks === 0 ? "All done" : `${openTasks} ${openTasks === 1 ? "thing" : "things"}`}</span>
-        </li>
+    <section ref={ref} className="glance" aria-label="At a glance">
+      <div className="glance-head">
+        <p className="glance-time">
+          <time>{time}</time>
+        </p>
+        <p className="glance-date">
+          {d.weekday}, {d.day} {month}
+        </p>
         {temp && (
-          <li>
-            <span className="glance-label">Outside</span>
-            <span>
-              {temp} · {sky.toLowerCase()}
-            </span>
-          </li>
+          <p className="glance-weather">
+            <SkyIcon sky={sky} size={30} night={night} />
+            <span className="glance-temp">{temp}</span>
+            <span className="glance-sky">{SKY_WORDS[sky]}</span>
+          </p>
         )}
-      </ul>
+        <div className="glance-next">
+          <p className="glance-label">Next</p>
+          {nextEvent ? (
+            <p className="glance-event">
+              <span className="glance-event-title">{nextEvent.title}</span>
+              <span className="glance-event-when">{nextEvent.when}</span>
+            </p>
+          ) : (
+            <p className="glance-event quiet">Nothing planned</p>
+          )}
+        </div>
+      </div>
+
+      <div className="glance-todo">
+        <p className="glance-label">
+          To do{tasks.length > 0 && <span className="glance-count">{tasks.length}</span>}
+        </p>
+        {shown.length === 0 ? (
+          <p className="glance-clear">
+            <span className="glance-clear-tick" aria-hidden="true" />
+            All done. Nice.
+          </p>
+        ) : (
+          <ul className="glance-tasks">
+            {shown.map((t) => {
+              const gone = t.id in leaving;
+              return (
+                <li key={t.id} className={gone ? "is-leaving" : undefined}>
+                  <button type="button" className="glance-tick" role="checkbox" aria-checked={gone} onClick={() => tick(t.id)}>
+                    <span className="tick-ring" aria-hidden="true" />
+                    <span className="glance-task-title">{t.title}</span>
+                  </button>
+                  {t.due && <span className={`glance-due ${t.tone}`}>{t.due}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {more > 0 && (
+          <button type="button" className="glance-more" onClick={onMore}>
+            {more} more in the study
+          </button>
+        )}
+      </div>
     </section>
   );
-}
+});

@@ -101,7 +101,7 @@ describe("overrides and the cat", () => {
     };
     const g = buildGlance(state, amb);
     expect(g.openTasks).toBe(1);
-    expect(g.nextEvent).toEqual({ when: "Today 15:30", title: "Dentist" });
+    expect(g.nextEvent).toEqual({ when: "Today · 15:30", title: "Dentist" });
     expect(g.clock).toEqual({ h: 14, m: 5 });
     expect(g.temp).toBeUndefined();
   });

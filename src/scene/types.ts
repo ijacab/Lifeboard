@@ -3,8 +3,19 @@ import type { Ambience } from "../data/environment";
 import type { LightEnv } from "./lighting";
 
 /** Facts the scene shows at a glance. */
+/** One open task as the glance panel and the pinboard show it. */
+export interface GlanceTask {
+  id: string;
+  title: string;
+  /** "Today", "Tomorrow", "Thu 12 Dec"…; missing when it has no date. */
+  due?: string;
+  tone: "overdue" | "today" | "soon" | "none";
+}
+
 export interface Glance {
   openTasks: number;
+  /** The open tasks most worth seeing, overdue first, then today, then by date, then undated. */
+  tasks: GlanceTask[];
   todayLabel: { month: string; day: string; weekday: string };
   nextEvent?: { when: string; title: string };
   temp?: string;

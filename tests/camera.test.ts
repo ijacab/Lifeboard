@@ -41,4 +41,19 @@ describe("projection", () => {
     const h = hull([[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]);
     expect(h).toHaveLength(4);
   });
+
+  it("frames the building beside a glance column and below a glance band", () => {
+    const side = visibleArea({ w: 1180, h: 820 }, false, { right: 393, bottom: 640 });
+    expect(side.x).toBeGreaterThan(393);
+    expect(side.x + side.w).toBe(1180);
+    const band = visibleArea({ w: 820, h: 1180 }, false, { right: 804, bottom: 376 });
+    expect(band.x).toBe(0);
+    expect(band.y).toBeGreaterThan(376);
+    expect(band.y + band.h).toBe(1180 - CHROME.bottom);
+  });
+
+  it("ignores the glance panel while a sheet is open", () => {
+    const vp = { w: 1180, h: 820 };
+    expect(visibleArea(vp, true, { right: 393, bottom: 640 })).toEqual(visibleArea(vp, true));
+  });
 });

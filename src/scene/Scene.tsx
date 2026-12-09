@@ -3,7 +3,7 @@ import type { Ambience } from "../data/environment";
 import type { RoomId, SheetRoom } from "../data/types";
 import { LightCtx } from "../iso/primitives";
 import { iso, pts2, type P3, type Rect } from "../iso/projection";
-import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Size } from "./camera";
+import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Reserve, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
 import { BackVolume, Backdrop, GroundShell, Rooftop, TowerBody, UpperShell } from "./Tower";
@@ -38,6 +38,8 @@ interface Props {
   onClose: () => void;
   onLamp: (room: RoomId) => void;
   onPet: () => void;
+  /** Space the glance panel takes, so the overview frames the building beside or below it. */
+  reserve?: Reserve | null;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -87,7 +89,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
 /** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
 const FLAT: Rect = { x: -6.7, y: -12.8, w: 24.4, h: 21.4 };
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const size = useSize(wrap);
@@ -96,12 +98,13 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   const target = useMemo(() => {
     if (!size) return null;
     if (!open) {
-      const frame = size.w / size.h < 0.9 ? FLAT : SCENE;
-      return fitView(frame, size, visibleArea(size, false), size.w < 600 ? 4 : 8);
+      // beside the glance panel the flat itself fills the space; the sky is already behind the panel
+      const frame = reserve || size.w / size.h < 0.9 ? FLAT : SCENE;
+      return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8);
     }
     const room = ROOMS.find((r) => r.id === open)!;
     return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, true), size.w < 600 ? 4 : 24);
-  }, [size, open]);
+  }, [size, open, reserve]);
 
   // Glide the viewBox to the target. Written straight to the DOM so the scene does not re-render each frame.
   useEffect(() => {

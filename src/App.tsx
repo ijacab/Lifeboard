@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppState, useDispatch } from "./data/store";
 import type { RoomId, SheetRoom } from "./data/types";
 import { lampOn } from "./data/reducer";
@@ -18,6 +18,7 @@ import { HearthSheet } from "./sheets/HearthSheet";
 import { NightSheet } from "./sheets/NightSheet";
 import { Glance } from "./Glance";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
+import type { Reserve } from "./scene/camera";
 
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
@@ -27,6 +28,45 @@ const SHEET_TITLE: Record<SheetRoom, string> = { study: "To do", kitchen: "Calen
 function roomFromHash(): SheetRoom | null {
   const h = window.location.hash.slice(1) as SheetRoom;
   return SHEET_ROOMS.includes(h) ? h : null;
+}
+
+/** Tablets and up: big enough to keep the glance panel up beside the flat. */
+const ROOMY = "(min-width: 700px) and (min-height: 600px)";
+
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const m = matchMedia(query);
+    const update = () => setOn(m.matches);
+    update();
+    m.addEventListener("change", update);
+    return () => m.removeEventListener("change", update);
+  }, [query]);
+  return on;
+}
+
+/** Where an element ends, kept up to date as it changes size. */
+function useReserve(el: HTMLElement | null): Reserve | null {
+  const [r, setR] = useState<Reserve | null>(null);
+  useLayoutEffect(() => {
+    if (!el) return setR(null);
+    const measure = () => {
+      // measured without the kiosk drift, which only nudges it a few px
+      const right = el.offsetLeft + el.offsetWidth;
+      const bottom = el.offsetTop + el.offsetHeight;
+      setR((p) => (p && p.right === right && p.bottom === bottom ? p : { right, bottom }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [el]);
+  return r;
 }
 
 function typing(t: EventTarget | null): boolean {
@@ -59,6 +99,11 @@ export function App() {
   const swallow = useRef(false);
 
   const [open, setOpen] = useState<SheetRoom | null>(roomFromHash);
+  // the glance panel: always on the hallway display, and on any screen roomy enough to keep it beside the flat
+  const roomy = useMedia(ROOMY);
+  const showGlance = !open && (kiosk || roomy);
+  const [glanceEl, setGlanceEl] = useState<HTMLElement | null>(null);
+  const reserve = useReserve(showGlance ? glanceEl : null);
   const [happy, setHappy] = useState(false);
   const happyTimer = useRef<number | undefined>(undefined);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -80,6 +125,8 @@ export function App() {
     window.clearTimeout(happyTimer.current);
     happyTimer.current = window.setTimeout(() => setHappy(false), 2600);
   }, []);
+
+  const tickTask = useCallback((id: string) => dispatch({ type: "task/toggle", id, now: Date.now() }), [dispatch]);
 
   useEffect(() => {
     const onHash = () => setOpen(roomFromHash());
@@ -124,12 +171,13 @@ export function App() {
 
   return (
     <div
-      className={`app${open ? " has-sheet" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
+      className={`app${open ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
       style={{
         ["--sky-top" as string]: paint.top,
         ["--sky-bottom" as string]: paint.bottom,
         ["--dx" as string]: `${drift.x}px`,
         ["--dy" as string]: `${drift.y}px`,
+        ["--stage-left" as string]: `${showGlance && reserve ? reserve.right + 8 : 0}px`,
       }}
       onPointerDownCapture={() => {
         swallow.current = sleeping.current;
@@ -155,9 +203,21 @@ export function App() {
         onClose={close}
         onLamp={toggleLamp}
         onPet={cheer}
+        reserve={showGlance ? reserve : null}
       />
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
-      {kiosk && !open && <Glance time={time} facts={glance} sky={SKY_WORDS[amb.sky]} />}
+      {showGlance && (
+        <Glance
+          ref={setGlanceEl}
+          time={time}
+          facts={glance}
+          sky={amb.sky}
+          night={nightish && amb.phase !== "dawn"}
+          onTick={tickTask}
+          onCheer={cheer}
+          onMore={() => openRoom("study")}
+        />
+      )}
 
       <header className="topbar">
         <p className="brand">

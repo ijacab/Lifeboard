@@ -1,9 +1,33 @@
 import type { Ambience } from "../data/environment";
-import type { AppState } from "../data/types";
+import type { AppState, Task } from "../data/types";
 import { dayKey, formatTime, relativeDay } from "../data/dates";
 import { nextEvent } from "../data/calendarSource";
 import { toUnit } from "../data/weather";
-import type { Glance } from "./types";
+import type { Glance, GlanceTask } from "./types";
+
+/** How many tasks the glance panel lists before it says "+N more". */
+export const GLANCE_TASKS = 5;
+
+/**
+ * The open tasks in the order they matter: overdue (oldest first), due today, coming up (soonest
+ * first), then the undated ones. Ties keep the order they were added in.
+ */
+export function rankTasks(tasks: Task[], now: Date): GlanceTask[] {
+  const today = dayKey(now);
+  const rank = (t: Task) => (!t.due ? 3 : t.due < today ? 0 : t.due === today ? 1 : 2);
+  return tasks
+    .filter((t) => !t.done)
+    .sort((a, b) => rank(a) - rank(b) || (a.due && b.due && a.due !== b.due ? (a.due < b.due ? -1 : 1) : a.createdAt - b.createdAt))
+    .map((t) => {
+      const r = rank(t);
+      return {
+        id: t.id,
+        title: t.title,
+        due: t.due ? (r === 0 ? "Overdue" : relativeDay(t.due, now)) : undefined,
+        tone: (["overdue", "today", "soon", "none"] as const)[r],
+      };
+    });
+}
 
 /** Facts for the scene's props: the wall calendar, chalkboard, corkboard, thermometer and clock. */
 export function buildGlance(state: AppState, amb: Ambience): Glance {
@@ -14,10 +38,12 @@ export function buildGlance(state: AppState, amb: Ambience): Glance {
   let when = "";
   if (next) {
     const day = relativeDay(next.date, now);
-    when = next.start ? `${day} ${formatTime(next.start, clock)}` : day;
+    when = next.start ? `${day} · ${formatTime(next.start, clock)}` : day;
   }
+  const ranked = rankTasks(state.tasks, now);
   return {
-    openTasks: state.tasks.filter((t) => !t.done).length,
+    openTasks: ranked.length,
+    tasks: ranked,
     todayLabel: {
       month: now.toLocaleDateString(undefined, { month: "short" }).toUpperCase(),
       day: String(now.getDate()),

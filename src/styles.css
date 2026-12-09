@@ -1413,23 +1413,57 @@ kbd {
   pointer-events: none;
 }
 
-.glance {
-  position: absolute;
-  top: 22px;
-  left: 26px;
-  max-width: min(34vw, 420px);
-  color: #fbf7ef;
-  text-shadow: 0 1px 8px rgba(10, 12, 30, 0.45);
-  pointer-events: none;
+/* the glance panel: a paper card over the sky, the building framed beside it (or below, on a tall screen) */
+.has-glance .topbar {
+  display: none;
 }
 
-/* a soft, cheap shade behind the text so clouds and the moon don't fight it */
-.glance::before {
-  content: "";
+.glance {
+  --card: rgba(251, 247, 239, 0.93);
+  --card-ink: var(--ink);
+  --card-soft: var(--ink-soft);
+  --card-well: rgba(234, 224, 207, 0.75);
+  --card-rule: rgba(46, 34, 48, 0.08);
   position: absolute;
-  inset: -60px -90px -60px -60px;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgba(12, 14, 34, 0.38), rgba(12, 14, 34, 0));
+  top: 16px;
+  left: 16px;
+  width: clamp(310px, 32vw, 400px);
+  max-height: calc(100% - 32px);
+  overflow: hidden auto;
+  padding: 22px 22px 16px;
+  border-radius: 26px;
+  background: var(--card);
+  color: var(--card-ink);
+  box-shadow:
+    0 18px 50px rgba(20, 14, 40, 0.2),
+    0 2px 6px rgba(20, 14, 40, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
+  scrollbar-width: none;
+}
+
+/* after dark a pale card would glare in a dim hallway; it turns to dusk instead */
+.is-dark .glance {
+  --card: rgba(30, 28, 50, 0.8);
+  --card-ink: #f3ecdf;
+  --card-soft: #b9b0c4;
+  --card-well: rgba(255, 255, 255, 0.07);
+  --card-rule: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* no blur on slow screens: a nearly solid card instead */
+.low-power .glance {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  --card: rgba(251, 247, 239, 0.96);
+}
+
+.low-power.is-dark .glance {
+  --card: rgba(30, 28, 50, 0.94);
 }
 
 .glance p {
@@ -1437,50 +1471,325 @@ kbd {
 }
 
 .glance-time {
-  font-size: clamp(3rem, 7.5vw, 5.5rem);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  font-size: clamp(3.2rem, 6.2vw, 4.75rem);
+  font-weight: 650;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
 .glance-date {
-  margin-top: 6px !important;
-  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
-  opacity: 0.9;
+  margin-top: 8px !important;
+  font-size: 1.12rem;
+  font-weight: 550;
+  color: var(--card-soft);
 }
 
-.glance-facts {
-  list-style: none;
-  margin: 18px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-  font-size: clamp(1.1rem, 2.1vw, 1.55rem);
+.glance-weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px !important;
+  font-size: 1.05rem;
+  color: var(--card-soft);
 }
 
-.glance-facts li {
-  display: grid;
-  gap: 1px;
+.glance-weather svg {
+  flex: none;
+  margin-left: -2px;
 }
 
-.glance-facts em {
-  font-style: normal;
-  opacity: 0.8;
+.glance-temp {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--card-ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .glance-label {
-  font-size: 0.6em;
-  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.75;
+  color: var(--card-soft);
 }
 
-/* on a tall screen the panel sits over the sky above the flat */
+.glance-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--card-well);
+  color: var(--card-ink);
+  letter-spacing: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-next {
+  margin-top: 16px;
+  padding: 11px 14px 12px;
+  border-radius: 16px;
+  background: var(--card-well);
+}
+
+.glance-event {
+  display: grid;
+  margin-top: 3px !important;
+}
+
+.glance-event-title {
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.glance-event-when {
+  color: var(--card-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-event.quiet {
+  color: var(--card-soft);
+  font-size: 1.05rem;
+}
+
+.glance-todo {
+  margin-top: 20px;
+}
+
+.glance-tasks {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.glance-tasks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-height: 80px;
+  border-bottom: 1px solid var(--card-rule);
+}
+
+.glance-tasks li:last-child {
+  border-bottom: 0;
+}
+
+.glance-tick {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.04rem;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glance-tick:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.tick-ring {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--card-soft) 70%, transparent);
+  transition: background 0.18s, border-color 0.18s, transform 0.18s;
+}
+
+.tick-ring::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  width: 7px;
+  height: 13px;
+  border: solid #fff;
+  border-width: 0 2.75px 2.75px 0;
+  transform: rotate(45deg) scale(0.3);
+  opacity: 0;
+  transition: transform 0.18s, opacity 0.18s;
+}
+
+.glance-tick:active .tick-ring {
+  transform: scale(0.92);
+}
+
+.glance-tick[aria-checked="true"] .tick-ring {
+  background: #7f9e85;
+  border-color: #7f9e85;
+}
+
+.glance-tick[aria-checked="true"] .tick-ring::after {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+
+/* two lines at most, so a long task still reads without the row growing tall */
+.glance-task-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.25;
+  transition: color 0.2s;
+}
+
+.glance-tick[aria-checked="true"] .glance-task-title {
+  color: var(--card-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.glance-tasks li.is-leaving {
+  overflow: hidden;
+  animation: glance-leave 0.9s ease-in forwards;
+}
+
+@keyframes glance-leave {
+  0%,
+  50% {
+    opacity: 1;
+    max-height: 80px;
+  }
+  100% {
+    opacity: 0;
+    max-height: 0;
+    border-color: transparent;
+  }
+}
+
+.glance-due {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--card-well);
+  color: var(--card-soft);
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-due.overdue {
+  background: #f6d9d4;
+  color: #8a3d33;
+}
+
+.glance-due.today {
+  background: #ffe7b8;
+  color: #7a4f12;
+}
+
+.is-dark .glance-due.overdue {
+  background: rgba(232, 128, 112, 0.22);
+  color: #f3b3a8;
+}
+
+.is-dark .glance-due.today {
+  background: rgba(255, 200, 107, 0.2);
+  color: #ffd48a;
+}
+
+.glance-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--card-ink);
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.glance-more:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.glance-clear {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 6px;
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.glance-clear-tick {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #7f9e85;
+}
+
+.glance-clear-tick::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 5px;
+  width: 7px;
+  height: 13px;
+  border: solid #fff;
+  border-width: 0 2.75px 2.75px 0;
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glance-tasks li.is-leaving {
+    animation-duration: 0.01s;
+    animation-delay: 0.6s;
+  }
+}
+
+/* on a tall screen the panel is a band over the sky: the time and plans on the left, the list on the right */
 @media (max-aspect-ratio: 9/10) {
   .glance {
-    max-width: none;
-    right: 26px;
+    right: 16px;
+    width: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .glance-todo {
+    margin-top: 0;
+  }
+}
+
+@media (max-aspect-ratio: 9/10) and (max-width: 640px) {
+  .glance {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px 18px 10px;
+  }
+
+  .glance-time {
+    font-size: 3rem;
   }
 }
 
@@ -1536,4 +1845,11 @@ kbd {
 
 .low-power .room-nav {
   background: rgba(251, 247, 239, 0.95);
+}
+
+/* beside the glance panel, the room buttons sit under the building rather than under the whole screen */
+@media (min-aspect-ratio: 9/10) {
+  .has-glance .room-nav {
+    left: calc(var(--stage-left, 0px) + (100% - var(--stage-left, 0px)) / 2);
+  }
 }

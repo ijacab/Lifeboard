@@ -52,9 +52,21 @@ export function ChevronIcon({ dir }: { dir: "left" | "right" }) {
 }
 
 /** Small weather pictures, drawn in the scene palette. */
-export function SkyIcon({ sky, size = 28 }: { sky: Sky; size?: number }) {
+/** A small weather picture. With `night`, the sun becomes a crescent moon. */
+export function SkyIcon({ sky, size = 28, night = false }: { sky: Sky; size?: number; night?: boolean }) {
   const cloud = <path d="M7 18h10a4 4 0 0 0 0-8 5 5 0 0 0-9.6-1.4A3.6 3.6 0 0 0 7 18z" fill="#E6DDE9" stroke="#5B6478" strokeWidth={1.4} />;
-  const sun = (cx: number, cy: number, r: number) => <circle cx={cx} cy={cy} r={r} fill="#FFC86B" stroke="#C98A3A" strokeWidth={1.2} />;
+  const sun = (cx: number, cy: number, r: number) =>
+    night ? (
+      <path
+        d={`M${cx + r * 0.35},${cy - r} A${r},${r} 0 1 0 ${cx + r},${cy + r * 0.35} A${r * 0.8},${r * 0.8} 0 0 1 ${cx + r * 0.35},${cy - r} Z`}
+        fill="#F3E6BE"
+        stroke="#B9A36A"
+        strokeWidth={1.2}
+        strokeLinejoin="round"
+      />
+    ) : (
+      <circle cx={cx} cy={cy} r={r} fill="#FFC86B" stroke="#C98A3A" strokeWidth={1.2} />
+    );
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       {sky === "clear" && sun(12, 12, 5.5)}

@@ -16,9 +16,29 @@ export function sheetSize(vp: Size): { side: "right" | "bottom"; size: number } 
 /** Room kept clear for the title chip at the top and the room buttons at the bottom. */
 export const CHROME = { top: 64, bottom: 72 };
 
-/** The part of the viewport, in px, that neither a sheet nor the chrome covers. */
-export function visibleArea(vp: Size, sheetOpen: boolean): Rect {
+/** Where the glance panel ends, in px: its right edge and its bottom edge. */
+export interface Reserve {
+  right: number;
+  bottom: number;
+}
+
+/** Gap kept between the glance panel and the building. */
+const RESERVE_GAP = 8;
+
+/**
+ * The part of the viewport, in px, that neither a sheet nor the chrome covers. With the glance
+ * panel up (`reserve`), the building goes beside it when it's a column and below it when it's a band.
+ */
+export function visibleArea(vp: Size, sheetOpen: boolean, reserve?: Reserve | null): Rect {
   const top = CHROME.top;
+  if (!sheetOpen && reserve) {
+    if (reserve.right < vp.w * 0.55) {
+      const x = reserve.right + RESERVE_GAP;
+      return { x, y: 16, w: Math.max(1, vp.w - x), h: Math.max(1, vp.h - 16 - CHROME.bottom) };
+    }
+    const y = reserve.bottom + RESERVE_GAP;
+    return { x: 0, y, w: vp.w, h: Math.max(1, vp.h - y - CHROME.bottom) };
+  }
   if (!sheetOpen) return { x: 0, y: top, w: vp.w, h: Math.max(1, vp.h - top - CHROME.bottom) };
   const s = sheetSize(vp);
   return s.side === "right"

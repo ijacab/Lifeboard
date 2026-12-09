@@ -9,7 +9,7 @@ import { BED_CEIL, CEIL, LOFT_X, PAL, ROOMS, UD, UZ, W, studyTop } from "../geom
 import { RoomLight } from "../light";
 import { DeskLamp } from "../lamps";
 import { LoungeChair } from "../Tower";
-import type { RoomProps } from "../types";
+import type { GlanceTask, RoomProps } from "../types";
 
 const room = ROOMS.find((r) => r.id === "study")!;
 const X0 = LOFT_X;
@@ -23,8 +23,14 @@ const clrTop = (x: number) => studyTop(x) - CLR.gap;
 
 const NOTE_COLORS = [PAL.honey, "#F2C6CF", PAL.cream, PAL.sage, "#BFD6E6", PAL.lilac];
 
-/** Pinboard: one paper note per open task (up to nine), and a card with the count. */
-function Pinboard({ open }: { open: number }) {
+/** The pin for a note: red when the task is overdue, honey when it's due today, otherwise quiet. */
+const PIN: Record<GlanceTask["tone"], string> = { overdue: "#D24B3E", today: "#E0A23A", soon: "#5B6E8C", none: "#8C8494" };
+
+/**
+ * Pinboard: one paper note per open task (up to nine) in the glance panel's order, each with a
+ * scribble as long as its title and a pin that says how urgent it is, and a card with the count.
+ */
+function Pinboard({ open, tasks }: { open: number; tasks: GlanceTask[] }) {
   const tint = useTint();
   const shown = Math.min(open, 9);
   return (
@@ -37,15 +43,20 @@ function Pinboard({ open }: { open: number }) {
         const cx = 0.13 + (i % 3) * 0.48;
         const cy = 0.12 + Math.floor(i / 3) * 0.44;
         const rot = ((i * 47) % 13) - 6;
+        const task = tasks[i];
+        // the scribble runs as far as the title would: a short task is one short line, a long one two
+        const len = Math.min(1, (task?.title.length ?? 12) / 24);
+        const l1 = 0.08 + 0.17 * Math.min(1, len * 1.8);
+        const l2 = len > 0.5 ? 0.06 + 0.19 * (len - 0.5) * 2 : 0;
         return (
-          <g key={i}>
+          <g key={task?.id ?? i}>
             <Paper x={cx} y={cy} w={0.38} h={0.34} color={NOTE_COLORS[i % NOTE_COLORS.length]} rot={rot} />
-            <g stroke={tint(PAL.plum)} strokeWidth={0.02} opacity={0.45} transform={`rotate(${rot} ${cx + 0.19} ${cy + 0.17})`}>
-              <line x1={cx + 0.06} y1={cy + 0.14} x2={cx + 0.31} y2={cy + 0.14} />
-              <line x1={cx + 0.06} y1={cy + 0.22} x2={cx + 0.25} y2={cy + 0.22} />
+            <g stroke={tint(PAL.plum)} strokeWidth={0.02} strokeLinecap="round" opacity={0.45} transform={`rotate(${rot} ${cx + 0.19} ${cy + 0.17})`}>
+              <line x1={cx + 0.06} y1={cy + 0.15} x2={cx + 0.06 + l1} y2={cy + 0.15} />
+              {l2 > 0 && <line x1={cx + 0.06} y1={cy + 0.23} x2={cx + 0.06 + l2} y2={cy + 0.23} />}
             </g>
             <circle cx={cx + 0.205} cy={cy + 0.06} r={0.03} fill="#000" opacity={0.18} className="decal-shape" />
-            <circle cx={cx + 0.19} cy={cy + 0.04} r={0.03} fill={tint(PAL.terracotta)} />
+            <circle cx={cx + 0.19} cy={cy + 0.04} r={0.03} fill={tint(PIN[task?.tone ?? "none"])} />
             <circle cx={cx + 0.18} cy={cy + 0.03} r={0.01} fill="#fff" opacity={0.6} className="decal-shape" />
           </g>
         );
@@ -275,7 +286,7 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
         <BackWall />
         <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
         <GlassDoors dark={amb.dark} />
-        <Pinboard open={glance.openTasks} />
+        <Pinboard open={glance.openTasks} tasks={glance.tasks} />
         <Bookcase />
 
         <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />
