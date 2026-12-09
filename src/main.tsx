@@ -6,6 +6,7 @@ import "@fontsource/kalam/700.css";
 import "./styles.css";
 import { App } from "./App";
 import { StoreProvider } from "./data/store";
+import { ToastProvider } from "./Toast";
 
 /**
  * Fonts load only when something uses them, so the scene's lettering would first appear in a
@@ -22,7 +23,9 @@ fontsReady().finally(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <StoreProvider>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </StoreProvider>
     </StrictMode>,
   ),

@@ -50,7 +50,8 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
     const text = await f.text();
     let ok = false;
     try {
-      ok = (JSON.parse(text) as { version?: number }).version === 1;
+      const v = (JSON.parse(text) as { version?: number }).version;
+      ok = v === 1 || v === 2;
     } catch {
       ok = false;
     }

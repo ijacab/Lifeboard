@@ -1877,3 +1877,78 @@ kbd {
     padding-right: 11px;
   }
 }
+
+/* ---------- toast: what just happened, and Undo ---------- */
+.toast-slot {
+  position: absolute;
+  left: calc(var(--stage-left, 0px) + (100% - var(--stage-left, 0px)) / 2);
+  bottom: 78px;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.has-sheet .toast-slot {
+  left: calc((100% - min(440px, max(380px, 42vw)) - 12px) / 2);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 6px 8px 6px 18px;
+  border-radius: 999px;
+  background: rgba(46, 34, 48, 0.94);
+  color: var(--paper);
+  font-weight: 550;
+  box-shadow: 0 8px 28px rgba(20, 14, 40, 0.3);
+  pointer-events: auto;
+  animation: toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.toast > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toast-undo {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 200, 107, 0.18);
+  color: var(--honey);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toast-undo:hover {
+  background: rgba(255, 200, 107, 0.28);
+}
+
+.toast-undo:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 759px) {
+  .toast-slot,
+  .has-sheet .toast-slot {
+    left: 50%;
+  }
+
+  .has-sheet .toast-slot {
+    bottom: calc(60% + 64px);
+  }
+}

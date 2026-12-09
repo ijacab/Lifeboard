@@ -3,6 +3,7 @@ import { newId, useAppState, useDispatch } from "../data/store";
 import type { Task } from "../data/types";
 import { addDays, dayKey, relativeDay } from "../data/dates";
 import { CalendarIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import { useTaskActions } from "../useTaskActions";
 
 /** Quick due-date chips: Today, Tomorrow, or any day from the date picker. Tapping the chosen chip clears it. */
 function DuePicker({ value, onChange, today, idPrefix }: { value: string; onChange: (v: string) => void; today: Date; idPrefix: string }) {
@@ -51,6 +52,7 @@ function DuePicker({ value, onChange, today, idPrefix }: { value: string; onChan
 
 function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onCompleted: () => void }) {
   const dispatch = useDispatch();
+  const { tick, remove } = useTaskActions();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState(task.due ?? "");
@@ -91,7 +93,7 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
           checked={task.done}
           onChange={() => {
             if (!task.done) onCompleted();
-            dispatch({ type: "task/toggle", id: task.id, now: Date.now() });
+            tick(task.id);
           }}
         />
         <span className="task-text">
@@ -112,7 +114,7 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
       >
         <PencilIcon />
       </button>
-      <button type="button" className="icon-btn small" aria-label={`Delete “${task.title}”`} onClick={() => dispatch({ type: "task/delete", id: task.id })}>
+      <button type="button" className="icon-btn small" aria-label={`Delete “${task.title}”`} onClick={() => remove(task.id)}>
         <TrashIcon />
       </button>
     </li>

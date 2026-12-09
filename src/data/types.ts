@@ -3,6 +3,14 @@ export type RoomId = "attic" | "study" | "kitchen" | "hearth" | "bedroom";
 /** Rooms that open a sheet: all of them. */
 export type SheetRoom = RoomId;
 
+/** How a task comes back once it's done. Weekly tasks may name weekdays (0 Sunday … 6 Saturday). */
+export interface Repeat {
+  kind: "daily" | "weekly" | "monthly";
+  /** Every 1, 2, 3… days, weeks or months. */
+  every: number;
+  days?: number[];
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -11,6 +19,35 @@ export interface Task {
   due?: string;
   createdAt: number;
   doneAt?: number;
+  repeat?: Repeat;
+  /** For a repeating task: when it was last done. */
+  lastDoneAt?: number;
+}
+
+export type Aisle = "produce" | "bakery" | "dairy" | "meat" | "pantry" | "frozen" | "drinks" | "household" | "other";
+
+export interface ShopItem {
+  id: string;
+  name: string;
+  /** As written: "2", "x12", "500 g". */
+  qty?: string;
+  aisle: Aisle;
+  /** In the trolley. */
+  got: boolean;
+  addedAt: number;
+}
+
+/** What's been bought before, for the "usuals". */
+export interface ShopHistory {
+  name: string;
+  count: number;
+  last: number;
+}
+
+/** Korean study: words marked by hand, and each reviewed word's Leitner box (1 to 5). */
+export interface KoreanProgress {
+  marks: Record<string, "known" | "learning">;
+  box: Record<string, number>;
 }
 
 export interface CalEvent {
@@ -40,6 +77,10 @@ export interface Settings {
   /** Quiet hours for the hallway display, "HH:MM". Dimmed from `dimFrom` until `dimTo`. */
   dimFrom: string;
   dimTo: string;
+  /** Voice commands, recognised on this device. */
+  voice: boolean;
+  /** The Korean word's meaning: shown, or hidden until tapped. */
+  koreanMeaning: "show" | "tap";
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */
@@ -49,9 +90,16 @@ export interface LampOverride {
 }
 
 export interface AppState {
-  version: 1;
+  version: 2;
   tasks: Task[];
   events: CalEvent[];
   settings: Settings;
   lamps: Partial<Record<RoomId, LampOverride>>;
+  shopping: ShopItem[];
+  shopHistory: ShopHistory[];
+  korean: KoreanProgress;
+  /** When the to-do list last became empty; unset while anything is left. */
+  clearSince?: number;
+  /** The days (YYYY-MM-DD) on which everything got done, newest last, for the streak. */
+  clearDays: string[];
 }

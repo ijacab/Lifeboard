@@ -26,13 +26,16 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
   const [leaving, setLeaving] = useState<Record<string, number>>({});
   const timers = useRef(leaving);
   timers.current = leaving;
+  // the latest handler, for ticks still pending when the card goes away
+  const latestTick = useRef(onTick);
+  latestTick.current = onTick;
 
   // a ticked task is only marked done once its row has gone; whatever is still pending is done on the way out
   useEffect(
     () => () => {
       for (const [id, t] of Object.entries(timers.current)) {
         window.clearTimeout(t);
-        onTick(id);
+        latestTick.current(id);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,7 +52,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
     onCheer();
     const t = window.setTimeout(() => {
       setLeaving(({ [id]: _, ...rest }) => rest);
-      onTick(id);
+      latestTick.current(id);
     }, LEAVE_MS);
     setLeaving((l) => ({ ...l, [id]: t }));
   };

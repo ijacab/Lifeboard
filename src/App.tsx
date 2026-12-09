@@ -17,6 +17,7 @@ import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
 import { NightSheet } from "./sheets/NightSheet";
 import { Glance } from "./Glance";
+import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
 
@@ -126,7 +127,7 @@ export function App() {
     happyTimer.current = window.setTimeout(() => setHappy(false), 2600);
   }, []);
 
-  const tickTask = useCallback((id: string) => dispatch({ type: "task/toggle", id, now: Date.now() }), [dispatch]);
+  const { tick: tickTask } = useTaskActions();
 
   useEffect(() => {
     const onHash = () => setOpen(roomFromHash());

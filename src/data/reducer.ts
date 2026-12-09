@@ -1,21 +1,41 @@
-import type { AppState, CalEvent, RoomId, Settings, Task } from "./types";
+import type { Aisle, AppState, CalEvent, Repeat, RoomId, Settings, ShopItem, Task } from "./types";
+import { dayKey } from "./dates";
+import { nextDue } from "./repeat";
+import { openNow } from "./tasks";
 
 export const STORAGE_KEY = "lifeboard:v1";
 
 export const initialState: AppState = {
-  version: 1,
+  version: 2,
   tasks: [],
   events: [],
-  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30" },
+  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show" },
   lamps: {},
+  shopping: [],
+  shopHistory: [],
+  korean: { marks: {}, box: {} },
+  clearDays: [],
 };
 
+/** How many past purchases are remembered for the usuals. */
+const HISTORY_CAP = 60;
+
 export type Action =
-  | { type: "task/add"; title: string; due?: string; now: number; id: string }
+  | { type: "task/add"; title: string; due?: string; repeat?: Repeat; now: number; id: string }
   | { type: "task/toggle"; id: string; now: number }
-  | { type: "task/edit"; id: string; title?: string; due?: string | null }
+  | { type: "task/edit"; id: string; title?: string; due?: string | null; repeat?: Repeat | null }
   | { type: "task/delete"; id: string }
   | { type: "task/clearDone" }
+  /** Put a task back exactly as it was (undo). */
+  | { type: "task/restore"; task: Task }
+  | { type: "shop/add"; id: string; name: string; qty?: string; aisle: Aisle; now: number }
+  | { type: "shop/toggle"; id: string }
+  | { type: "shop/edit"; id: string; name?: string; qty?: string | null; aisle?: Aisle }
+  | { type: "shop/delete"; id: string }
+  | { type: "shop/clearGot"; now: number }
+  | { type: "shop/restore"; item: ShopItem }
+  | { type: "korean/mark"; id: string; mark: "known" | "learning" | null }
+  | { type: "korean/review"; id: string; knew: boolean }
   | { type: "event/add"; event: CalEvent }
   | { type: "event/edit"; event: CalEvent }
   | { type: "event/delete"; id: string }
@@ -24,24 +44,63 @@ export type Action =
   | { type: "lamp/resetAll" }
   | { type: "state/replace"; state: AppState };
 
+/** Ticking a repeating task moves it on to its next day instead of finishing it. */
+function complete(t: Task, now: number): Task {
+  if (t.done || !t.repeat) return { ...t, done: !t.done, doneAt: t.done ? undefined : now };
+  const today = dayKey(new Date(now));
+  // done early: the next one after this one; done late or undated: the next one after today
+  const after = t.due && t.due > today ? t.due : today;
+  return { ...t, due: nextDue(t.repeat, after, t.due ?? today), lastDoneAt: now };
+}
+
+/**
+ * Keep the all-clear record in step: when the last thing due is done, note the moment and the
+ * day; while anything is left, there's no "clear since".
+ */
+function trackClear(before: AppState, after: AppState, now: number): AppState {
+  if (after.tasks === before.tasks) return after;
+  const today = dayKey(new Date(now));
+  const was = openNow(before.tasks, today).length;
+  const is = openNow(after.tasks, today).length;
+  if (is > 0) return after.clearSince === undefined ? after : { ...after, clearSince: undefined };
+  if (was > 0 || after.clearSince === undefined) {
+    const days = after.clearDays.includes(today) ? after.clearDays : [...after.clearDays, today].slice(-400);
+    return { ...after, clearSince: now, clearDays: days };
+  }
+  return after;
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 export function reducer(state: AppState, action: Action): AppState {
+  const next = step(state, action);
+  return trackClear(state, next, "now" in action && typeof action.now === "number" ? action.now : Date.now());
+}
+
+function step(state: AppState, action: Action): AppState {
   switch (action.type) {
     case "task/add": {
       const title = action.title.trim();
       if (!title) return state;
       const task: Task = { id: action.id, title, done: false, createdAt: action.now };
       if (action.due) task.due = action.due;
+      if (action.repeat) {
+        task.repeat = action.repeat;
+        // a repeating task always has a next day
+        if (!task.due) {
+          const today = dayKey(new Date(action.now));
+          const yesterday = dayKey(new Date(action.now - 86400000));
+          task.due = action.repeat.kind === "weekly" && action.repeat.days?.length ? nextDue(action.repeat, yesterday, today) : today;
+        }
+      }
       return { ...state, tasks: [...state.tasks, task] };
     }
     case "task/toggle":
-      return {
-        ...state,
-        tasks: state.tasks.map((t) =>
-          t.id === action.id
-            ? { ...t, done: !t.done, doneAt: t.done ? undefined : action.now }
-            : t,
-        ),
-      };
+      return { ...state, tasks: state.tasks.map((t) => (t.id === action.id ? complete(t, action.now) : t)) };
+    case "task/restore": {
+      const has = state.tasks.some((t) => t.id === action.task.id);
+      return { ...state, tasks: has ? state.tasks.map((t) => (t.id === action.task.id ? action.task : t)) : [...state.tasks, action.task] };
+    }
     case "task/edit":
       return {
         ...state,
@@ -51,6 +110,8 @@ export function reducer(state: AppState, action: Action): AppState {
           if (action.title !== undefined && action.title.trim()) next.title = action.title.trim();
           if (action.due === null) delete next.due;
           else if (action.due !== undefined) next.due = action.due;
+          if (action.repeat === null) delete next.repeat;
+          else if (action.repeat !== undefined) next.repeat = action.repeat;
           return next;
         }),
       };
@@ -58,6 +119,68 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, tasks: state.tasks.filter((t) => t.id !== action.id) };
     case "task/clearDone":
       return { ...state, tasks: state.tasks.filter((t) => !t.done) };
+    case "shop/add": {
+      const name = action.name.trim();
+      if (!name) return state;
+      const existing = state.shopping.find((i) => sameName(i.name, name));
+      // already on the list: bring it back out of the trolley, and take the newer amount
+      if (existing)
+        return {
+          ...state,
+          shopping: state.shopping.map((i) => (i === existing ? { ...i, got: false, qty: action.qty ?? i.qty } : i)),
+        };
+      const item: ShopItem = { id: action.id, name, aisle: action.aisle, got: false, addedAt: action.now };
+      if (action.qty) item.qty = action.qty;
+      return { ...state, shopping: [...state.shopping, item] };
+    }
+    case "shop/toggle":
+      return { ...state, shopping: state.shopping.map((i) => (i.id === action.id ? { ...i, got: !i.got } : i)) };
+    case "shop/edit":
+      return {
+        ...state,
+        shopping: state.shopping.map((i) => {
+          if (i.id !== action.id) return i;
+          const next = { ...i };
+          if (action.name !== undefined && action.name.trim()) next.name = action.name.trim();
+          if (action.qty === null || action.qty === "") delete next.qty;
+          else if (action.qty !== undefined) next.qty = action.qty;
+          if (action.aisle) next.aisle = action.aisle;
+          return next;
+        }),
+      };
+    case "shop/delete":
+      return { ...state, shopping: state.shopping.filter((i) => i.id !== action.id) };
+    case "shop/clearGot": {
+      const got = state.shopping.filter((i) => i.got);
+      if (!got.length) return state;
+      const history = [...state.shopHistory];
+      for (const i of got) {
+        const h = history.findIndex((x) => sameName(x.name, i.name));
+        if (h >= 0) history[h] = { ...history[h], count: history[h].count + 1, last: action.now };
+        else history.push({ name: i.name, count: 1, last: action.now });
+      }
+      history.sort((a, b) => b.last - a.last);
+      return { ...state, shopping: state.shopping.filter((i) => !i.got), shopHistory: history.slice(0, HISTORY_CAP) };
+    }
+    case "shop/restore": {
+      const has = state.shopping.some((i) => i.id === action.item.id);
+      return { ...state, shopping: has ? state.shopping.map((i) => (i.id === action.item.id ? action.item : i)) : [...state.shopping, action.item] };
+    }
+    case "korean/mark": {
+      const marks = { ...state.korean.marks };
+      if (action.mark) marks[action.id] = action.mark;
+      else delete marks[action.id];
+      return { ...state, korean: { ...state.korean, marks } };
+    }
+    case "korean/review": {
+      const box = state.korean.box[action.id] ?? 1;
+      const marks = { ...state.korean.marks };
+      if (!action.knew) marks[action.id] = "learning";
+      return {
+        ...state,
+        korean: { marks, box: { ...state.korean.box, [action.id]: action.knew ? Math.min(5, box + 1) : 1 } },
+      };
+    }
     case "event/add":
       if (!action.event.title.trim()) return state;
       return { ...state, events: [...state.events, { ...action.event, title: action.event.title.trim() }] };
@@ -94,15 +217,21 @@ export function lampOn(state: AppState, room: RoomId, autoOn: boolean): boolean 
 export function load(raw: string | null): AppState {
   if (!raw) return initialState;
   try {
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (parsed.version !== 1) return initialState;
+    // version 1 had only tasks, events, settings and lamps; everything since starts empty
+    const parsed = JSON.parse(raw) as Partial<Omit<AppState, "version">> & { version?: number };
+    if (parsed.version !== 1 && parsed.version !== 2) return initialState;
     return {
       ...initialState,
       ...parsed,
+      version: 2,
       settings: { ...initialState.settings, ...parsed.settings },
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       events: Array.isArray(parsed.events) ? parsed.events : [],
       lamps: parsed.lamps ?? {},
+      shopping: Array.isArray(parsed.shopping) ? parsed.shopping : [],
+      shopHistory: Array.isArray(parsed.shopHistory) ? parsed.shopHistory : [],
+      korean: { marks: parsed.korean?.marks ?? {}, box: parsed.korean?.box ?? {} },
+      clearDays: Array.isArray(parsed.clearDays) ? parsed.clearDays : [],
     };
   } catch {
     return initialState;
