@@ -2,7 +2,7 @@ import type { Aisle, AppState, CalEvent, Neighbourhood, Repeat, RoomId, Settings
 import { dayKey } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
-import { buy, emptyGame, score, unbuy } from "./game";
+import { buy, emptyGame, score, startOver, unbuy } from "./game";
 
 export const STORAGE_KEY = "lifeboard:v1";
 
@@ -271,7 +271,8 @@ export function load(raw: string | null, today = new Date()): AppState {
       korean: { marks: parsed.korean?.marks ?? {}, box: parsed.korean?.box ?? {}, start: parsed.korean?.start ?? dayKey(today) },
       clearDays: Array.isArray(parsed.clearDays) ? parsed.clearDays : [],
       // before version 3 there were no points: the flat starts bare and everything is still to earn
-      game: parsed.game ? { ...emptyGame(), ...parsed.game } : emptyGame(),
+      // a flat saved before the one-room start begins again as one room, keeping its points
+      game: parsed.game ? startOver({ ...emptyGame(today.getTime()), ...parsed.game, start: parsed.game.start }, today.getTime()) : emptyGame(today.getTime()),
       // added without a new version, so older apps on the same hub keep everything else
       neighbourhood: cleanHood(parsed.neighbourhood),
     };

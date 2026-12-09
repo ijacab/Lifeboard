@@ -47,8 +47,9 @@ describe("what a command does", () => {
     expect(o.said).toBe("Ticked off “Book the dentist”");
     const after = run(base, o.actions);
     expect(after.tasks.find((t) => t.id === "a")?.done).toBe(true);
-    expect(after.game.points).toBe(10);
-    expect(run(after, o.undo!).game.points).toBe(0);
+    // on top of the 100 every flat starts with
+    expect(after.game.points).toBe(110);
+    expect(run(after, o.undo!).game.points).toBe(100);
     expect(say("got the milk").actions).toEqual([{ type: "shop/toggle", id: "s" }]);
     expect(say("tick off the hike").ok).toBe(false);
   });
@@ -56,7 +57,7 @@ describe("what a command does", () => {
   it("answers questions without changing anything", () => {
     expect(say("what's on today")).toMatchObject({ answer: true, actions: [], said: "Today: Dinner with Priya at 19:30. 2 to do: Book the dentist and Pay the electricity bill." });
     expect(say("what do we need").said).toBe("1 on the list: milk.");
-    expect(say("how many points do I have").said).toBe("0 points to spend. Level 1, Empty flat.");
+    expect(say("how many points do I have").said).toBe("100 points to spend. Level 1, Empty flat.");
     expect(say("what's the weather").said).toBe("No weather yet.");
     expect(say("word of the day?").said).toMatch(/^Today's word is /);
   });

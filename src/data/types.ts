@@ -35,7 +35,7 @@ export interface LedgerEntry {
   day: string;
   /** Negative for a purchase. */
   pts: number;
-  why: "task" | "clear" | "buy";
+  why: "task" | "clear" | "buy" | "gift";
   /** Lines with the same ref came from one tick or one purchase, and go back together. */
   ref: string;
   task?: string;
@@ -51,6 +51,8 @@ export interface Game {
   /** Steps owned of each upgrade. */
   owned: Record<string, number>;
   ledger: LedgerEntry[];
+  /** Set once the flat runs on the one-room start (2): an older save is started over when it loads. */
+  start?: number;
 }
 
 export type Aisle = "produce" | "bakery" | "dairy" | "meat" | "pantry" | "frozen" | "drinks" | "household" | "other";

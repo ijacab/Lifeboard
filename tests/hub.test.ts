@@ -44,6 +44,16 @@ describe("hub core", () => {
     expect(again.apply(add("a", "Bins out"))).toBeUndefined();
     expect(again.state.tasks[0].title).toBe("Bins out");
   });
+
+  it("starts a household's older flat over as one room, once, keeping its points", () => {
+    const core = new HubCore();
+    const saved = JSON.parse(JSON.stringify(core.saved()));
+    saved.state.game = { points: 40, lifetime: 500, owned: { sofa: 1, "room-kitchen": 1 }, ledger: [] };
+    const moved = new HubCore(saved);
+    expect(moved.state.game).toMatchObject({ points: 140, lifetime: 500, owned: {}, start: 2 });
+    const again = new HubCore(JSON.parse(JSON.stringify(moved.saved())));
+    expect(again.state.game).toEqual(moved.state.game);
+  });
 });
 
 describe("hub files", () => {

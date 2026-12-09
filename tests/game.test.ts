@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialState, load, reducer, save, type Action } from "../src/data/reducer";
-import { CATALOGUE, FULL, LEVELS, levelOf, offer, upgrade } from "../src/data/catalogue";
+import { CATALOGUE, FULL, LEVELS, builtRooms, levelOf, offer, roomBuilt, upgrade } from "../src/data/catalogue";
 import { POINTS } from "../src/data/game";
 import type { AppState } from "../src/data/types";
 
@@ -11,19 +11,23 @@ const run = (s: AppState, ...actions: Action[]) => actions.reduce((st, a) => red
 const task = (id: string, extra: Partial<Extract<Action, { type: "task/add" }>> = {}): Action => ({ type: "task/add", id, title: id, now: MORNING - 3600e3, ...extra });
 const tick = (id: string, at = MORNING): Action => ({ type: "task/toggle", id, now: at });
 const pts = (s: AppState) => s.game.points;
+/** A flat with nothing to spend yet, so what's earned is easy to read. */
+const base: AppState = { ...initialState, game: { ...initialState.game, points: 0, ledger: [] } };
+/** Every room built. */
+const ROOMS = { "room-bedroom": 1, "room-kitchen": 1, "room-hearth": 1, "room-attic": 1 };
 
 describe("earning", () => {
   it("pays for a task done on time", () => {
-    expect(pts(run(initialState, task("a", { due: "2026-12-09" }), tick("a")))).toBe(POINTS.done + POINTS.onTime);
-    expect(pts(run(initialState, task("a"), tick("a")))).toBe(15);
+    expect(pts(run(base, task("a", { due: "2026-12-09" }), tick("a")))).toBe(POINTS.done + POINTS.onTime);
+    expect(pts(run(base, task("a"), tick("a")))).toBe(15);
   });
 
   it("pays less when it's overdue", () => {
-    expect(pts(run(initialState, task("a", { due: "2026-12-07" }), tick("a")))).toBe(POINTS.done);
+    expect(pts(run(base, task("a", { due: "2026-12-07" }), tick("a")))).toBe(POINTS.done);
   });
 
   it("rewards a repeating task kept up", () => {
-    let s = run(initialState, task("bins", { repeat: { kind: "daily", every: 1 }, due: "2026-12-09" }));
+    let s = run(base, task("bins", { repeat: { kind: "daily", every: 1 }, due: "2026-12-09" }));
     const got: number[] = [];
     for (let d = 0; d < 8; d++) {
       const before = pts(s);
@@ -38,19 +42,19 @@ describe("earning", () => {
   });
 
   it("gives a token point for something ticked the moment it's added", () => {
-    expect(pts(run(initialState, { ...task("a"), now: MORNING - 30e3 } as Action, tick("a")))).toBe(POINTS.quick);
+    expect(pts(run(base, { ...task("a"), now: MORNING - 30e3 } as Action, tick("a")))).toBe(POINTS.quick);
   });
 
   it("stops at the day's limit", () => {
     const actions: Action[] = [];
     for (let i = 0; i < 20; i++) actions.push(task(`t${i}`), tick(`t${i}`, MORNING + i * 1000));
-    const s = run(initialState, ...actions);
+    const s = run(base, ...actions);
     // each task is ticked as soon as it is added, so the list is first cleared with one done: no bonus
     expect(s.game.points).toBe(POINTS.dayCap);
   });
 
   it("adds a bonus the first time in a day everything's done", () => {
-    let s = run(initialState, task("a"), task("b"), task("c"), tick("a"), tick("b"));
+    let s = run(base, task("a"), task("b"), task("c"), tick("a"), tick("b"));
     expect(pts(s)).toBe(30);
     s = reducer(s, tick("c"));
     expect(pts(s)).toBe(45 + POINTS.clear);
@@ -61,13 +65,13 @@ describe("earning", () => {
   });
 
   it("doesn't count a clear list with too little done", () => {
-    expect(pts(run(initialState, task("a"), tick("a")))).toBe(15);
+    expect(pts(run(base, task("a"), tick("a")))).toBe(15);
   });
 });
 
 describe("undo", () => {
   it("unticking takes back exactly what the tick earned, bonus included", () => {
-    let s = run(initialState, task("a"), task("b"), task("c"), tick("a"), tick("b"), tick("c"));
+    let s = run(base, task("a"), task("b"), task("c"), tick("a"), tick("b"), tick("c"));
     s = run(s, tick("c", MORNING + 5000));
     expect(pts(s)).toBe(30);
     expect(s.game.lifetime).toBe(30);
@@ -75,7 +79,7 @@ describe("undo", () => {
   });
 
   it("undoing a repeating task's tick takes its points and puts its streak back", () => {
-    let s = run(initialState, task("bins", { repeat: { kind: "daily", every: 1 }, due: "2026-12-09" }));
+    let s = run(base, task("bins", { repeat: { kind: "daily", every: 1 }, due: "2026-12-09" }));
     const before = s.tasks[0];
     s = reducer(s, tick("bins"));
     expect(pts(s)).toBe(15);
@@ -97,7 +101,7 @@ describe("levels", () => {
 });
 
 describe("buying", () => {
-  const rich = (points: number, lifetime = points): AppState => ({ ...initialState, game: { ...initialState.game, points, lifetime } });
+  const rich = (points: number, lifetime = points): AppState => ({ ...initialState, game: { ...initialState.game, points, lifetime, owned: { ...ROOMS } } });
   const buy = (s: AppState, id: string, now = MORNING): AppState => reducer(s, { type: "game/buy", id, now });
 
   it("spends points, not the level", () => {
@@ -109,7 +113,7 @@ describe("buying", () => {
 
   it("won't go into debt", () => {
     expect(buy(rich(10), "fern").game.owned.fern).toBeUndefined();
-    expect(offer(upgrade("fern")!, {}, 10, 10)).toEqual({ state: "short", name: "Fern", cost: 20, short: 10 });
+    expect(offer(upgrade("fern")!, ROOMS, 10, 10)).toEqual({ state: "short", name: "Fern", cost: 20, short: 10 });
   });
 
   it("waits for the level", () => {
@@ -137,7 +141,7 @@ describe("buying", () => {
     const ref = s.game.ledger.at(-1)!.ref;
     const back = reducer(s, { type: "game/unbuy", ref });
     expect(back.game.points).toBe(100);
-    expect(back.game.owned).toEqual({});
+    expect(back.game.owned).toEqual(ROOMS);
   });
 
   it("has a full flat's worth of things, each named, with a sensible order", () => {
@@ -152,12 +156,56 @@ describe("buying", () => {
 });
 
 describe("saving", () => {
-  it("starts an old save with a bare flat and no points", () => {
+  it("starts a save from before the game with one room and the welcome gift", () => {
     const old = JSON.stringify({ version: 2, tasks: [], events: [], settings: {} });
-    expect(load(old).game).toEqual({ points: 0, lifetime: 0, owned: {}, ledger: [] });
+    const g = load(old, new Date(MORNING)).game;
+    expect(g).toMatchObject({ points: 100, lifetime: 0, owned: {}, start: 2 });
+    expect(g.ledger.map((e) => [e.why, e.pts])).toEqual([["gift", 100]]);
   });
   it("round-trips the game", () => {
     const s = run(initialState, task("a"), tick("a"));
     expect(load(save(s)).game).toEqual(s.game);
+  });
+});
+
+describe("one room to start", () => {
+  const buy = (s: AppState, id: string, now = MORNING): AppState => reducer(s, { type: "game/buy", id, now });
+
+  it("starts with the study and 100 points that don't raise the level", () => {
+    expect(initialState.game.points).toBe(100);
+    expect(initialState.game.lifetime).toBe(0);
+    expect(initialState.game.owned).toEqual({});
+    expect(initialState.game.ledger.map((e) => [e.why, e.note])).toEqual([["gift", "Welcome gift"]]);
+    expect(builtRooms(initialState.game.owned)).toEqual({ study: true, bedroom: false, kitchen: false, hearth: false, attic: false });
+  });
+
+  it("keeps things for a room until the room is built", () => {
+    expect(offer(upgrade("fern")!, {}, 100, 100)).toEqual({ state: "needs", name: "Fern", cost: 20, needs: "Bedroom" });
+    expect(offer(upgrade("room-bedroom")!, {}, 100, 0)).toEqual({ state: "buy", name: "Bedroom", cost: 80 });
+    // the study's own things can be had straight away
+    expect(offer(upgrade("plain-desk")!, {}, 100, 0).state).toBe("buy");
+    let s = buy(initialState, "room-bedroom");
+    expect(roomBuilt(s.game.owned, "bedroom")).toBe(true);
+    expect(s.game.points).toBe(20);
+    s = buy(s, "fern", MORNING + 1);
+    expect(s.game.owned.fern).toBe(1);
+  });
+
+  it("opens the bigger rooms with the level", () => {
+    expect(offer(upgrade("room-kitchen")!, {}, 500, 0)).toMatchObject({ state: "locked", level: 2 });
+    expect(offer(upgrade("room-kitchen")!, {}, 500, 100).state).toBe("buy");
+    expect(offer(upgrade("room-attic")!, {}, 500, 100)).toMatchObject({ state: "locked", level: 3 });
+  });
+
+  it("starts an older flat over once, keeping its points, level and history", () => {
+    const old = {
+      ...initialState,
+      game: { points: 35, lifetime: 420, owned: { bed: 1, sofa: 1 }, ledger: [{ at: 1, day: "2026-12-01", pts: 15, why: "task" as const, ref: "x" }] },
+    };
+    const once = load(save(old), new Date(MORNING));
+    expect(once.game).toMatchObject({ points: 135, lifetime: 420, owned: {}, start: 2 });
+    expect(once.game.ledger.map((e) => e.why)).toEqual(["task", "gift"]);
+    // and never again
+    expect(load(save(once), new Date(MORNING + DAY)).game).toEqual(once.game);
   });
 });

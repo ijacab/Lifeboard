@@ -32,6 +32,7 @@ function when(day: string, today: string, now: Date): string {
 function why(e: LedgerEntry): string {
   if (e.why === "buy") return e.note ?? "Bought something";
   if (e.why === "clear") return "Everything done";
+  if (e.why === "gift") return e.note ?? "Welcome gift";
   return e.task ?? "A task";
 }
 

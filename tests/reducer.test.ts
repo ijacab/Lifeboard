@@ -66,7 +66,11 @@ describe("storage", () => {
     expect(load(save(s), today)).toEqual(s);
     expect(load("not json", today)).toEqual(fresh);
     expect(load(null, today)).toEqual(fresh);
-    expect(load(JSON.stringify({ version: 2 }), today)).toEqual(fresh);
+    // a save from before the game gets a new one, with the welcome gift dated today
+    const bare = load(JSON.stringify({ version: 2 }), today);
+    expect({ ...bare, game: fresh.game }).toEqual(fresh);
+    expect(bare.game).toMatchObject({ points: 100, lifetime: 0, owned: {}, start: 2 });
+    expect(bare.game.ledger[0].day).toBe("2026-12-09");
   });
 
   it("fills settings added later", () => {
@@ -80,7 +84,7 @@ describe("version 2", () => {
     const v1 = JSON.stringify({ version: 1, tasks: [{ id: "a", title: "x", done: false, createdAt: 1 }], events: [], settings: { unit: "f" }, lamps: {} });
     const s = load(v1);
     expect(s.version).toBe(3);
-    expect(s.game).toEqual({ points: 0, lifetime: 0, owned: {}, ledger: [] });
+    expect(s.game).toMatchObject({ points: 100, lifetime: 0, owned: {}, start: 2 });
     expect(s.tasks).toHaveLength(1);
     expect(s.settings.unit).toBe("f");
     expect(s.settings.voice).toBe(false);

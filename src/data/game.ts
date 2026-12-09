@@ -19,8 +19,14 @@ export const POINTS = {
   dayCap: 200,
 };
 
+/** What every flat starts with to spend. */
+export const WELCOME = 100;
+/** The one-room start: flats saved before it are started over (see `startOver`). */
+const START = 2;
+
 /** The rules above, as the "Your flat" sheet explains them. */
 export const POINTS_HELP = [
+  `Every flat starts with ${WELCOME} points to spend. They don't count towards your level.`,
   `Finish a task: ${POINTS.done} points.`,
   `Done by its day, or it has no day: ${POINTS.onTime} more.`,
   `A repeating task done on time again: 1 more for each time in a row, up to ${POINTS.streakMax}.`,
@@ -32,11 +38,26 @@ export const POINTS_HELP = [
 /** How many ledger lines are kept. */
 const LEDGER_CAP = 300;
 
-export const emptyGame = (): Game => ({ points: 0, lifetime: 0, owned: {}, ledger: [] });
+const gift = (now: number): LedgerEntry => ({ at: now, day: dayKey(new Date(now)), pts: WELCOME, why: "gift", ref: `gift:${now}`, note: "Welcome gift" });
+
+/** A new flat: one room, and the welcome gift to spend. */
+export const emptyGame = (now = Date.now()): Game => ({ points: WELCOME, lifetime: 0, owned: {}, ledger: [gift(now)], start: START });
+
+/**
+ * A flat saved before the one-room start begins again as one room with the welcome gift. Its
+ * points, level and history stay; what it had bought doesn't. Only ever once.
+ */
+export function startOver(game: Game, now: number): Game {
+  if (game.start === START) return game;
+  return { ...game, owned: {}, points: game.points + WELCOME, ledger: [...game.ledger, gift(now)].slice(-LEDGER_CAP), start: START };
+}
+
+/** Earned points, which raise the level: not purchases, and not the welcome gift. */
+const earnedBy = (entries: LedgerEntry[]) => entries.reduce((n, e) => n + (e.why === "gift" ? 0 : Math.max(0, e.pts)), 0);
 
 function addEntries(game: Game, entries: LedgerEntry[]): Game {
   if (!entries.length) return game;
-  const earned = entries.reduce((n, e) => n + Math.max(0, e.pts), 0);
+  const earned = earnedBy(entries);
   const net = entries.reduce((n, e) => n + e.pts, 0);
   return { ...game, points: game.points + net, lifetime: game.lifetime + earned, ledger: [...game.ledger, ...entries].slice(-LEDGER_CAP) };
 }
@@ -45,7 +66,7 @@ function addEntries(game: Game, entries: LedgerEntry[]): Game {
 function reverse(game: Game, ref: string): Game {
   const gone = game.ledger.filter((e) => e.ref === ref);
   if (!gone.length) return game;
-  const earned = gone.reduce((n, e) => n + Math.max(0, e.pts), 0);
+  const earned = earnedBy(gone);
   const net = gone.reduce((n, e) => n + e.pts, 0);
   return { ...game, points: game.points - net, lifetime: game.lifetime - earned, ledger: game.ledger.filter((e) => e.ref !== ref) };
 }
