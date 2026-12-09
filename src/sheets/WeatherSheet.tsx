@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useAppState, useDispatch } from "../data/store";
 import type { Place } from "../data/types";
 import type { WeatherStatus } from "../data/environment";
-import { formatTime, hhmmOf, relativeDay } from "../data/dates";
+import { formatTime, fromDayKey, hhmmOf, relativeDay } from "../data/dates";
 import { SKY_WORDS, compass, searchPlaces, toUnit, type Weather } from "../data/weather";
 import { SkyIcon } from "./icons";
 
@@ -136,9 +136,12 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
       <section className="group">
         <h3>This week</h3>
         <ol className="days">
-          {w.days.map((d) => (
+          {w.days.map((d, i) => (
             <li key={d.date}>
-              <span className="day-name">{relativeDay(d.date, now)}</span>
+              {/* within one week the weekday says it all; the full date is there for screen readers and on hover */}
+              <span className="day-name" title={fromDayKey(d.date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}>
+                {i < 2 ? relativeDay(d.date, now) : fromDayKey(d.date).toLocaleDateString(undefined, { weekday: "long" })}
+              </span>
               <SkyIcon sky={d.sky} size={24} />
               <span className="sr-only">{SKY_WORDS[d.sky]},</span>
               <span className="lo">{u(d.min)}</span>

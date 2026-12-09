@@ -94,9 +94,12 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
             dispatch({ type: "task/toggle", id: task.id, now: Date.now() });
           }}
         />
-        <span className="task-title">{task.title}</span>
+        <span className="task-text">
+          <span className="task-title">{task.title}</span>
+          {/* under "Today" the heading already says when */}
+          {task.due && !task.done && task.due !== dayKey(today) && <span className={`chip${overdue ? " warn" : ""}`}>{relativeDay(task.due, today)}</span>}
+        </span>
       </label>
-      {task.due && !task.done && <span className={`chip${overdue ? " warn" : task.due === dayKey(today) ? " today" : ""}`}>{relativeDay(task.due, today)}</span>}
       <button
         type="button"
         className="icon-btn small"

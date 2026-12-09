@@ -5,11 +5,12 @@ export interface Size {
   h: number;
 }
 
-/** Wide screens get a side sheet on the right; narrow ones a sheet from the bottom. */
-export const WIDE = 860;
+/** Wide screens, a portrait tablet included, get a side sheet on the right; phones a sheet from the bottom. */
+export const WIDE = 760;
 
 export function sheetSize(vp: Size): { side: "right" | "bottom"; size: number } {
-  if (vp.w >= WIDE) return { side: "right", size: Math.min(440, Math.round(vp.w * 0.42)) };
+  // keep in step with .sheet's width in styles.css
+  if (vp.w >= WIDE) return { side: "right", size: Math.min(440, Math.max(380, Math.round(vp.w * 0.42))) };
   return { side: "bottom", size: Math.round(vp.h * 0.6) };
 }
 

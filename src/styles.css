@@ -483,7 +483,7 @@ body {
   top: 12px;
   right: 12px;
   bottom: 12px;
-  width: min(440px, 42vw);
+  width: min(440px, max(380px, 42vw));
   display: flex;
   flex-direction: column;
   background: var(--paper);
@@ -501,7 +501,7 @@ body {
 }
 
 .has-sheet .room-nav {
-  left: calc((100% - min(440px, 42vw) - 12px) / 2);
+  left: calc((100% - min(440px, max(380px, 42vw)) - 12px) / 2);
 }
 
 .sheet-head {
@@ -538,7 +538,7 @@ body {
   overscroll-behavior: contain;
 }
 
-@media (max-width: 859px) {
+@media (max-width: 759px) {
   .sheet {
     top: auto;
     left: 0;
@@ -846,6 +846,23 @@ a {
   outline-offset: 2px;
 }
 
+/* the title, with its date chip tucked under it, so rows read the same at any width */
+.task-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 0;
+  line-height: 1.3;
+}
+
+.task-text .chip {
+  font-size: 0.76rem;
+  padding: 1px 8px;
+}
+
 .task.done .task-title {
   text-decoration: line-through;
   color: var(--ink-soft);
@@ -882,11 +899,6 @@ a {
 .chip.warn {
   background: #f6d9d4;
   color: #8a3d33;
-}
-
-.chip.today {
-  background: #ffe7b8;
-  color: #7a4f12;
 }
 
 /* the task composer: a roomy field, then quick due chips */
@@ -1212,7 +1224,7 @@ a {
 
 .days li {
   display: grid;
-  grid-template-columns: 6.5em 26px 2.6em 1fr 2.6em 2.6em;
+  grid-template-columns: 5.4em 26px 2.4em 1fr 2.4em 2.6em;
   align-items: center;
   gap: 8px;
   padding: 5px 0;
@@ -1851,5 +1863,17 @@ kbd {
 @media (min-aspect-ratio: 9/10) {
   .has-glance .room-nav {
     left: calc(var(--stage-left, 0px) + (100% - var(--stage-left, 0px)) / 2);
+  }
+}
+
+/* a tablet: no keyboard hints on the room buttons, and tighter ones so they fit beside a sheet */
+@media (min-width: 760px) and (max-width: 1023px) {
+  .room-nav kbd {
+    display: none;
+  }
+
+  .room-nav button {
+    padding-left: 11px;
+    padding-right: 11px;
   }
 }
