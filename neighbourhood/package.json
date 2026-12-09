@@ -1,0 +1,12 @@
+{
+  "name": "lifeboard-neighbourhood",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply lifeboard-neighbourhood --local && wrangler dev --port 8787",
+    "deploy": "wrangler d1 migrations apply lifeboard-neighbourhood --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

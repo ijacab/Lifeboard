@@ -1,0 +1,64 @@
+name: Neighbourhood service
+
+# Deploys the neighbourhood service (neighbourhood/) to Cloudflare Workers, with its D1 database.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see the README).
+# Until they're set it does nothing, so it doesn't fail.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "neighbourhood/**"
+      - "src/data/catalogue.ts"
+      - ".github/workflows/neighbourhood.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: neighbourhood
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: neighbourhood
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check for Cloudflare secrets
+        id: ready
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets to deploy the neighbourhood service."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+        working-directory: .
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          node-version: 22
+      - run: npm ci
+        if: steps.ready.outputs.go == 'true'
+      - name: Find or create the database
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          find_id() { npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="lifeboard-neighbourhood");console.log(db?db.uuid:"")})'; }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            npx wrangler d1 create lifeboard-neighbourhood
+            id=$(find_id)
+          fi
+          echo "Database: $id"
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+      - name: Apply the database migrations
+        if: steps.ready.outputs.go == 'true'
+        run: npx wrangler d1 migrations apply lifeboard-neighbourhood --remote
+      - name: Deploy
+        if: steps.ready.outputs.go == 'true'
+        run: npx wrangler deploy
