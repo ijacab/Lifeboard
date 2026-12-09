@@ -107,7 +107,7 @@ export const Neighbour = memo(
       <g className="neighbour">
         <g transform={`translate(${x} ${y}) scale(${s})`}>
           <LightCtx.Provider value={ext}>
-            <TowerBody amb={amb} />
+            <TowerBody amb={amb} built={builtRooms(flat.owned)} />
           </LightCtx.Provider>
           <Flat amb={amb} glance={glance} lit={lit} env={inside} ext={ext} catIn={() => null} />
         </g>

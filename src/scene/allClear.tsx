@@ -70,9 +70,9 @@ export function AllClear({ built }: { built: Record<RoomId, boolean> }) {
   const rail = UZ + 1.17;
   return (
     <g className="all-clear" aria-hidden="true">
-      <Pennant base={mastBase(built.bedroom)} />
+      <Pennant base={mastBase()} />
       {/* the roofline: the bedroom's flat roof, then up the study's slope */}
-      {built.bedroom && <FairyString from={[-WALL, yb, BED_CEIL + SLAB + 0.14]} to={[xs, yb, BED_CEIL + SLAB + 0.14]} swags={3} sag={0.22} seed={1} />}
+      <FairyString from={[-WALL, yb, BED_CEIL + SLAB + 0.14]} to={[xs, yb, BED_CEIL + SLAB + 0.14]} swags={3} sag={0.22} seed={1} />
       <FairyString from={[xs, yb, roof(xs)]} to={[xe, yb, roof(xe)]} swags={4} sag={0.26} seed={2} />
       {/* along the terrace rail */}
       {built.attic && (

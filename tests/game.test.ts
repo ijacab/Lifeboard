@@ -192,8 +192,11 @@ describe("one room to start", () => {
   });
 
   it("opens the bigger rooms with the level", () => {
-    expect(offer(upgrade("room-kitchen")!, {}, 500, 0)).toMatchObject({ state: "locked", level: 2 });
-    expect(offer(upgrade("room-kitchen")!, {}, 500, 100).state).toBe("buy");
+    expect(offer(upgrade("room-hearth")!, {}, 500, 0)).toMatchObject({ state: "locked", level: 2 });
+    expect(offer(upgrade("room-hearth")!, {}, 500, 100)).toEqual({ state: "buy", name: "Living room", cost: 150 });
+    // the kitchen waits for the living room
+    expect(offer(upgrade("room-kitchen")!, {}, 500, 100)).toMatchObject({ state: "needs", needs: "Living room" });
+    expect(offer(upgrade("room-kitchen")!, { "room-hearth": 1 }, 500, 100)).toEqual({ state: "buy", name: "Kitchen", cost: 200 });
     expect(offer(upgrade("room-attic")!, {}, 500, 100)).toMatchObject({ state: "locked", level: 3 });
   });
 

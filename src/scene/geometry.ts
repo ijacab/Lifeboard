@@ -1,5 +1,5 @@
 import { boxCorners, bounds, hull, iso, type P2, type P3, type Rect } from "../iso/projection";
-import type { SheetRoom } from "../data/types";
+import type { RoomId, SheetRoom } from "../data/types";
 
 /**
  * A duplex at the top of a tower. The upper floor sits one room-depth behind and above the lower
@@ -33,13 +33,11 @@ export function studyTop(x: number): number {
 export function studyRoofFrom(bedroom: boolean): number {
   return bedroom ? LOFT_X - 0.14 : LOFT_X - WALL - 0.03;
 }
-/** The foot of the aerial: on the bedroom's flat roof, or low on the study's sloping roof before there's a bedroom. */
-export function mastBase(bedroom: boolean): P3 {
-  if (bedroom) return [0.75, -UD - 0.12, BED_CEIL + SLAB + 0.1];
-  const x = LOFT_X + 0.55;
-  return [x, -UD - 0.12, studyTop(x) + SLAB];
+/** The foot of the aerial, on the bedroom's flat roof (built or not, the roof is there). */
+export function mastBase(): P3 {
+  return [0.75, -UD - 0.12, BED_CEIL + SLAB + 0.1];
 }
-/** Where the mattress lies on the study floor until there's a bedroom: along the front, under the window. */
+/** Where the mattress lies on the study floor until there's a bedroom: along the front. */
 export const FUTON = { x0: 4.8, x1: 7.0, y0: -1.42, y1: -0.12 };
 /** The kitchen's glass dining bay, pushed out in front of the lower floor. */
 export const BAY = { x1: 3.5, d: 1.5 };
@@ -147,3 +145,21 @@ export function roomFrame(r: RoomDef): Rect {
 
 /** The whole scene: the flat with sky and city around it. */
 export const SCENE: Rect = { x: -7, y: -13.2, w: 25, h: 21.8 };
+/** The whole flat, roof and mast included: the overview beside the glance panel and on tall screens. */
+export const FLAT: Rect = { x: -6.7, y: -12.8, w: 24.4, h: 21.4 };
+
+/** Room round the owned rooms in the overview: a little at the sides, the roof above, some tower below. */
+const MARGIN = { side: 0.6, top: 1.3, bottom: 1.0 };
+
+/**
+ * What the overview frames: the rooms you own (and `also`, a room being shopped for), so one room
+ * fills the view and it widens as the flat grows. With every room owned it is the whole flat as
+ * it always was: `SCENE` on wide screens, `FLAT` beside the glance panel and on tall ones.
+ */
+export function overviewFrame(built: Record<RoomId, boolean>, wide: boolean, also?: RoomId): Rect {
+  const rooms = ROOMS.filter((r) => built[r.id] || r.id === also);
+  if (rooms.length === ROOMS.length) return wide ? SCENE : FLAT;
+  // the rooms' own outlines (the camera frames reach well above the roof)
+  const b = bounds(rooms.flatMap((r) => r.hullPts).map(iso));
+  return { x: b.x - MARGIN.side, y: b.y - MARGIN.top, w: b.w + 2 * MARGIN.side, h: b.h + MARGIN.top + MARGIN.bottom };
+}

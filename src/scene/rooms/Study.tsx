@@ -11,7 +11,6 @@ import { BareBulb, DeskLamp } from "../lamps";
 import { LoungeChair } from "../Tower";
 import type { GlanceTask, RoomProps } from "../types";
 import { homeOf, roomBuilt } from "../../data/catalogue";
-import { WindowView } from "../WindowView";
 import { Clutter } from "../clutter";
 
 const room = ROOMS.find((r) => r.id === "study")!;
@@ -84,19 +83,6 @@ function Pinboard({ open, tasks }: { open: number; tasks: GlanceTask[] }) {
       </g>
     </Decal>
     </>
-  );
-}
-
-/** The window in the study's own left wall, before there's a bedroom beside it: the city, and a sill. */
-const WIN = { y0: -4.2, y1: -0.6, z0: UZ + 1.0, z1: UZ + 3.7 };
-function SideWindow({ amb }: Pick<RoomProps, "amb">) {
-  return (
-    <g>
-      <Decal plane="x" at={[X0 + 0.002, WIN.y1, WIN.z1]} size={[WIN.y1 - WIN.y0, WIN.z1 - WIN.z0]}>
-        <WindowView amb={amb} w={WIN.y1 - WIN.y0} h={WIN.z1 - WIN.z0} panes={[3, 1]} />
-      </Decal>
-      <Box at={[X0, WIN.y0 - 0.08, WIN.z0 - 0.06]} size={[0.14, WIN.y1 - WIN.y0 + 0.16, 0.06]} color={shade(PAL.white, -0.04)} />
-    </g>
   );
 }
 
@@ -320,16 +306,13 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
         <Planks x0={X0} x1={W} y0={Y0} y1={0} z={UZ} color={PAL.lightOak} width={0.45} />
         <BackWall />
         <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
-        {bedroom ? <GlassDoors dark={amb.dark} /> : <SideWindow amb={amb} />}
+        {bedroom && <GlassDoors dark={amb.dark} />}
         <Pinboard open={glance.openTasks} tasks={glance.tasks} />
         {home.has("bookcase") && <Bookcase />}
 
         {home.has("study-rug") && <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />}
-        {bedroom ? (
-          <SunPatch win={{ plane: "x", at: X0, from: Y0 + 0.2, to: -0.15, z0: UZ, z1: CEIL - 0.1, panes: 2 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
-        ) : (
-          <SunPatch win={{ plane: "x", at: X0, from: WIN.y0, to: WIN.y1, z0: WIN.z0, z1: WIN.z1, panes: 3 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
-        )}
+        {/* sun through the bedroom's glass; before there's a bedroom this wall is solid */}
+        {bedroom && <SunPatch win={{ plane: "x", at: X0, from: Y0 + 0.2, to: -0.15, z0: UZ, z1: CEIL - 0.1, panes: 2 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />}
         {desk && (
           <>
             <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />

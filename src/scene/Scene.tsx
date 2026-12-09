@@ -12,7 +12,7 @@ import { publicGlance } from "./glance";
 import { Neighbour, placeNeighbours, type Slot } from "./Neighbours";
 import type { NeighbourFlat } from "../data/neighbourhood";
 import { Backdrop, TowerBody } from "./Tower";
-import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
+import { FLAT, ROOMS, SCENE, overviewFrame, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
 import { CANDLE_AT } from "./rooms/Living";
 import { SunCtx, sunAt } from "./sun";
@@ -104,32 +104,36 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-/** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
-const FLAT: Rect = { x: -6.7, y: -12.8, w: 24.4, h: 21.4 };
-
 export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const size = useSize(wrap);
   const view = useRef<Rect | null>(null);
 
+  const built = builtRooms(glance.home);
+  const builtKey = (Object.keys(built) as RoomId[]).map((r) => (built[r] ? 1 : 0)).join("");
+  // the sun and moon keep to the sky beside whatever part of the flat is in view
+  const skyShift = overviewFrame(built, false).x - FLAT.x;
+
+  // The overview frames the rooms you own: one room fills the view, the whole flat once it's all bought.
   const overview = useMemo(() => {
     if (!size) return null;
     // beside the glance panel the flat itself fills the space; the sky is already behind the panel
     const tall = size.w / size.h < 0.9;
-    const frame = reserve || tall ? FLAT : SCENE;
+    const frame = overviewFrame(built, !(reserve || tall));
     // on a tall screen the flat sits high, so the building fills the space below it rather than empty sky above
     return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8, tall && !reserve ? 0.3 : 0.5);
-  }, [size, reserve]);
-
-  const built = builtRooms(glance.home);
-  const builtKey = (Object.keys(built) as RoomId[]).map((r) => (built[r] ? 1 : 0)).join("");
+  }, [size, reserve, builtKey]);
 
   const target = useMemo(() => {
     if (!size) return null;
-    // a room that isn't built yet has nothing to zoom in on, so its sheet opens over the whole flat;
-    // shopping for it in Your flat still shows the bare roof where it will go
-    if (!open || (!built[open] && !frameUnbuilt)) return overview;
+    if (!open) return overview;
+    if (!built[open]) {
+      // a room that isn't built yet has nothing to zoom in on, so its sheet opens over the flat as it is;
+      // shopping for it in Your flat pulls back to show where it will go (outlined below)
+      if (!frameUnbuilt) return overview;
+      return fitView(overviewFrame(built, false, open), size, visibleArea(size, sheets), size.w < 600 ? 4 : 24);
+    }
     const room = ROOMS.find((r) => r.id === open)!;
     return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, sheets), size.w < 600 ? 4 : 24);
   }, [size, open, overview, sheets, builtKey, frameUnbuilt]);
@@ -323,13 +327,13 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         </defs>
         <SunCtx.Provider value={sunAt(amb)}>
           <LightCtx.Provider value={ext}>
-            <Backdrop amb={amb} />
+            <Backdrop amb={amb} shift={skyShift} />
           </LightCtx.Provider>
           {shown.map((f, i) => (
             <Neighbour key={f.id} flat={f} slot={slots[i]} amb={amb} glance={publicGlance(f.owned, theirGlance)} lit={theirLit} sig={sigs[i]} onVisit={onVisit!} />
           ))}
           <LightCtx.Provider value={ext}>
-            <TowerBody amb={amb} />
+            <TowerBody amb={amb} built={built} />
           </LightCtx.Provider>
           <Flat amb={amb} glance={glance} lit={lit} env={env} ext={ext} catIn={catIn} />
         </SunCtx.Provider>
@@ -358,6 +362,8 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         onClick={() => open && onClose()}
       >
         {world}
+        {/* shopping for a room not built yet: a faint dashed outline where it will go */}
+        {frameUnbuilt && open && !built[open] && <polygon className="planned-room" points={pts2(roomHull(ROOMS.find((r) => r.id === open)!))} aria-hidden="true" />}
         {/* hit areas */}
         <g className="hits">
           {ROOMS.filter((r) => built[r.id]).map((r) => (

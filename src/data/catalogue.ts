@@ -64,7 +64,7 @@ export const CATALOGUE: Upgrade[] = [
   { id: "wardrobe", room: "bedroom", tiers: [t("Wardrobe", 90, 3)] },
   { id: "foot-bench", room: "bedroom", tiers: [t("Foot bench", 45, 4)], needs: "bed" },
   // living room
-  { id: "room-hearth", room: "hearth", tiers: [t("Living room", 200, 2)] },
+  { id: "room-hearth", room: "hearth", tiers: [t("Living room", 150, 2)] },
   { id: "floor-cushions", room: "hearth", tiers: [t("Floor cushions", 10, 1)] },
   { id: "low-table", room: "hearth", tiers: [t("Low table and tea set", 50, 1)] },
   { id: "paper-lamp", room: "hearth", tiers: [t("Paper floor lamp", 45, 2)] },
@@ -81,7 +81,8 @@ export const CATALOGUE: Upgrade[] = [
   { id: "rubber-plant", room: "study", tiers: [t("Rubber plant", 45, 3)] },
   { id: "lounge-chair", room: "study", tiers: [t("Lounge chair and stool", 110, 5)] },
   // kitchen
-  { id: "room-kitchen", room: "kitchen", tiers: [t("Kitchen", 150, 2)] },
+  // the kitchen comes after the living room: unbuilt, the living room would stand in front of it
+  { id: "room-kitchen", room: "kitchen", tiers: [t("Kitchen", 200, 2)], needs: "room-hearth" },
   { id: "folding-table", room: "kitchen", tiers: [t("Folding table and stools", 15, 1)] },
   { id: "pendant", room: "kitchen", tiers: [t("Washi pendant", 40, 1)] },
   { id: "runner", room: "kitchen", tiers: [t("Galley runner", 30, 1)] },

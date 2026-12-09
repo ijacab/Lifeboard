@@ -277,6 +277,17 @@ body {
 }
 
 /* hit areas: keyboard focus shows as their own stroke, never the browser's box round the shape */
+/* where a room you're shopping for will go */
+.planned-room {
+  fill: rgba(255, 255, 255, 0.1);
+  stroke: #fff;
+  stroke-width: 0.06;
+  stroke-dasharray: 0.3 0.2;
+  stroke-linejoin: round;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
 .scene [tabindex]:focus {
   outline: none;
 }

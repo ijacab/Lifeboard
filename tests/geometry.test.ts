@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ROOMS, roomHull } from "../src/scene/geometry";
-import type { P2 } from "../src/iso/projection";
+import { FLAT, ROOMS, SCENE, overviewFrame, roomHull } from "../src/scene/geometry";
+import { bounds, iso, type P2, type Rect } from "../src/iso/projection";
 
 function inside(p: P2, poly: P2[]): boolean {
   let hit = false;
@@ -42,3 +42,34 @@ describe("rooms", () => {
     expect(z).toBeLessThan(Math.max(...zs));
   });
 });
+
+describe("the overview frames the rooms you own", () => {
+  const none = { study: true, bedroom: false, kitchen: false, hearth: false, attic: false };
+  const all = { study: true, bedroom: true, kitchen: true, hearth: true, attic: true };
+  const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+
+  it("is the whole flat, exactly as before, once everything is bought", () => {
+    expect(overviewFrame(all, false)).toEqual(FLAT);
+    expect(overviewFrame(all, true)).toEqual(SCENE);
+  });
+
+  it("closes in on the study alone, and widens as rooms are bought", () => {
+    const one = overviewFrame(none, true);
+    expect(inside(one, FLAT)).toBe(true);
+    expect(one.w * one.h).toBeLessThan(FLAT.w * FLAT.h * 0.3);
+    expect(inside(roomFrameIso("study"), { ...one, y: one.y - 2, h: one.h + 2 })).toBe(true);
+    const two = overviewFrame({ ...none, bedroom: true }, true);
+    expect(two.w).toBeGreaterThan(one.w);
+    expect(two.x).toBeLessThan(one.x);
+  });
+
+  it("takes in a room being shopped for", () => {
+    const shop = overviewFrame(none, false, "attic");
+    expect(shop.x + shop.w).toBeGreaterThan(overviewFrame(none, false).x + overviewFrame(none, false).w);
+  });
+});
+
+function roomFrameIso(id: string): Rect {
+  const r = ROOMS.find((x) => x.id === id)!;
+  return bounds(r.hullPts.map(iso));
+}

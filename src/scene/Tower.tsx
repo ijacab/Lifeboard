@@ -5,7 +5,7 @@ import { mix, shade } from "../data/color";
 import { Box, Decal, Face, useTint } from "../iso/primitives";
 import { iso, type P3 } from "../iso/projection";
 import { Cushion, Cyl, FloorShadow, Frustum, Pillow, Plant } from "./furniture";
-import { Bamboo, SnowCover, Texture } from "./detail";
+import { Bamboo, SnowCover } from "./detail";
 import { seeded } from "./seeded";
 import { BAY, BED_CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TERRACE_TOP, TOWER, UD, UZ, W, WALL, mastBase, studyRoofFrom, studyTop } from "./geometry";
 import type { RoomId } from "../data/types";
@@ -300,15 +300,17 @@ function cumulus(i: number, cx: number, cy: number, s: number, flat: number): { 
 }
 
 /** Sky, sun or moon, clouds, the mountains and the city. Drawn straight in screen space, behind everything. */
-export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
+export const Backdrop = memo(function Backdrop({ amb, shift = 0 }: { amb: Ambience; /** Moves the sun and moon's path right, with the part of the flat in view. */ shift?: number }) {
   const paint = skyPaint(amb.phase, amb.sky);
   const t = amb.now.getTime();
   const showBody = !HEAVY.includes(amb.sky);
   const nightLen = DAY_MS - (amb.sunset - amb.sunrise);
   const sinceSunset = t >= amb.sunset ? t - amb.sunset : t - (amb.sunset - DAY_MS);
   const moonP = Math.min(1, Math.max(0, sinceSunset / nightLen));
-  const [sx, sy] = arc(sunProgress(t, amb.sunrise, amb.sunset));
-  const [mx, my] = arc(moonP);
+  const [sx0, sy] = arc(sunProgress(t, amb.sunrise, amb.sunset));
+  const [mx0, my] = arc(moonP);
+  const sx = sx0 + shift;
+  const mx = mx0 + shift;
   const night = amb.phase === "night" || amb.phase === "dusk";
   const warm = amb.phase === "golden" || amb.phase === "dawn";
   const sunColor = warm ? "#FFB86B" : "#FFE3A3";
@@ -434,10 +436,15 @@ function Facade({ w, h, lights, seed }: { w: number; h: number; lights: number; 
   );
 }
 
-/** Everything of the tower around the flat: the storeys below, the terrace plinth and the lower terrace. */
-export function TowerBody({ amb }: { amb: Ambience }) {
+/**
+ * Everything of the tower around the flat: the storeys below, and with the terrace, the plinth it
+ * stands on and the lower terrace. Before the terrace is bought the tower ends beside the study.
+ */
+export function TowerBody({ amb, built }: { amb: Ambience; built: Built }) {
   const paint = skyPaint(amb.phase, amb.sky);
-  const { x0, x1, y0 } = TOWER;
+  const { x0, y0 } = TOWER;
+  const wing = built.attic;
+  const x1 = wing ? TOWER.x1 : W;
   const conc = PAL.concrete;
   return (
     <g>
@@ -453,12 +460,16 @@ export function TowerBody({ amb }: { amb: Ambience }) {
       <Decal plane="x" at={[x1, 0, UZ - SLAB]} size={[UD, STOREY]}>
         <Facade w={UD} h={STOREY} lights={paint.lights} seed={8} />
       </Decal>
-      {/* the plinth under the sky terrace, seen above the lower terrace */}
-      <Face fill={shade(conc, 0.04)} points={[[W, 0, 0], [x1, 0, 0], [x1, 0, UZ], [W, 0, UZ]]} />
-      <Decal plane="y" at={[W, 0, UZ - SLAB]} size={[x1 - W, GH]}>
-        <PlinthGlazing w={x1 - W} lights={paint.lights} />
-      </Decal>
-      <Box at={[W, -0.05, UZ - SLAB]} size={[x1 - W, 0.08, SLAB]} color={shade(conc, 0.1)} />
+      {wing && (
+        <>
+          {/* the plinth under the sky terrace, seen above the lower terrace */}
+          <Face fill={shade(conc, 0.04)} points={[[W, 0, 0], [x1, 0, 0], [x1, 0, UZ], [W, 0, UZ]]} />
+          <Decal plane="y" at={[W, 0, UZ - SLAB]} size={[x1 - W, GH]}>
+            <PlinthGlazing w={x1 - W} lights={paint.lights} />
+          </Decal>
+          <Box at={[W, -0.05, UZ - SLAB]} size={[x1 - W, 0.08, SLAB]} color={shade(conc, 0.1)} />
+        </>
+      )}
       {/* depth haze over the storeys below */}
       <Decal plane="y" at={[x0, GD + 0.01, -3]} size={[x1 - x0, DEPTH - 3]}>
         <rect className="decal-shape" width={x1 - x0} height={DEPTH - 3} fill="url(#tower-fade)" />
@@ -473,7 +484,7 @@ export function TowerBody({ amb }: { amb: Ambience }) {
           <stop offset="1" stopColor={paint.cityFar} stopOpacity={0.95} />
         </linearGradient>
       </defs>
-      <LowerTerrace snow={amb.sky === "snow"} />
+      {wing && <LowerTerrace snow={amb.sky === "snow"} />}
     </g>
   );
 }
@@ -577,7 +588,8 @@ function DeckLines({ w, d }: { w: number; d: number }) {
 /**
  * The roofs over the upper floor, cut through at the back like the walls: a low flat roof over the
  * bedroom with an aerial on it, then the study's monopitch roof stepping up from it and climbing to
- * an eave over the sky terrace. Before there's a bedroom, the aerial stands on the study's roof.
+ * an eave over the sky terrace. Before there's a bedroom, its spot is a closed storey of the tower
+ * with the same flat roof, and the aerial stands on that.
  */
 export function Rooftop({ amb, built }: { amb: Ambience; built: Built }) {
   const paint = skyPaint(amb.phase, amb.sky);
@@ -590,11 +602,10 @@ export function Rooftop({ amb, built }: { amb: Ambience; built: Built }) {
   const xe = W + 0.6;
   const zb = (x: number) => studyTop(x);
   const zt = (x: number) => studyTop(x) + SLAB;
-  const mast = mastBase(built.bedroom);
-  // where a guy wire meets the roof, a little to either side of the mast
-  const roofAt = (x: number) => (built.bedroom ? mast[2] : zt(x));
+  const mast = mastBase();
   return (
     <g>
+      {!built.bedroom && <ClosedRoom amb={amb} x0={-WALL} x1={LOFT_X - WALL} y0={ya} y1={0} z0={GH} z1={BED_CEIL + SLAB} band={SLAB} seed={21} />}
       {built.bedroom && (
         <>
           {/* the bedroom's flat roof, with a slim metal coping */}
@@ -613,7 +624,7 @@ export function Rooftop({ amb, built }: { amb: Ambience; built: Built }) {
       <Cyl at={[mast[0], mast[1], mast[2] + 1.25]} r={0.14} h={0.03} color={PAL.charcoal} />
       {(() => {
         const top = iso([mast[0], mast[1], mast[2] + 1.25]);
-        const ends: P3[] = [[mast[0] - 0.65, mast[1], roofAt(mast[0] - 0.65)], [mast[0] + 0.75, mast[1], roofAt(mast[0] + 0.75)]];
+        const ends: P3[] = [[mast[0] - 0.65, mast[1], mast[2]], [mast[0] + 0.75, mast[1], mast[2]]];
         return ends.map((e, i) => {
           const [ex, ey] = iso(e);
           return <line key={i} x1={top[0]} y1={top[1]} x2={ex} y2={ey} stroke={PAL.charcoal} strokeWidth={0.012} opacity={0.6} />;
@@ -660,12 +671,14 @@ function BoardForm({ w, h }: { w: number; h: number }) {
 }
 
 /** Wall thickness and slabs where the flat is cut open, upstairs. Drawn before the upper rooms. */
-export function UpperShell({ amb, built }: { amb: Ambience; built: Built }) {
+export function UpperShell({ built }: { built: Built }) {
   const conc = PAL.concrete;
+  const slab0 = built.bedroom ? -WALL : LOFT_X - WALL;
+  const slab1 = built.attic ? TOWER.x1 : W;
   return (
     <g>
-      {/* the slab the upper floor stands on */}
-      <Box at={[-WALL, -UD - WALL, GH]} size={[TOWER.x1 + WALL, UD + WALL, SLAB]} color={conc} top={shade(conc, 0.1)} />
+      {/* the slab the upper floor stands on (a closed bedroom has its own, and the terrace's comes with it) */}
+      <Box at={[slab0, -UD - WALL, GH]} size={[slab1 - slab0, UD + WALL, SLAB]} color={conc} top={shade(conc, 0.1)} />
       {built.bedroom ? (
         <>
           {/* the bedroom's back and side walls */}
@@ -674,8 +687,7 @@ export function UpperShell({ amb, built }: { amb: Ambience; built: Built }) {
         </>
       ) : (
         <>
-          {/* no bedroom yet: bare roof where it will go, and the study closed off by a wall of its own */}
-          <FlatRoof x0={-WALL} x1={LOFT_X - WALL} y0={-UD - WALL} y1={0} z={UZ} edges={{ back: true, left: true, front: true }} snow={amb.sky === "snow"} seed={21} />
+          {/* no bedroom yet: the study closed off by a wall of its own */}
           <Box at={[LOFT_X - WALL, -UD - WALL, UZ]} size={[WALL, UD + WALL, CEIL_AT_STEP - UZ]} color={PAL.white} />
         </>
       )}
@@ -685,26 +697,16 @@ export function UpperShell({ amb, built }: { amb: Ambience; built: Built }) {
   );
 }
 
-/** The sky terrace's spot before it's bought: bare roof beside the study. Drawn where the terrace would be. */
-export function TerraceRoof({ amb }: { amb: Ambience }) {
-  return <FlatRoof x0={W} x1={TOWER.x1} y0={-UD - WALL} y1={0} z={UZ} edges={{ back: true, right: true, front: true }} snow={amb.sky === "snow"} seed={23} />;
-}
-
-/** Slab edges and the window wall's frame downstairs, or bare roof where a room isn't built. Drawn before the lower rooms. */
+/** Slab edges and the window wall's frame downstairs, and closed storeys where a room isn't built. Drawn before the lower rooms. */
 export function GroundShell({ amb, built }: { amb: Ambience; built: Built }) {
   const conc = PAL.concrete;
   const { kitchen, hearth } = built;
-  const snow = amb.sky === "snow";
-  // the tower's back block shows its face where there's no room in front of it
-  const bareFrom = kitchen ? KITCHEN_X : -WALL;
-  const bareTo = hearth ? KITCHEN_X : W;
   return (
     <g>
       <Box at={[-WALL, 0, -SLAB]} size={[W + WALL, GD, SLAB]} color={conc} top={shade(conc, 0.1)} />
-      {bareTo > bareFrom && <BackBlock x0={bareFrom} x1={bareTo} lights={skyPaint(amb.phase, amb.sky).lights} />}
-      {!kitchen && !hearth && <FlatRoof x0={-WALL} x1={W} y0={0} y1={GD} z={0} edges={{ left: true, right: true, front: true }} snow={snow} seed={25} />}
-      {!kitchen && hearth && <FlatRoof x0={-WALL} x1={KITCHEN_X - WALL} y0={0} y1={GD} z={0} edges={{ left: true, front: true }} snow={snow} seed={25} />}
-      {kitchen && !hearth && <FlatRoof x0={KITCHEN_X} x1={W} y0={0} y1={GD} z={0} edges={{ right: true, front: true }} snow={snow} seed={27} />}
+      {!kitchen && <ClosedRoom amb={amb} x0={-WALL} x1={hearth ? KITCHEN_X - WALL : W} y0={0} y1={GD} z0={0} z1={GH} band={0} right={!hearth} seed={25} />}
+      {/* a kitchen bought before the living room (only before the kitchen needed it): the living room's spot stays open, since a closed storey there would hide the kitchen */}
+      {kitchen && !hearth && <BackBlock x0={KITCHEN_X} x1={W} lights={skyPaint(amb.phase, amb.sky).lights} />}
       {kitchen && (
         <>
           {/* the dining bay's slab, cantilevered out over the face of the tower, and its shadow there */}
@@ -737,36 +739,27 @@ function BackBlock({ x0, x1, lights }: { x0: number; x1: number; lights: number 
   );
 }
 
-const PARAPET = { t: 0.22, h: 0.55 };
-
 /**
- * A bare flat roof where a room isn't built yet: gravel over the slab, a low parapet with a metal
- * coping round the edges that drop away, a vent, and snow on it in snow.
+ * A room not bought yet: a closed storey of the tower, glazed like the floors below and lit at
+ * night, with the slab (`band` deep) and a slim coping on top. Its front face is drawn, and its
+ * right face too when nothing stands beside it.
  */
-function FlatRoof({ x0, x1, y0, y1, z, edges, snow, seed }: { x0: number; x1: number; y0: number; y1: number; z: number; edges: { back?: boolean; left?: boolean; right?: boolean; front?: boolean }; snow: boolean; seed: number }) {
-  const { t, h } = PARAPET;
-  const gravel = "#BEB8B0";
-  const coping = snow ? "#E9EDF2" : shade(PAL.charcoal, 0.25);
-  const wall = (at: P3, size: P3) => (
-    <g>
-      <Box at={at} size={size} color={shade(PAL.concrete, 0.04)} />
-      <Box at={[at[0] - 0.02, at[1] - 0.02, at[2] + size[2]]} size={[size[0] + 0.04, size[1] + 0.04, 0.06]} color={PAL.charcoal} top={coping} />
-    </g>
-  );
-  // a vent pipe and a drain, a little in from the back left
-  const vx = x0 + Math.min(1.4, (x1 - x0) * 0.3);
-  const vy = y0 + Math.min(1.3, (y1 - y0) * 0.35);
+function ClosedRoom({ amb, x0, x1, y0, y1, z0, z1, band, right = false, seed }: { amb: Ambience; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; band: number; right?: boolean; seed: number }) {
+  const lights = skyPaint(amb.phase, amb.sky).lights;
+  const conc = PAL.concrete;
+  const top = z1 - band;
   return (
     <g>
-      <Face fill={gravel} points={[[x0, y0, z + 0.01], [x1, y0, z + 0.01], [x1, y1, z + 0.01], [x0, y1, z + 0.01]]} />
-      <Texture plane="z" at={[x0, y0, z + 0.012]} size={[x1 - x0, y1 - y0]} pattern="gravel" opacity={0.8} />
-      {snow && <SnowCover x0={x0 + 0.1} x1={x1 - 0.1} y0={y0 + 0.1} y1={y1 - 0.1} z={z + 0.014} seed={seed} />}
-      {edges.back && wall([x0, y0, z], [x1 - x0, t, h])}
-      {edges.left && wall([x0, y0, z], [t, y1 - y0, h])}
-      <Cyl at={[vx, vy, z]} r={0.11} h={0.5} color="#9C9A97" />
-      <Cyl at={[vx, vy, z + 0.5]} r={0.16} h={0.06} color={PAL.charcoal} />
-      {edges.right && wall([x1 - t, y0, z], [t, y1 - y0, h])}
-      {edges.front && wall([x0, y1 - t, z], [x1 - x0, t, h])}
+      <Box at={[x0, y0, z0]} size={[x1 - x0, y1 - y0, z1 - z0]} color={conc} />
+      <Decal plane="y" at={[x0, y1 + 0.002, top]} size={[x1 - x0, top - z0]}>
+        <Facade w={x1 - x0} h={top - z0} lights={lights} seed={seed} />
+      </Decal>
+      {right && (
+        <Decal plane="x" at={[x1 + 0.002, y1, top]} size={[y1 - y0, top - z0]}>
+          <Facade w={y1 - y0} h={top - z0} lights={lights} seed={seed + 1} />
+        </Decal>
+      )}
+      <Box at={[x0 - 0.03, y0 - 0.03, z1]} size={[x1 - x0 + 0.06, y1 - y0 + 0.06, 0.1]} color={PAL.charcoal} top={amb.sky === "snow" ? "#E9EDF2" : shade(conc, 0.12)} />
     </g>
   );
 }
