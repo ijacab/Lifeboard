@@ -26,11 +26,18 @@ export function wmoToSky(code: number): Sky {
   return "cloudy";
 }
 
+/** Where the weather is from until another town is chosen. */
+export const DEFAULT_PLACE: Place = { name: "Melbourne", detail: "Victoria, Australia", lat: -37.814, lon: 144.963 };
+
 export interface HourSlot {
   at: number;
   temp: number;
   sky: Sky;
   rainChance: number;
+  /** Added later: older cached forecasts don't have these. */
+  feels?: number;
+  humidity?: number;
+  uv?: number;
 }
 
 export interface DaySlot {
@@ -41,6 +48,13 @@ export interface DaySlot {
   rainChance: number;
   sunrise: number;
   sunset: number;
+  uvMax?: number;
+  /** Millimetres. */
+  rainSum?: number;
+  feelsMax?: number;
+  feelsMin?: number;
+  /** km/h */
+  windMax?: number;
 }
 
 export interface Weather {
@@ -55,6 +69,8 @@ export interface Weather {
     humidity: number;
     wind: number;
     windDir: number;
+    gusts?: number;
+    uv?: number;
   };
   hours: HourSlot[];
   days: DaySlot[];
@@ -87,12 +103,17 @@ interface ForecastJson {
     weather_code: number;
     wind_speed_10m: number;
     wind_direction_10m: number;
+    wind_gusts_10m?: number;
+    uv_index?: number;
   };
   hourly: {
     time: string[];
     temperature_2m: number[];
     weather_code: number[];
     precipitation_probability: (number | null)[];
+    apparent_temperature?: number[];
+    relative_humidity_2m?: number[];
+    uv_index?: (number | null)[];
   };
   daily: {
     time: string[];
@@ -102,6 +123,11 @@ interface ForecastJson {
     sunrise: string[];
     sunset: string[];
     precipitation_probability_max: (number | null)[];
+    uv_index_max?: (number | null)[];
+    precipitation_sum?: (number | null)[];
+    apparent_temperature_max?: number[];
+    apparent_temperature_min?: number[];
+    wind_speed_10m_max?: number[];
   };
 }
 
@@ -113,9 +139,12 @@ export function parseForecast(json: ForecastJson, lat: number, lon: number, plac
       temp: json.hourly.temperature_2m[i],
       sky: wmoToSky(json.hourly.weather_code[i]),
       rainChance: json.hourly.precipitation_probability[i] ?? 0,
+      feels: json.hourly.apparent_temperature?.[i],
+      humidity: json.hourly.relative_humidity_2m?.[i],
+      uv: json.hourly.uv_index?.[i] ?? undefined,
     }))
     .filter((h) => h.at >= now - 60 * 60 * 1000)
-    .slice(0, 24);
+    .slice(0, 36);
   const days: DaySlot[] = json.daily.time.map((date, i) => ({
     date,
     max: json.daily.temperature_2m_max[i],
@@ -124,6 +153,11 @@ export function parseForecast(json: ForecastJson, lat: number, lon: number, plac
     rainChance: json.daily.precipitation_probability_max[i] ?? 0,
     sunrise: localToEpoch(json.daily.sunrise[i], off),
     sunset: localToEpoch(json.daily.sunset[i], off),
+    uvMax: json.daily.uv_index_max?.[i] ?? undefined,
+    rainSum: json.daily.precipitation_sum?.[i] ?? undefined,
+    feelsMax: json.daily.apparent_temperature_max?.[i],
+    feelsMin: json.daily.apparent_temperature_min?.[i],
+    windMax: json.daily.wind_speed_10m_max?.[i],
   }));
   return {
     fetchedAt: now,
@@ -137,6 +171,8 @@ export function parseForecast(json: ForecastJson, lat: number, lon: number, plac
       humidity: json.current.relative_humidity_2m,
       wind: json.current.wind_speed_10m,
       windDir: json.current.wind_direction_10m,
+      gusts: json.current.wind_gusts_10m,
+      uv: json.current.uv_index,
     },
     hours,
     days,
@@ -148,10 +184,10 @@ export async function fetchWeather(lat: number, lon: number, placeName?: string)
     latitude: lat.toFixed(3),
     longitude: lon.toFixed(3),
     current:
-      "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m",
-    hourly: "temperature_2m,weather_code,precipitation_probability",
+      "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index",
+    hourly: "temperature_2m,weather_code,precipitation_probability,apparent_temperature,relative_humidity_2m,uv_index",
     daily:
-      "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max",
+      "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,uv_index_max,precipitation_sum,apparent_temperature_max,apparent_temperature_min,wind_speed_10m_max",
     timezone: "auto",
     forecast_days: "7",
   });

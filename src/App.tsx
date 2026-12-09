@@ -5,7 +5,7 @@ import { lampOn } from "./data/reducer";
 import { ambience, readOverrides, useNow, useWeather } from "./data/environment";
 import { skyPaint } from "./data/daylight";
 import { formatTime, hhmmOf } from "./data/dates";
-import { SKY_WORDS } from "./data/weather";
+import { DEFAULT_PLACE, SKY_WORDS } from "./data/weather";
 import { ROOMS } from "./scene/geometry";
 import { buildGlance } from "./scene/glance";
 import { Precipitation } from "./scene/Precipitation";
@@ -79,7 +79,9 @@ export function App() {
   const dispatch = useDispatch();
   const realNow = useNow();
   const overrides = useMemo(() => readOverrides(window.location.search), []);
-  const weather = useWeather(state.settings.place);
+  // Melbourne until another town is chosen; the browser's location only when asked for
+  const place = state.settings.followLocation ? undefined : (state.settings.place ?? DEFAULT_PLACE);
+  const weather = useWeather(place);
   const w = weather.kind === "ready" || weather.kind === "error" ? weather.weather : undefined;
   const amb = ambience(realNow, w, overrides);
   const glance = buildGlance(state, amb);
@@ -214,6 +216,10 @@ export function App() {
           facts={glance}
           sky={amb.sky}
           night={nightish && amb.phase !== "dawn"}
+          weather={w}
+          now={amb.now}
+          unit={state.settings.unit}
+          clock={state.settings.clock}
           onTick={tickTask}
           onCheer={cheer}
           onMore={() => openRoom("study")}
@@ -254,7 +260,7 @@ export function App() {
         <Sheet title={SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
           {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} />}
           {open === "kitchen" && <CalendarSheet now={amb.now} />}
-          {open === "attic" && <WeatherSheet status={weather} now={amb.now} />}
+          {open === "attic" && <WeatherSheet status={weather} now={amb.now} place={place} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
           {open === "bedroom" && <NightSheet />}
         </Sheet>

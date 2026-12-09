@@ -1269,6 +1269,140 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.fact-note {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.outlook {
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.parts li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--paper-2);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.parts strong {
+  font-size: 1.05rem;
+}
+
+/* temperature chart: one series, so no legend; colours validated against both sheet surfaces */
+.sheet {
+  --chart-temp: #c8742a;
+  --chart-rain: #4a78b8;
+}
+
+.is-kiosk.is-dark .sheet {
+  --chart-temp: #d4822f;
+  --chart-rain: #5f95e6;
+}
+
+.temp-chart {
+  position: relative;
+  margin: 4px 0 6px;
+  touch-action: pan-y;
+}
+
+.temp-chart svg {
+  display: block;
+  overflow: visible;
+  border-radius: 6px;
+}
+
+.temp-chart svg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.tc-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tc-tick {
+  fill: var(--ink-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-label {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-area {
+  fill: var(--chart-temp);
+  opacity: 0.1;
+}
+
+.tc-line {
+  fill: none;
+  stroke: var(--chart-temp);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.tc-dot {
+  fill: var(--chart-temp);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.tc-rain {
+  fill: var(--chart-rain);
+}
+
+.tc-cross line {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+
+.tc-tip {
+  position: absolute;
+  top: -46px;
+  width: 128px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 4px 14px rgba(46, 34, 48, 0.16);
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  line-height: 1.3;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-tip strong {
+  font-size: 1rem;
+}
+
 .facts abbr {
   text-decoration: none;
   font-weight: 500;
@@ -2193,4 +2327,127 @@ kbd {
 .is-kiosk.is-dark .room-nav button[aria-pressed="true"] {
   background: #f3e6d0;
   color: #25223a;
+}
+
+/* the glance card's weather: enough to dress by */
+.glance-wx {
+  margin-top: 12px;
+}
+
+.glance-wx .glance-weather {
+  margin-top: 0 !important;
+  gap: 10px;
+}
+
+.glance-wx .glance-temp {
+  font-size: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.glance-wx-words {
+  display: grid;
+  line-height: 1.25;
+}
+
+.glance-sky {
+  color: var(--card-ink);
+  font-weight: 600;
+}
+
+.glance-feels {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-stats {
+  margin-top: 6px !important;
+  font-size: 0.9rem;
+  color: var(--card-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.hl-short {
+  display: none;
+}
+
+.glance-uv {
+  color: var(--card-soft);
+}
+
+.glance-parts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.glance-parts li {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 5px 2px 6px;
+  border-radius: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-parts li:first-child {
+  background: var(--card-well);
+}
+
+.glance-part-name {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--card-soft);
+  white-space: nowrap;
+}
+
+.glance-part-temp {
+  font-weight: 650;
+}
+
+.glance-part-rain {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: #3f6f6d;
+}
+
+.is-dark .glance-part-rain {
+  color: #8fc7c4;
+}
+
+.glance-outlook {
+  margin-top: 9px !important;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--card-ink);
+  text-wrap: pretty;
+}
+
+@media (max-height: 640px) and (min-aspect-ratio: 9/10) {
+  .glance-parts,
+  .glance-stats,
+  .hl-long {
+    display: none !important;
+  }
+
+  .hl-short {
+    display: inline !important;
+  }
+
+  .glance-wx {
+    margin-top: 6px;
+  }
+
+  .glance-wx .glance-temp {
+    font-size: 1.5rem;
+  }
+
+  .glance-outlook {
+    margin-top: 5px !important;
+    font-size: 0.88rem;
+  }
 }

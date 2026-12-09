@@ -70,8 +70,9 @@ export interface Place {
 export interface Settings {
   unit: "c" | "f";
   clock: "12" | "24";
-  /** A chosen town. When missing, the browser location is used. */
+  /** A chosen town. When missing, Melbourne, unless `followLocation` asks for the browser's location. */
   place?: Place;
+  followLocation?: boolean;
   /** Hallway display: big glance info, controls that hide when idle, drift and night dimming. */
   kiosk: boolean;
   /** Quiet hours for the hallway display, "HH:MM". Dimmed from `dimFrom` until `dimTo`. */

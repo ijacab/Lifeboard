@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
-import { SKY_WORDS, type Sky } from "./data/weather";
+import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
+import { dayAhead, outlook, partLabel, uvWord } from "./data/outlook";
 import { SkyIcon } from "./sheets/icons";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
@@ -12,6 +13,10 @@ interface Props {
   facts: Facts;
   sky: Sky;
   night: boolean;
+  weather?: Weather;
+  now: Date;
+  unit: "c" | "f";
+  clock: "12" | "24";
   onTick: (id: string) => void;
   onCheer: () => void;
   onMore: () => void;
@@ -21,7 +26,7 @@ interface Props {
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, onTick, onCheer, onMore }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore }, ref) {
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
   const timers = useRef(leaving);
@@ -92,12 +97,16 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
         <p className="glance-date">
           {d.weekday}, {d.day} {month}
         </p>
-        {temp && (
-          <p className="glance-weather">
-            <SkyIcon sky={sky} size={30} night={night} />
-            <span className="glance-temp">{temp}</span>
-            <span className="glance-sky">{SKY_WORDS[sky]}</span>
-          </p>
+        {weather ? (
+          <GlanceWeather w={weather} sky={sky} night={night} now={now} unit={unit} clock={clock} />
+        ) : (
+          temp && (
+            <p className="glance-weather">
+              <SkyIcon sky={sky} size={30} night={night} />
+              <span className="glance-temp">{temp}</span>
+              <span className="glance-sky">{SKY_WORDS[sky]}</span>
+            </p>
+          )
         )}
         <div className="glance-next">
           <p className="glance-label">Next</p>
@@ -146,3 +155,61 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
     </section>
   );
 });
+
+/**
+ * The weather, enough to dress by: now and how it feels, today's range, humidity, rain and UV,
+ * the parts of the day ahead, and one plain sentence about what's coming.
+ */
+function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: Sky; night: boolean; now: Date; unit: "c" | "f"; clock: "12" | "24" }) {
+  const u = (c: number) => `${toUnit(c, unit)}°`;
+  const today = w.days[0];
+  const parts = dayAhead(w, now);
+  const said = outlook(w, now, unit, clock);
+  // today's peak, worth knowing while the sun is up; meaningless after dark
+  const uv = night ? undefined : today?.uvMax;
+  return (
+    <div className="glance-wx">
+      <p className="glance-weather">
+        <SkyIcon sky={sky} size={34} night={night} />
+        <span className="glance-temp">{u(w.now.temp)}</span>
+        <span className="glance-wx-words">
+          <span className="glance-sky">{SKY_WORDS[sky]}</span>
+          <span className="glance-feels">
+            Feels {u(w.now.feels)}
+            {today && (
+              <>
+                {" "}
+                · <span className="hl-long">High {u(today.max)} · Low {u(today.min)}</span>
+                <span className="hl-short">
+                  {u(today.max)} / {u(today.min)}
+                </span>
+              </>
+            )}
+          </span>
+        </span>
+      </p>
+      <p className="glance-stats">
+        Humidity {Math.round(w.now.humidity)}%
+        {uv !== undefined && (
+          <>
+            {" "}
+            · UV {Math.round(uv)} <span className="glance-uv">{uvWord(uv)}</span>
+          </>
+        )}
+      </p>
+      {parts.length > 1 && (
+        <ol className="glance-parts" aria-label="The day ahead">
+          {parts.map((p) => (
+            <li key={`${p.name}${p.tomorrow}`}>
+              <span className="glance-part-name">{partLabel(p)}</span>
+              <SkyIcon sky={p.sky} size={24} night={p.night} />
+              <span className="glance-part-temp">{u(p.temp)}</span>
+              {p.rainChance >= 20 && <span className="glance-part-rain">{p.rainChance}%</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {said && <p className="glance-outlook">{said}</p>}
+    </div>
+  );
+}

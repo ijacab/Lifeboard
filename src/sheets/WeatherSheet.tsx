@@ -4,9 +4,11 @@ import type { Place } from "../data/types";
 import type { WeatherStatus } from "../data/environment";
 import { formatTime, fromDayKey, hhmmOf, relativeDay } from "../data/dates";
 import { SKY_WORDS, compass, isNightAt, searchPlaces, toUnit, type Weather } from "../data/weather";
+import { dayAhead, outlook, partLabel, uvWord } from "../data/outlook";
 import { SkyIcon } from "./icons";
+import { TempChart } from "./TempChart";
 
-function PlacePicker({ current, located }: { current?: Place; located: boolean }) {
+function PlacePicker({ current, located, following }: { current?: Place; located: boolean; following: boolean }) {
   const dispatch = useDispatch();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
@@ -50,7 +52,7 @@ function PlacePicker({ current, located }: { current?: Place; located: boolean }
                 type="button"
                 className="linklike"
                 onClick={() => {
-                  dispatch({ type: "settings/set", patch: { place: p } });
+                  dispatch({ type: "settings/set", patch: { place: p, followLocation: false } });
                   setResults(null);
                   setQuery("");
                 }}
@@ -61,8 +63,8 @@ function PlacePicker({ current, located }: { current?: Place; located: boolean }
           ))}
         </ul>
       )}
-      {current && (
-        <button type="button" className="btn small ghost" onClick={() => dispatch({ type: "settings/set", patch: { place: undefined } })}>
+      {!following && (
+        <button type="button" className="btn small ghost" onClick={() => dispatch({ type: "settings/set", patch: { place: undefined, followLocation: true } })}>
           Use my location instead
         </button>
       )}
@@ -77,6 +79,12 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
   const hi = Math.max(...w.days.map((d) => d.max));
   const span = Math.max(1, hi - lo);
   const today = w.days[0];
+  const uv = w.now.uv;
+  const parts = dayAhead(w, now);
+  // the daily figure and the hours can disagree; never say less than the hours still to come
+  const midnight = new Date(now).setHours(24, 0, 0, 0);
+  const rainToday = Math.max(today?.rainChance ?? 0, ...w.hours.filter((h) => h.at >= now.getTime() - 3600e3 && h.at < midnight).map((h) => h.rainChance));
+  const said = outlook(w, now, settings.unit, settings.clock);
   return (
     <>
       <div className="now">
@@ -86,12 +94,22 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
           <p>
             {SKY_WORDS[w.now.sky]} in {w.placeName}
           </p>
+          {today && (
+            <p className="muted">
+              High {u(today.max)} · Low {u(today.min)}
+            </p>
+          )}
         </div>
       </div>
       <dl className="facts">
         <div>
           <dt>Feels like</dt>
-          <dd>{u(w.now.feels)}</dd>
+          <dd>
+            {u(w.now.feels)}
+            {today?.feelsMax !== undefined && Math.round(today.feelsMax) > Math.round(w.now.feels) && (
+              <span className="fact-note">up to {u(today.feelsMax)} today</span>
+            )}
+          </dd>
         </div>
         <div>
           <dt>Humidity</dt>
@@ -107,8 +125,31 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
                 .map((p) => p[0].toUpperCase())
                 .join("")}
             </abbr>
+            {w.now.gusts !== undefined && w.now.gusts >= w.now.wind + 10 && <span className="fact-note">gusts {Math.round(w.now.gusts)}</span>}
           </dd>
         </div>
+        {uv !== undefined && (
+          <div>
+            <dt>UV {today?.uvMax !== undefined && uv < today.uvMax ? "now" : "index"}</dt>
+            <dd>
+              {Math.round(uv)} <span className="fact-note">{uvWord(uv)}</span>
+              {today?.uvMax !== undefined && Math.round(today.uvMax) > Math.round(uv) && <span className="fact-note">peak {Math.round(today.uvMax)} today</span>}
+            </dd>
+          </div>
+        )}
+        {today && (
+          <div>
+            <dt>Rain today</dt>
+            <dd>
+              {rainToday}%
+              {today.rainSum !== undefined && today.rainSum >= 0.2 && (
+                <span className="fact-note">
+                  about {today.rainSum < 1 ? today.rainSum.toFixed(1) : Math.round(today.rainSum)} mm
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
         {today && (
           <div>
             <dt>Sun</dt>
@@ -118,6 +159,25 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
           </div>
         )}
       </dl>
+
+      <section className="group">
+        <h3>The day ahead</h3>
+        {said && <p className="outlook">{said}</p>}
+        {parts.length > 1 && (
+          <ol className="parts">
+            {parts.map((p) => (
+              <li key={`${p.name}${p.tomorrow}`}>
+                <span className="muted">{partLabel(p)}</span>
+                <SkyIcon sky={p.sky} size={28} night={p.night} />
+                <span className="sr-only">{SKY_WORDS[p.sky]},</span>
+                <strong>{u(p.temp)}</strong>
+                <span className="rain-chance">{p.rainChance >= 20 ? `${p.rainChance}% rain` : "\u00a0"}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <TempChart hours={w.hours} now={now} unit={settings.unit} clock={settings.clock} />
+      </section>
 
       <section className="group">
         <h3>Next hours</h3>
@@ -158,7 +218,7 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
   );
 }
 
-export function WeatherSheet({ status, now }: { status: WeatherStatus; now: Date }) {
+export function WeatherSheet({ status, now, place }: { status: WeatherStatus; now: Date; place?: Place }) {
   const { settings } = useAppState();
   const w = status.kind === "ready" ? status.weather : status.kind === "error" ? status.weather : undefined;
   return (
@@ -170,7 +230,7 @@ export function WeatherSheet({ status, now }: { status: WeatherStatus; now: Date
       {status.kind === "error" && <p className="notice">Couldn’t reach the weather service ({status.message}).{w ? " Showing the last forecast." : ""}</p>}
       {status.kind === "ready" && status.stale && <p className="muted small">Updating…</p>}
       {w && <Forecast w={w} now={now} />}
-      <PlacePicker current={settings.place} located={status.kind !== "no-place"} />
+      <PlacePicker current={place} located={status.kind !== "no-place"} following={!!settings.followLocation} />
       <p className="muted small">
         Weather from <a href="https://open-meteo.com/">Open-Meteo</a>.
       </p>
