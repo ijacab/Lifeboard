@@ -173,3 +173,17 @@ describe("korean", () => {
     expect(s.korean.marks.w1).toBeUndefined();
   });
 });
+
+describe("shopping, undo a clear", () => {
+  it("puts the trolley and the history back as they were", () => {
+    let s = reducer(initialState, { type: "shop/add", id: "a", name: "milk", aisle: "dairy", now: 1 });
+    s = reducer(s, { type: "shop/toggle", id: "a" });
+    const before = { shopping: s.shopping, shopHistory: s.shopHistory };
+    s = reducer(s, { type: "shop/clearGot", now: 5 });
+    expect(s.shopping).toHaveLength(0);
+    expect(s.shopHistory).toHaveLength(1);
+    s = reducer(s, { type: "shop/unclear", ...before });
+    expect(s.shopping.map((i) => i.name)).toEqual(["milk"]);
+    expect(s.shopHistory).toHaveLength(0);
+  });
+});

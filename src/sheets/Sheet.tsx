@@ -7,9 +7,10 @@ export function Sheet({ title, kicker, onClose, children }: { title: string; kic
   const heading = useRef<HTMLHeadingElement>(null);
   // a soft shadow under the header once the content scrolls beneath it
   const [scrolled, setScrolled] = useState(false);
+  // a new room's sheet takes focus; switching tabs within one doesn't
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-  }, [title]);
+  }, [kicker]);
   return (
     <aside className="sheet" role="dialog" aria-modal="false" aria-labelledby={id}>
       <header className={`sheet-head${scrolled ? " is-scrolled" : ""}`}>

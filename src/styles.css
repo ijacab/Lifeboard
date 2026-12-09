@@ -904,6 +904,98 @@ a {
   color: #8a3d33;
 }
 
+/* tabs inside a sheet: a quiet segmented control */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+
+.tabs [role="tab"] {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(46, 34, 48, 0.12);
+}
+
+.tabs [role="tab"]:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.tabs .count {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.shop-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.shop-qty {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.usuals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.usuals-label {
+  margin-right: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.usuals .due-chip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.shop-edit .shop-qty-input {
+  margin-top: 6px;
+}
+
+.shop-aisle select {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
 /* the task composer: a roomy field, then quick due chips */
 .composer {
   display: block;
@@ -1869,6 +1961,60 @@ kbd {
   background: var(--card-well);
 }
 
+.glance-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 2px;
+}
+
+.glance-foot .glance-more {
+  margin-top: 0;
+  flex: none;
+}
+
+.glance-shop {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 62%;
+  min-height: 38px;
+  margin-left: auto;
+  padding: 0 13px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card-well);
+  color: var(--card-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.glance-shop svg {
+  flex: none;
+  color: var(--card-soft);
+}
+
+.glance-shop-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-shop-names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--card-soft);
+}
+
+.glance-shop:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .glance-event {
   display: grid;
   margin-top: 3px !important;
@@ -2382,6 +2528,7 @@ kbd {
 .is-kiosk.is-dark .sheet .time-field-inputs,
 .is-kiosk.is-dark .sheet .due-chip:not([aria-pressed="true"]),
 .is-kiosk.is-dark .sheet .repeat-panel,
+.is-kiosk.is-dark .sheet .shop-aisle select,
 .is-kiosk.is-dark .sheet .tick {
   background: #1c1a2e;
   color: var(--ink);

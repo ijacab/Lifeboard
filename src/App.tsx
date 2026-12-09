@@ -12,7 +12,7 @@ import { Precipitation } from "./scene/Precipitation";
 import { ROOM_LABEL, Scene } from "./scene/Scene";
 import { Sheet } from "./sheets/Sheet";
 import { TasksSheet } from "./sheets/TasksSheet";
-import { CalendarSheet } from "./sheets/CalendarSheet";
+import { KitchenSheet, type KitchenTab } from "./sheets/KitchenSheet";
 import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
 import { NightSheet } from "./sheets/NightSheet";
@@ -27,9 +27,12 @@ const SHEET_ROOMS = ROOMS.map((r) => r.id);
 const SHEET_TITLE: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Settings", bedroom: "Hallway display" };
 
 function roomFromHash(): SheetRoom | null {
-  const h = window.location.hash.slice(1) as SheetRoom;
-  return SHEET_ROOMS.includes(h) ? h : null;
+  const h = window.location.hash.slice(1);
+  if (h === "shopping") return "kitchen";
+  return SHEET_ROOMS.includes(h as SheetRoom) ? (h as SheetRoom) : null;
 }
+
+const tabFromHash = (): KitchenTab => (window.location.hash === "#shopping" ? "shopping" : "calendar");
 
 /** Tablets and up: big enough to keep the glance panel up beside the flat. */
 const ROOMY = "(min-width: 700px) and (min-height: 440px)";
@@ -111,10 +114,17 @@ export function App() {
   const happyTimer = useRef<number | undefined>(undefined);
   const returnFocus = useRef<HTMLElement | null>(null);
 
-  const openRoom = useCallback((room: SheetRoom) => {
+  const [kitchenTab, setKitchenTab] = useState<KitchenTab>(tabFromHash);
+  const openRoom = useCallback((room: SheetRoom, tab?: KitchenTab) => {
     if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
-    history.replaceState(null, "", `#${room}`);
+    const t = room === "kitchen" ? (tab ?? "calendar") : undefined;
+    if (room === "kitchen") setKitchenTab(t!);
+    history.replaceState(null, "", `#${t === "shopping" ? "shopping" : room}`);
     setOpen(room);
+  }, []);
+  const switchKitchen = useCallback((tab: KitchenTab) => {
+    setKitchenTab(tab);
+    history.replaceState(null, "", `#${tab === "shopping" ? "shopping" : "kitchen"}`);
   }, []);
   const close = useCallback(() => {
     history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -132,7 +142,10 @@ export function App() {
   const { tick: tickTask } = useTaskActions();
 
   useEffect(() => {
-    const onHash = () => setOpen(roomFromHash());
+    const onHash = () => {
+      setOpen(roomFromHash());
+      setKitchenTab(tabFromHash());
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -157,7 +170,9 @@ export function App() {
       case "study":
         return `Study: ${glance.openTasks === 0 ? "nothing to do" : `${glance.openTasks} to do`}`;
       case "kitchen":
-        return `Kitchen: calendar${glance.nextEvent ? `, next ${glance.nextEvent.title} ${glance.nextEvent.when}` : ", nothing planned"}`;
+        return `Kitchen: calendar${glance.nextEvent ? `, next ${glance.nextEvent.title} ${glance.nextEvent.when}` : ", nothing planned"}; shopping, ${
+          glance.shopping.count ? `${glance.shopping.count} on the list` : "list empty"
+        }`;
       case "attic":
         return `Terrace: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
       case "hearth":
@@ -223,6 +238,7 @@ export function App() {
           onTick={tickTask}
           onCheer={cheer}
           onMore={() => openRoom("study")}
+          onShopping={() => openRoom("kitchen", "shopping")}
         />
       )}
 
@@ -257,9 +273,9 @@ export function App() {
       </nav>
 
       {open && (
-        <Sheet title={SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
+        <Sheet title={open === "kitchen" && kitchenTab === "shopping" ? "Shopping" : SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
           {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} />}
-          {open === "kitchen" && <CalendarSheet now={amb.now} />}
+          {open === "kitchen" && <KitchenSheet now={amb.now} tab={kitchenTab} onTab={switchKitchen} />}
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} place={place} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
           {open === "bedroom" && <NightSheet />}

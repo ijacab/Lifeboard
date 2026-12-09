@@ -1,4 +1,4 @@
-import type { Aisle, AppState, CalEvent, Repeat, RoomId, Settings, ShopItem, Task } from "./types";
+import type { Aisle, AppState, CalEvent, Repeat, RoomId, Settings, ShopHistory, ShopItem, Task } from "./types";
 import { dayKey } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
@@ -34,6 +34,8 @@ export type Action =
   | { type: "shop/delete"; id: string }
   | { type: "shop/clearGot"; now: number }
   | { type: "shop/restore"; item: ShopItem }
+  /** Undo a "Clear trolley": the list and the history as they were. */
+  | { type: "shop/unclear"; shopping: ShopItem[]; shopHistory: ShopHistory[] }
   | { type: "korean/mark"; id: string; mark: "known" | "learning" | null }
   | { type: "korean/review"; id: string; knew: boolean }
   | { type: "event/add"; event: CalEvent }
@@ -166,6 +168,8 @@ function step(state: AppState, action: Action): AppState {
       const has = state.shopping.some((i) => i.id === action.item.id);
       return { ...state, shopping: has ? state.shopping.map((i) => (i.id === action.item.id ? action.item : i)) : [...state.shopping, action.item] };
     }
+    case "shop/unclear":
+      return { ...state, shopping: action.shopping, shopHistory: action.shopHistory };
     case "korean/mark": {
       const marks = { ...state.korean.marks };
       if (action.mark) marks[action.id] = action.mark;

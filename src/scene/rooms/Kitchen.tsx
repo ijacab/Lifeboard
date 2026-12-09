@@ -154,6 +154,62 @@ function FridgeCalendar({ month, day, weekday }: { month: string; day: string; w
   );
 }
 
+/** The shopping list, a torn-off note held to the lower fridge door: a line per item, up to eight. */
+function FridgeList({ count }: { count: number }) {
+  const tint = useTint();
+  if (count === 0) return null;
+  const lines = Math.min(count, 8);
+  const w = 0.6;
+  const h = 0.3 + lines * 0.085;
+  // ragged, handwritten-looking line lengths that don't change between renders
+  const len = [0.78, 0.55, 0.68, 0.48, 0.72, 0.6, 0.42, 0.66];
+  return (
+    <Decal plane="y" at={[3.7, 0.853, 1.9]} size={[w, h]}>
+      <rect width={w} height={h} fill={tint("#FFF7D6")} />
+      <path className="decal-shape" d={`M0,${h} l${w * 0.25},-0.02 l${w * 0.25},0.02 l${w * 0.25},-0.02 l${w * 0.25},0.02`} fill="none" stroke={tint("#E3D7AE")} strokeWidth={0.012} />
+      <SceneText x={0.08} y={0.16} size={0.085} font="hand" weight={700} fill={tint(PAL.charcoal)}>
+        shopping
+      </SceneText>
+      {Array.from({ length: lines }, (_, i) => (
+        <g key={i}>
+          <circle cx={0.1} cy={0.255 + i * 0.085} r={0.012} fill={tint(PAL.charcoal)} opacity={0.6} />
+          <rect x={0.14} y={0.245 + i * 0.085} width={(w - 0.2) * len[i]} height={0.018} rx={0.009} fill={tint(PAL.indigo2)} opacity={0.75} />
+        </g>
+      ))}
+      <circle cx={w / 2} cy={0.0} r={0.045} fill={tint(PAL.matcha)} />
+    </Decal>
+  );
+}
+
+/** A canvas tote waiting by the counter while there's shopping to do; fuller the longer the list. */
+function Tote({ count }: { count: number }) {
+  const tint = useTint();
+  if (count === 0) return null;
+  // on the floor at the end of the counter, ready to grab on the way out
+  const x = 3.0;
+  const y = 1.1;
+  const z = 0;
+  const [w, d, h] = [0.38, 0.2, 0.4];
+  return (
+    <g>
+      {count > 4 && (
+        <>
+          {/* a baguette and a leek poking out of the top */}
+          <Box at={[x + 0.07, y + 0.06, z + h - 0.05]} size={[0.07, 0.07, 0.3]} color="#D9A55F" />
+          <Cyl at={[x + 0.27, y + 0.1, z + h - 0.05]} r={0.035} h={0.24} color="#E6EBD2" />
+          <Cyl at={[x + 0.27, y + 0.1, z + h + 0.19]} r={0.042} h={0.14} color={PAL.matcha} />
+        </>
+      )}
+      <Box at={[x, y, z]} size={[w, d, h]} color="#E8DFCC" />
+      <Decal plane="y" at={[x, y + d + 0.001, z + h + 0.22]} size={[w, h + 0.22]}>
+        {/* the handle, looped up from the front edge */}
+        <path className="decal-shape" d={`M0.08,0.22 C0.08,0.02 ${w - 0.08},0.02 ${w - 0.08},0.22`} fill="none" stroke={tint("#C9B994")} strokeWidth={0.03} strokeLinecap="round" />
+        <rect x={0.11} y={0.36} width={w - 0.22} height={0.13} rx={0.02} fill={tint(PAL.indigo2)} opacity={0.85} />
+      </Decal>
+    </g>
+  );
+}
+
 /** A slim black gooseneck tap: a round stem curving over into the sink. */
 function Tap({ at: [x, y, z] }: { at: P3 }) {
   const steel = useLight().at([x, y, z + 0.4], [0.5, 0.5, 0.6])(PAL.charcoal);
@@ -334,6 +390,8 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         <Counter />
         <Fridge />
         <FridgeCalendar {...glance.todayLabel} />
+        <FridgeList count={glance.shopping.count} />
+        <Tote count={glance.shopping.count} />
 
         {/* a long runner down the galley, between the counter and the table */}
         <Rug at={[0.55, 1.35, 0]} size={[3.9, 1.25]} color="#C9B79A" stripe={PAL.indigo2} />

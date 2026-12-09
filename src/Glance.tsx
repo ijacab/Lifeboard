@@ -3,7 +3,7 @@ import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
 import { dayAhead, outlook, partLabel, uvWord } from "./data/outlook";
-import { RepeatIcon, SkyIcon } from "./sheets/icons";
+import { BagIcon, RepeatIcon, SkyIcon } from "./sheets/icons";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
 const LEAVE_MS = 900;
@@ -20,13 +20,14 @@ interface Props {
   onTick: (id: string) => void;
   onCheer: () => void;
   onMore: () => void;
+  onShopping: () => void;
 }
 
 /**
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping }, ref) {
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
   const timers = useRef(leaving);
@@ -154,10 +155,29 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
             })}
           </ul>
         )}
-        {more > 0 && (
-          <button type="button" className="glance-more" onClick={onMore}>
-            {more} more in the study
-          </button>
+        {(more > 0 || facts.shopping.count > 0) && (
+          <div className="glance-foot">
+            {more > 0 && (
+              <button type="button" className="glance-more" onClick={onMore}>
+                {more} more in the study
+              </button>
+            )}
+            {facts.shopping.count > 0 && (
+              <button
+                type="button"
+                className="glance-shop"
+                onClick={onShopping}
+                aria-label={`Shopping list, ${facts.shopping.count} to buy: ${facts.shopping.names.join(", ")}`}
+              >
+                <BagIcon />
+                <span className="glance-shop-count">{facts.shopping.count}</span>
+                <span className="glance-shop-names">
+                  {facts.shopping.names.slice(0, 2).join(", ")}
+                  {facts.shopping.count > 2 && "…"}
+                </span>
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>

@@ -51,5 +51,9 @@ export function buildGlance(state: AppState, amb: Ambience): Glance {
     temp: amb.temp === undefined ? undefined : `${toUnit(amb.temp, unit)}°`,
     tempLevel: amb.temp === undefined ? 0.4 : Math.min(1, Math.max(0.05, (amb.temp + 10) / 45)),
     clock: { h: now.getHours(), m: now.getMinutes() },
+    shopping: (() => {
+      const left = state.shopping.filter((i) => !i.got).sort((a, b) => a.addedAt - b.addedAt);
+      return { count: left.length, names: left.map((i) => i.name) };
+    })(),
   };
 }

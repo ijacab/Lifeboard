@@ -24,6 +24,8 @@ export interface Glance {
   /** Fraction of the thermometer filled, 0..1 */
   tempLevel: number;
   clock: { h: number; m: number };
+  /** Still to buy: how many, and their names in the order they were added. */
+  shopping: { count: number; names: string[] };
 }
 
 export interface RoomProps {

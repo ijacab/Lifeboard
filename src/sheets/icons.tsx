@@ -45,6 +45,16 @@ export function RepeatIcon({ size = 14 }: { size?: number }) {
   );
 }
 
+/** A shopping tote. */
+export function BagIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg {...common} width={size} height={size}>
+      <path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z" />
+      <path d="M9 10V6.5a3 3 0 0 1 6 0V10" />
+    </svg>
+  );
+}
+
 export function PlusIcon() {
   return (
     <svg {...common} width={18} height={18} strokeWidth={2.4}>
