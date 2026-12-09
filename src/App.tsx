@@ -19,6 +19,7 @@ import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
+import { useNeighbours, usePublish } from "./data/neighbourhood";
 import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
@@ -97,6 +98,9 @@ export function App() {
   const amb = ambience(realNow, w, overrides);
   // ?flat=full shows the flat with everything bought, to see what's ahead (or for screenshots)
   const glance = buildGlance(state, amb, FLAT_PREVIEW);
+  // friends' flats, and keeping ours up to date for them (only once it's in a neighbourhood)
+  const neighbours = useNeighbours(state);
+  usePublish(state);
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
   const autoFor = useCallback((room: RoomId) => (room === "attic" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
   const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
@@ -336,7 +340,7 @@ export function App() {
       )}
       {homeOpen && !open && (
         <Sheet title="Your flat" kicker="Points" onClose={close}>
-          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} />
+          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} hoods={neighbours.hoods} onHoodsChanged={neighbours.refresh} />
         </Sheet>
       )}
       {!open && !homeOpen && !voice && (

@@ -4,6 +4,8 @@ import { POINTS_HELP } from "../data/game";
 import type { LedgerEntry, RoomId } from "../data/types";
 import { useToast } from "../Toast";
 import { relativeDay, dayKey } from "../data/dates";
+import type { Hood, NeighbourFlat } from "../data/neighbourhood";
+import { Neighbours } from "./Neighbours";
 
 const ROOM_TABS: { id: RoomId; label: string }[] = [
   { id: "bedroom", label: "Bedroom" },
@@ -51,7 +53,21 @@ function holdUp(o: Offer): string | undefined {
  * "Your flat": the points earned by getting things done, the level they've reached, and what they
  * buy for the flat, room by room. Buying shows in the scene at once and can be undone.
  */
-export function HomeSheet({ room, onRoom, now }: { room: RoomId; onRoom: (r: RoomId) => void; now: Date }) {
+export function HomeSheet({
+  room,
+  onRoom,
+  now,
+  hoods,
+  onVisit,
+  onHoodsChanged,
+}: {
+  room: RoomId;
+  onRoom: (r: RoomId) => void;
+  now: Date;
+  hoods: Hood[];
+  onVisit?: (f: NeighbourFlat) => void;
+  onHoodsChanged: () => void;
+}) {
   const state = useAppState();
   const dispatch = useDispatch();
   const toast = useToast();
@@ -130,6 +146,8 @@ export function HomeSheet({ room, onRoom, now }: { room: RoomId; onRoom: (r: Roo
           })}
         </ul>
       </section>
+
+      <Neighbours hoods={hoods} onVisit={onVisit} onChanged={onHoodsChanged} />
 
       <section className="group">
         <h3>Lately</h3>

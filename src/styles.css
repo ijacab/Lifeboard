@@ -3793,3 +3793,107 @@ kbd {
     display: none;
   }
 }
+
+/* neighbours, in "Your flat" */
+.hood-name {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.hood-name input {
+  font-weight: 400;
+}
+
+.hood-list,
+.hood-flats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hood-card {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+
+.hood-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hood-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hood-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--plum);
+}
+
+.hood-card > .muted {
+  margin: 6px 0 0;
+}
+
+.hood-flats {
+  margin-top: 6px;
+}
+
+.hood-flats li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border-top: 1px solid var(--line);
+}
+
+.hood-flats li:first-child {
+  border-top: 0;
+}
+
+.hood-flat-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.hood-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hood-form {
+  flex-wrap: nowrap;
+  margin-top: 8px;
+}
+
+.hood-form input {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.hood-form .btn {
+  flex: none;
+  min-height: 40px;
+  min-width: 64px;
+}
+
+.hood-what {
+  margin-top: 12px;
+}
+
+.hood-what summary {
+  cursor: pointer;
+  font-weight: 650;
+}
