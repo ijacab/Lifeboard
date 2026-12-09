@@ -6,6 +6,8 @@ import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
 import { DisplaySettings } from "./DisplaySettings";
 import { SyncSettings } from "./SyncSettings";
+import { publicAppUrl } from "../data/neighbourhood";
+import { isApp } from "../PairScreen";
 
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
@@ -145,6 +147,18 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
           Erase everything
         </button>
       </section>
+
+      {!isApp() && publicAppUrl() && (
+        <section className="group">
+          <h3>On your phone</h3>
+          <p className="muted small">
+            <a href={`${publicAppUrl()}download/`} target="_blank" rel="noopener">
+              Get the Android app
+            </a>
+            , with notifications when something you're watching for is on special. Or add this page to your Home screen.
+          </p>
+        </section>
+      )}
 
       <section className="group">
         <h3>Getting around</h3>

@@ -15,7 +15,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # the Android app, for /download/ (the same build as the "Android app" workflow)
+  apk:
+    uses: ./.github/workflows/android.yml
+
   build:
+    needs: apk
+    # the site goes out even if the app didn't build; /download/ then says it's being rebuilt
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +38,22 @@ jobs:
           VITE_NEIGHBOURHOOD_URL: ${{ vars.NEIGHBOURHOOD_URL }}
           # where an invite link opens: this repository's GitHub Pages site, unless PUBLIC_URL says otherwise
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+      - name: Fetch the Android app
+        id: apk
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: lifeboard-debug-apk
+          path: apk
+      - name: Put the Android app at /download/
+        if: steps.apk.outcome == 'success'
+        run: |
+          mkdir -p dist/download
+          mv apk/lifeboard-debug.apk dist/download/lifeboard.apk
+          size=$(stat -c %s dist/download/lifeboard.apk)
+          version=$(cat apk/lifeboard-version.txt 2>/dev/null || echo "")
+          printf '{"version":"%s","bytes":%s,"built":"%s"}\n' "$version" "$size" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/download/apk.json
+          cat dist/download/apk.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -1,9 +1,12 @@
 name: Android app
 
 # Builds the Android app (a debug APK you can sideload) from the same web build.
-# Download it from the run's "Artifacts" at the bottom of the run page.
+# On main, the Pages deploy (deploy.yml) runs this and puts the APK on the site at /download/;
+# on other branches, download it from the run's "Artifacts" at the bottom of the run page.
 on:
+  workflow_call:
   push:
+    branches-ignore: [main]
     paths:
       - "src/**"
       - "public/**"
@@ -46,10 +49,17 @@ jobs:
       - run: npx cap sync android
       - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          # numbered by the clock, so it only ever goes up, whichever workflow builds it
+          export LIFEBOARD_VERSION_CODE=$(( ($(date -u +%s) - 1577836800) / 60 ))
+          export LIFEBOARD_VERSION_NAME=$(date -u +%Y.%m.%d.%H%M)
+          echo "$LIFEBOARD_VERSION_NAME" > ../lifeboard-version.txt
+          ./gradlew assembleDebug --no-daemon --stacktrace
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk lifeboard-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: lifeboard-debug-apk
-          path: lifeboard-debug.apk
+          path: |
+            lifeboard-debug.apk
+            lifeboard-version.txt
           if-no-files-found: error

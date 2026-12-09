@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lifeboard for Android</title>
+    <meta name="description" content="Download the Lifeboard app for Android." />
+    <meta name="theme-color" content="#26305a" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --indigo: #26305a;
+        --plum: #3a2638;
+        --honey: #ffc86b;
+        --paper: #fbf7ef;
+        --line: #e2d8c8;
+        --ink: #2e2230;
+        --ink-soft: #6b5d6a;
+        --focus: #e08a2c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: linear-gradient(180deg, #26305a 0%, #3d3f72 55%, #e7a98a 100%) fixed;
+        color: var(--ink);
+        font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 32px 16px 48px;
+      }
+      .card {
+        background: var(--paper);
+        border-radius: 22px;
+        padding: 28px 24px;
+        box-shadow: 0 18px 50px rgba(10, 8, 30, 0.35);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .head img {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+      }
+      .kicker {
+        margin: 0;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      h1 {
+        margin: 2px 0 0;
+        font-size: 1.6rem;
+        line-height: 1.2;
+        color: var(--plum);
+      }
+      .lede {
+        margin: 18px 0 22px;
+        color: var(--ink-soft);
+      }
+      .get {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 56px;
+        padding: 0 20px;
+        border-radius: 999px;
+        background: var(--plum);
+        color: var(--paper);
+        font-size: 1.1rem;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .get:hover {
+        background: #4b3249;
+      }
+      .get:focus-visible,
+      a:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+      }
+      .meta {
+        margin: 10px 0 0;
+        text-align: center;
+        font-size: 0.88rem;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .wait {
+        margin: 0;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #fff1d6;
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 1rem;
+        color: var(--plum);
+      }
+      ol,
+      ul {
+        margin: 0;
+        padding-left: 1.3em;
+      }
+      li + li {
+        margin-top: 6px;
+      }
+      strong {
+        font-weight: 650;
+      }
+      .foot {
+        margin: 26px 0 0;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-size: 0.92rem;
+        color: var(--ink-soft);
+      }
+      .foot a,
+      .wait a {
+        color: var(--plum);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="card">
+        <div class="head">
+          <img src="../icon-192.png" alt="" width="64" height="64" />
+          <div>
+            <p class="kicker">Lifeboard</p>
+            <h1>Lifeboard for Android</h1>
+          </div>
+        </div>
+        <p class="lede">Your day, in a little flat at the top of a tower: to-dos, plans, shopping, the weather and a Korean word a day, with notifications when what you're watching for is on special at Coles.</p>
+
+        <div id="get">
+          <a class="get" href="lifeboard.apk" download="lifeboard.apk">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            </svg>
+            Download the app
+          </a>
+          <p class="meta" id="meta">Android 7 or later</p>
+        </div>
+        <p class="wait" id="wait" hidden>
+          The app is being rebuilt just now. Try again in a few minutes, or get the latest build from the
+          <a href="https://github.com/ijacab/Lifeboard/actions/workflows/android.yml">Android app runs on GitHub</a>.
+        </p>
+
+        <h2>Installing it</h2>
+        <ol>
+          <li>Tap <strong>Download the app</strong>, then open <strong>lifeboard.apk</strong> when it's done.</li>
+          <li>The first time, Android asks to allow installs from your browser. Allow it, go back, and tap <strong>Install</strong>.</li>
+          <li>If Play Protect says it doesn't recognise the developer, tap <strong>More details → Install anyway</strong>. Lifeboard isn't on the Play Store, so Google hasn't seen it before.</li>
+        </ol>
+
+        <h2>The first time you open it</h2>
+        <ul>
+          <li>Connect to your home hub with its address and pairing code, or choose <strong>Use this device on its own</strong>.</li>
+          <li>Allow notifications when it asks, to hear when something you're watching for is on special.</li>
+        </ul>
+
+        <h2>Updating</h2>
+        <p style="margin: 0">Download it again from here. A newer version installs over the old one and keeps everything, pairing included.</p>
+
+        <p class="foot">Rather not install anything? <a href="../">Open Lifeboard in your browser</a>, and on Android use <strong>Add to Home screen</strong>.</p>
+      </div>
+    </main>
+    <script>
+      // the deploy writes apk.json beside the app: its version, size and when it was built
+      fetch("apk.json", { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json();
+        })
+        .then(function (apk) {
+          var mb = apk.bytes ? Math.round(apk.bytes / 1e5) / 10 + " MB" : "";
+          var when = apk.built ? new Date(apk.built).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+          var bits = [mb, apk.version ? "version " + apk.version : "", when ? "built " + when : ""].filter(Boolean);
+          if (bits.length) document.getElementById("meta").textContent = bits.join(" · ") + " · Android 7 or later";
+        })
+        .catch(function () {
+          document.getElementById("get").hidden = true;
+          document.getElementById("wait").hidden = false;
+        });
+    </script>
+  </body>
+</html>

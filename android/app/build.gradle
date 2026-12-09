@@ -7,10 +7,10 @@ android {
         applicationId "app.lifeboard"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI numbers each build, so a newer APK always counts as an update
-        def run = System.getenv("GITHUB_RUN_NUMBER") ?: "1"
-        versionCode = run.toInteger()
-        versionName = "1.0." + run
+        // CI numbers each build by the clock (minutes since 2020), so a newer APK always counts
+        // as an update, whichever workflow built it
+        versionCode = (System.getenv("LIFEBOARD_VERSION_CODE") ?: "1").toInteger()
+        versionName = System.getenv("LIFEBOARD_VERSION_NAME") ?: "dev"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
