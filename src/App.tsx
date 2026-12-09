@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppState, useDispatch } from "./data/store";
 import type { RoomId, SheetRoom } from "./data/types";
 import { lampOn } from "./data/reducer";
@@ -42,6 +42,8 @@ const tabFromHash = (): KitchenTab => (window.location.hash === "#shopping" ? "s
 
 /** Tablets and up: big enough to keep the glance panel up beside the flat. */
 const ROOMY = "(min-width: 700px) and (min-height: 440px)";
+/** Keep in step with the .rn-what rule in styles.css. */
+const PHONE_NAV = "(max-width: 699px)";
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
@@ -121,6 +123,8 @@ export function App() {
   const framed = open ?? (homeOpen ? shopRoom : null);
   // the glance panel: always on the hallway display, and on any screen roomy enough to keep it beside the flat
   const roomy = useMedia(ROOMY);
+  // phones have no card, so the room buttons say what each room holds, and Shopping gets its own
+  const phoneNav = useMedia(PHONE_NAV);
   const showGlance = !framed && !homeOpen && (kiosk || roomy);
   const [glanceEl, setGlanceEl] = useState<HTMLElement | null>(null);
   const reserve = useReserve(showGlance ? glanceEl : null);
@@ -301,12 +305,24 @@ export function App() {
       </header>
 
       <nav className="room-nav" aria-label="Rooms">
-        {ROOMS.map((r) => (
-          <button key={r.id} type="button" aria-pressed={open === r.id} onClick={() => (open === r.id ? close() : openRoom(r.id))}>
-            <kbd aria-hidden="true">{r.key}</kbd> <span className="rn-room">{ROOM_LABEL[r.id]}</span>
-            <span className="rn-what">{SHEET_TITLE[r.id]}</span>
-          </button>
-        ))}
+        {ROOMS.map((r) => {
+          // with its own Shopping button, the kitchen's button stands for the calendar alone
+          const shopping = phoneNav && r.id === "kitchen" && open === "kitchen" && kitchenTab === "shopping";
+          const pressed = open === r.id && !shopping;
+          return (
+            <Fragment key={r.id}>
+              <button type="button" aria-pressed={pressed} onClick={() => (pressed ? close() : openRoom(r.id))}>
+                <kbd aria-hidden="true">{r.key}</kbd> <span className="rn-room">{ROOM_LABEL[r.id]}</span>
+                <span className="rn-what">{SHEET_TITLE[r.id]}</span>
+              </button>
+              {phoneNav && r.id === "kitchen" && (
+                <button type="button" aria-pressed={shopping} onClick={() => (shopping ? close() : openRoom("kitchen", "shopping"))}>
+                  Shopping
+                </button>
+              )}
+            </Fragment>
+          );
+        })}
       </nav>
 
       {open && (
