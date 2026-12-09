@@ -6,16 +6,12 @@ import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Reserve, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
-import { AllClear, BloomCtx } from "./allClear";
-import { BackVolume, Backdrop, GroundShell, Rooftop, TowerBody, UpperShell } from "./Tower";
+import { Flat } from "./Flat";
+import { Backdrop, TowerBody } from "./Tower";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
-import { CANDLE_AT, Living } from "./rooms/Living";
-import { Kitchen } from "./rooms/Kitchen";
-import { Terrace } from "./rooms/Terrace";
-import { Study } from "./rooms/Study";
+import { CANDLE_AT } from "./rooms/Living";
 import { SunCtx, sunAt } from "./sun";
-import { Bedroom } from "./rooms/Bedroom";
 import type { Glance } from "./types";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
@@ -135,7 +131,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
 
   const spot = catSpot(amb, glance.home);
   const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} content={glance.clear} />;
-  const catIn = (room: string) => (spot.room === room ? cat : null);
+  const catIn = (room: RoomId) => (spot.room === room ? cat : null);
   const litKey = (Object.keys(lit) as RoomId[]).map((r) => (lit[r] ? 1 : 0)).join("");
   const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit, lowPower), [amb.phase, amb.sky, amb.dark, litKey, lowPower]);
   const ext = useMemo(() => makeLighting(outside, [5, 3, 0]), [outside]);
@@ -276,24 +272,11 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
           </pattern>
         </defs>
         <SunCtx.Provider value={sunAt(amb)}>
-        <LightCtx.Provider value={ext}>
-          <Backdrop amb={amb} />
-          <TowerBody amb={amb} />
-          <Rooftop amb={amb} />
-          <UpperShell />
-          <BackVolume amb={amb} />
-        </LightCtx.Provider>
-        <BloomCtx.Provider value={glance.clear}>
-        <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />
-        <Study amb={amb} env={env} lit={lit.study} glance={glance} cat={catIn("study")} />
-        <Terrace amb={amb} env={env} lit={lit.attic} glance={glance} cat={catIn("attic")} />
-        <LightCtx.Provider value={ext}>
-          <GroundShell />
-        </LightCtx.Provider>
-        <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
-        <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
-        </BloomCtx.Provider>
-        {glance.clear && <AllClear />}
+          <LightCtx.Provider value={ext}>
+            <Backdrop amb={amb} />
+            <TowerBody amb={amb} />
+          </LightCtx.Provider>
+          <Flat amb={amb} glance={glance} lit={lit} env={env} ext={ext} catIn={catIn} />
         </SunCtx.Provider>
 
       </>

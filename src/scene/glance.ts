@@ -78,3 +78,26 @@ export function buildGlance(state: AppState, amb: Ambience, flat?: Owned): Glanc
     })(),
   };
 }
+
+/**
+ * The facts for someone else's flat: only what they've bought. Everything else is either blank
+ * (tasks, plans, shopping, clutter, the all-clear lights) or the viewer's own (the clock, the date,
+ * the weather), so nothing about the neighbour but their furniture ever reaches the screen.
+ */
+export function publicGlance(owned: Owned, viewer: Glance): Glance {
+  return {
+    home: owned,
+    load: 0,
+    clear: false,
+    streak: 0,
+    points: 0,
+    openTasks: 0,
+    tasks: [],
+    todayLabel: viewer.todayLabel,
+    temp: viewer.temp,
+    tempLevel: viewer.tempLevel,
+    clock: viewer.clock,
+    shopping: { count: 0, names: [] },
+    korean: { ko: "집", rom: "jip", en: "home" },
+  };
+}

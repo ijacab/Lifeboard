@@ -54,3 +54,35 @@ describe("rankTasks, repeating", () => {
     expect(milk.repeat).toBeUndefined();
   });
 });
+
+describe("publicGlance", () => {
+  it("keeps only the furniture from someone else's flat", async () => {
+    const { publicGlance } = await import("../src/scene/glance");
+    const viewer = {
+      home: { sofa: 2 },
+      load: 3 as const,
+      clear: true,
+      streak: 4,
+      clearSince: "14:20",
+      points: 120,
+      openTasks: 2,
+      tasks: [{ id: "a", title: "Mine", tone: "today" as const }],
+      todayLabel: { month: "DEC", day: "9", weekday: "Wednesday" },
+      nextEvent: { when: "15:00", title: "Dentist" },
+      temp: "21°",
+      tempLevel: 0.6,
+      clock: { h: 10, m: 5 },
+      shopping: { count: 1, names: ["milk"] },
+      korean: { ko: "다시", rom: "dasi", en: "again" },
+    };
+    const g = publicGlance({ rug: 1 }, viewer);
+    expect(g.home).toEqual({ rug: 1 });
+    expect(g).toMatchObject({ load: 0, clear: false, streak: 0, points: 0, openTasks: 0, tasks: [], shopping: { count: 0, names: [] } });
+    expect(g.nextEvent).toBeUndefined();
+    expect(g.clearSince).toBeUndefined();
+    // the viewer's own clock and weather, so nothing says where the neighbour is
+    expect(g.clock).toBe(viewer.clock);
+    expect(g.temp).toBe("21°");
+    expect(JSON.stringify(g)).not.toMatch(/Mine|Dentist|milk|다시/);
+  });
+});
