@@ -2,7 +2,8 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
-import { dayAhead, outlook, partLabel, uvWord } from "./data/outlook";
+import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvWord } from "./data/outlook";
+import { addDays, dayKey, formatTime, hhmmOf } from "./data/dates";
 import { BagIcon, RepeatIcon, SkyIcon } from "./sheets/icons";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
@@ -229,15 +230,26 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
   const today = w.days[0];
   const parts = dayAhead(w, now);
   const said = outlook(w, now, unit, clock);
-  // today's peak, worth knowing while the sun is up; meaningless after dark
-  const uv = night ? undefined : today?.uvMax;
+  const sun = cardUv(w, now, night);
+  const time = (ms: number) => formatTime(hhmmOf(new Date(ms)), clock);
+  // the card has no room for the all-clear on a low day; the badge says it
+  const sunText = sun && Math.round(sun.peak) >= 3 ? sunWindowText(sun, sun.day === "now" ? now.getTime() : 0, time) : undefined;
   return (
     <div className="glance-wx">
       <p className="glance-weather">
         <SkyIcon sky={sky} size={34} night={night} />
         <span className="glance-temp">{u(w.now.temp)}</span>
         <span className="glance-wx-words">
-          <span className="glance-sky">{SKY_WORDS[sky]}</span>
+          <span className="glance-sky">
+            {SKY_WORDS[sky]}
+            {sun && (
+              // compact screens drop the stats row, so the badge rides on the sky line there
+              <span className={`uv-badge uv-${uvBand(sun.peak)} uv-inline`}>
+                UV {Math.round(sun.peak)}
+                {sun.day === "tomorrow" && <span className="uv-when"> tmrw</span>}
+              </span>
+            )}
+          </span>
           <span className="glance-feels">
             Feels {u(w.now.feels)}
             {today && (
@@ -253,13 +265,16 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
         </span>
       </p>
       <p className="glance-stats">
-        Humidity {Math.round(w.now.humidity)}%
-        {uv !== undefined && (
+        {sun && (
           <>
-            {" "}
-            · UV {Math.round(uv)} <span className="glance-uv">{uvWord(uv)}</span>
+            <span className={`uv-badge uv-${uvBand(sun.peak)}`}>
+              UV {Math.round(sun.peak)} · {cap(uvWord(sun.peak))}
+              {sun.day === "tomorrow" ? " tomorrow" : sun.day === "later" ? " today" : ""}
+            </span>
+            {sunText && <span className="glance-sun">{sunText}</span>}
           </>
         )}
+        <span className="glance-hum">Humidity {Math.round(w.now.humidity)}%</span>
       </p>
       {parts.length > 1 && (
         <ol className="glance-parts" aria-label="The day ahead">
@@ -276,4 +291,25 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
       {said && <p className="glance-outlook">{said}</p>}
     </div>
   );
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Which day's UV the card talks about: today's while it still matters, otherwise the next
+ * day's ("UV 10 tomorrow" at dinner, "UV 9 today" before dawn). Undefined with no UV in the forecast.
+ */
+function cardUv(w: Weather, now: Date, night: boolean) {
+  const t = now.getTime();
+  const todayKey = dayKey(now);
+  const today = sunProtection(w, todayKey);
+  if (!night && today) {
+    // once the sun's protection window has closed, today's peak is old news
+    if (today.to === undefined || t < today.to) return { ...today, day: "now" as const };
+  }
+  const beforeDawn = now.getHours() < 12;
+  const key = beforeDawn ? todayKey : dayKey(addDays(now, 1));
+  const next = sunProtection(w, key);
+  if (!next) return undefined;
+  return { ...next, day: beforeDawn ? ("later" as const) : ("tomorrow" as const) };
 }

@@ -2,9 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useAppState, useDispatch } from "../data/store";
 import type { Place } from "../data/types";
 import type { WeatherStatus } from "../data/environment";
-import { formatTime, fromDayKey, hhmmOf, relativeDay } from "../data/dates";
+import { addDays, dayKey, formatTime, fromDayKey, hhmmOf, relativeDay } from "../data/dates";
 import { SKY_WORDS, compass, isNightAt, searchPlaces, toUnit, type Weather } from "../data/weather";
-import { dayAhead, outlook, partLabel, uvWord } from "../data/outlook";
+import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvWord, type SunWindow } from "../data/outlook";
 import { SkyIcon } from "./icons";
 import { TempChart } from "./TempChart";
 
@@ -72,6 +72,12 @@ function PlacePicker({ current, located, following }: { current?: Place; located
   );
 }
 
+/** SunSmart's window, or the all-clear on a low UV day. */
+function SunNote({ sun, now, time }: { sun: SunWindow; now: number; time: (ms: number) => string }) {
+  const text = sunWindowText(sun, now, time);
+  return text ? <span className="fact-note">{text}</span> : null;
+}
+
 function Forecast({ w, now }: { w: Weather; now: Date }) {
   const { settings } = useAppState();
   const u = (c: number) => `${toUnit(c, settings.unit)}°`;
@@ -80,6 +86,12 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
   const span = Math.max(1, hi - lo);
   const today = w.days[0];
   const uv = w.now.uv;
+  // after dark the useful UV is tomorrow's (or, in the small hours, the coming day's)
+  const dark = isNightAt(w, now.getTime());
+  const sunKey = dark && now.getHours() >= 12 ? dayKey(addDays(now, 1)) : dayKey(now);
+  const sun = sunProtection(w, sunKey);
+  const ahead = dark && sunKey !== dayKey(now) ? "tomorrow" : dark ? "today" : undefined;
+  const time = (ms: number) => formatTime(hhmmOf(new Date(ms)), settings.clock);
   const parts = dayAhead(w, now);
   // the daily figure and the hours can disagree; never say less than the hours still to come
   const midnight = new Date(now).setHours(24, 0, 0, 0);
@@ -102,6 +114,32 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
         </div>
       </div>
       <dl className="facts">
+        {sun && (
+          <div className="fact-uv">
+            {ahead ? (
+              <>
+                <dt>UV {ahead}</dt>
+                <dd>
+                  <span className={`uv-badge uv-${uvBand(sun.peak)}`}>
+                    {Math.round(sun.peak)} · {uvWord(sun.peak)}
+                  </span>
+                  <SunNote sun={sun} now={ahead ? 0 : now.getTime()} time={time} />
+                </dd>
+              </>
+            ) : (
+              <>
+                <dt>UV {uv !== undefined && Math.round(uv) < Math.round(sun.peak) ? "now" : "index"}</dt>
+                <dd>
+                  <span className={`uv-badge uv-${uvBand(uv ?? sun.peak)}`}>
+                    {Math.round(uv ?? sun.peak)} · {uvWord(uv ?? sun.peak)}
+                  </span>
+                  {uv !== undefined && Math.round(sun.peak) > Math.round(uv) && <span className="fact-note">peak {Math.round(sun.peak)} today</span>}
+                  <SunNote sun={sun} now={ahead ? 0 : now.getTime()} time={time} />
+                </dd>
+              </>
+            )}
+          </div>
+        )}
         <div>
           <dt>Feels like</dt>
           <dd>
@@ -110,10 +148,6 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
               <span className="fact-note">up to {u(today.feelsMax)} today</span>
             )}
           </dd>
-        </div>
-        <div>
-          <dt>Humidity</dt>
-          <dd>{Math.round(w.now.humidity)}%</dd>
         </div>
         <div>
           <dt>Wind</dt>
@@ -128,15 +162,6 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
             {w.now.gusts !== undefined && w.now.gusts >= w.now.wind + 10 && <span className="fact-note">gusts {Math.round(w.now.gusts)}</span>}
           </dd>
         </div>
-        {uv !== undefined && (
-          <div>
-            <dt>UV {today?.uvMax !== undefined && uv < today.uvMax ? "now" : "index"}</dt>
-            <dd>
-              {Math.round(uv)} <span className="fact-note">{uvWord(uv)}</span>
-              {today?.uvMax !== undefined && Math.round(today.uvMax) > Math.round(uv) && <span className="fact-note">peak {Math.round(today.uvMax)} today</span>}
-            </dd>
-          </div>
-        )}
         {today && (
           <div>
             <dt>Rain today</dt>
@@ -158,6 +183,10 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
             </dd>
           </div>
         )}
+        <div>
+          <dt>Humidity</dt>
+          <dd>{Math.round(w.now.humidity)}%</dd>
+        </div>
       </dl>
 
       <section className="group">
@@ -182,14 +211,16 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
       <section className="group">
         <h3>Next hours</h3>
         <ol className="hours" tabIndex={0} aria-label="Hourly forecast">
-          {w.hours.map((h) => (
-            <li key={h.at}>
-              <span className="muted">{formatTime(hhmmOf(new Date(h.at)), settings.clock)}</span>
-              <SkyIcon sky={h.sky} night={isNightAt(w, h.at)} />
-              <strong>{u(h.temp)}</strong>
-              {h.rainChance >= 20 && <span className="rain-chance">{h.rainChance}%</span>}
-            </li>
-          ))}
+          {w.hours
+            .filter((h) => h.at >= now.getTime() - 3600e3)
+            .map((h) => (
+              <li key={h.at}>
+                <span className="muted">{formatTime(hhmmOf(new Date(h.at)), settings.clock)}</span>
+                <SkyIcon sky={h.sky} night={isNightAt(w, h.at)} />
+                <strong>{u(h.temp)}</strong>
+                {h.rainChance >= 20 && <span className="rain-chance">{h.rainChance}%</span>}
+              </li>
+            ))}
         </ol>
       </section>
 

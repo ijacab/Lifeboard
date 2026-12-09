@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayAhead, outlook, uvWord } from "../src/data/outlook";
+import { dayAhead, outlook, sunProtection, sunWindowText, uvBand, uvWord } from "../src/data/outlook";
 import type { HourSlot, Sky, Weather } from "../src/data/weather";
 
 const H = 3600e3;
@@ -86,5 +86,61 @@ describe("outlook, after dark", () => {
   it("gives the overnight low and a hot tomorrow", () => {
     const w = withTomorrow(forecast(at(19), [24, 22, 20, 19, 18, 17, 16, 16, 15, 15, 15, 15]), 38);
     expect(outlook(w, at(19), "c", "24")).toBe("Down to 15° overnight, then 38° and hot tomorrow.");
+  });
+});
+
+describe("sun protection", () => {
+  // a summer day in Melbourne: UV from midnight, peaking at 11 at 1pm
+  const uvs = [0, 0, 0, 0, 0, 0, 0, 0.5, 1.5, 3.5, 6, 8.5, 10, 11, 10, 8, 5.5, 3.2, 1.6, 0.4, 0, 0, 0, 0];
+  const day = (u: number[], uvMax?: number): Weather => {
+    const w = forecast(new Date(2026, 11, 9, 0, 0), u.map(() => 20));
+    w.hours.forEach((h, i) => (h.uv = u[i]));
+    w.days = [{ date: "2026-12-09", max: 30, min: 15, sky: "clear", rainChance: 0, sunrise: 0, sunset: 0, uvMax }];
+    return w;
+  };
+  const hm = (ms?: number) => (ms === undefined ? undefined : `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, "0")}`);
+
+  it("finds when UV reaches 3, between hours", () => {
+    const s = sunProtection(day(uvs, 11), "2026-12-09")!;
+    expect(s.peak).toBe(11);
+    // 1.5 at 8, 3.5 at 9: crosses 3 three quarters of the way, 8:45, rounds to 8:50
+    expect(hm(s.from)).toBe("8:50");
+    // 3.2 at 5pm, 1.6 at 6pm: crosses about 7 minutes after five
+    expect(hm(s.to)).toBe("17:10");
+  });
+
+  it("has no window on a low UV day", () => {
+    const s = sunProtection(day(uvs.map((u) => u / 5), 2), "2026-12-09")!;
+    expect(s.peak).toBe(2.2);
+    expect(s.from).toBeUndefined();
+  });
+
+  it("uses the daily peak when it's higher than the hours", () => {
+    expect(sunProtection(day(uvs, 12), "2026-12-09")!.peak).toBe(12);
+  });
+
+  it("knows nothing about a day it has no UV for", () => {
+    expect(sunProtection(day(uvs), "2026-12-12")).toBeUndefined();
+  });
+
+  it("leaves an end unknown when the forecast stops inside the window", () => {
+    const s = sunProtection(day(uvs.slice(0, 14), 11), "2026-12-09")!;
+    expect(hm(s.from)).toBe("8:50");
+    expect(s.to).toBeUndefined();
+  });
+
+  it("words the window for the moment", () => {
+    const s = sunProtection(day(uvs, 11), "2026-12-09")!;
+    const t = (h: number, m = 0) => new Date(2026, 11, 9, h, m).getTime();
+    const time = (ms: number) => hm(ms)!;
+    expect(sunWindowText(s, t(7), time)).toBe("Sun protection 8:50–17:10");
+    expect(sunWindowText(s, t(12), time)).toBe("Sun protection until 17:10");
+    expect(sunWindowText(s, t(18), time)).toBeUndefined();
+    expect(sunWindowText({ peak: 2.2 }, t(12), time)).toBe("No sun protection needed");
+    expect(sunWindowText({ ...s, to: undefined }, t(7), time)).toBe("Sun protection from 8:50");
+  });
+
+  it("bands like the Bureau", () => {
+    expect([1, 3, 6, 8, 11, 2.4, 2.5].map(uvBand)).toEqual(["low", "moderate", "high", "very-high", "extreme", "low", "moderate"]);
   });
 });

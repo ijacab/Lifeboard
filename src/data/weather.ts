@@ -133,6 +133,8 @@ interface ForecastJson {
 
 export function parseForecast(json: ForecastJson, lat: number, lon: number, placeName: string | undefined, now: number): Weather {
   const off = json.utc_offset_seconds;
+  // the place's own date, which needn't be this device's
+  const today = new Date(now + off * 1000).toISOString().slice(0, 10);
   const hours: HourSlot[] = json.hourly.time
     .map((t, i) => ({
       at: localToEpoch(t, off),
@@ -143,8 +145,8 @@ export function parseForecast(json: ForecastJson, lat: number, lon: number, plac
       humidity: json.hourly.relative_humidity_2m?.[i],
       uv: json.hourly.uv_index?.[i] ?? undefined,
     }))
-    .filter((h) => h.at >= now - 60 * 60 * 1000)
-    .slice(0, 36);
+    // keep the whole of today, so the day's UV window is known in the afternoon too, and the next 36 hours
+    .filter((h, i) => (h.at >= now - 60 * 60 * 1000 || json.hourly.time[i].startsWith(today)) && h.at < now + 36 * 60 * 60 * 1000);
   const days: DaySlot[] = json.daily.time.map((date, i) => ({
     date,
     max: json.daily.temperature_2m_max[i],

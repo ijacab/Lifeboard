@@ -79,16 +79,17 @@ export function dayAhead(w: Weather, now: Date): DayPart[] {
   return out;
 }
 
-/**
- * One plain sentence about the hours ahead, by rules: a cool change if one is coming, when rain
- * starts or eases, and where the temperature is heading. "Warming to 26° by 3pm, showers likely
- * from 6pm." Empty if there's too little forecast to say anything.
- */
 /** A short name for a part of the day ahead: "Evening", "Tomorrow am". */
 export function partLabel(p: DayPart): string {
   if (!p.tomorrow) return p.name;
   return p.name === "Morning" ? "Tomorrow am" : p.name === "Afternoon" ? "Tomorrow pm" : "Tomorrow";
 }
+
+/**
+ * One plain sentence about the hours ahead, by rules: a cool change if one is coming, when rain
+ * starts or eases, and where the temperature is heading. "Warming to 26° by 3pm, showers likely
+ * from 6pm." Empty if there's too little forecast to say anything.
+ */
 
 export function outlook(w: Weather, now: Date, unit: "c" | "f", clock: "12" | "24"): string {
   const hours = w.hours.filter((h) => h.at >= now.getTime() - HOUR / 2).slice(0, 18);
@@ -174,4 +175,59 @@ export function uvWord(uv: number): string {
   if (r <= 7) return "high";
   if (r <= 10) return "very high";
   return "extreme";
+}
+
+export type UvBand = "low" | "moderate" | "high" | "very-high" | "extreme";
+
+/** The Bureau's band for a UV index, as a class name for its colour. */
+export function uvBand(uv: number): UvBand {
+  return uvWord(uv).replace(" ", "-") as UvBand;
+}
+
+/** A day's UV: its peak, and when it's 3 or more, the window when sun protection is recommended. */
+export interface SunWindow {
+  peak: number;
+  /** Epoch ms, to the nearest ten minutes. Absent when the UV stays under 3 or hourly UV is missing. */
+  from?: number;
+  to?: number;
+}
+
+/**
+ * SunSmart's sun protection times for a day: from when the UV index first reaches 3 until it last
+ * drops below it. The hourly forecast is coarse, so the crossings are found between hours, as
+ * ARPANSA's own times are, and rounded to ten minutes.
+ */
+export function sunProtection(w: Weather, key: string): SunWindow | undefined {
+  const hours = w.hours.filter((h) => h.uv !== undefined && dayKey(new Date(h.at)) === key);
+  const daily = w.days.find((d) => d.date === key)?.uvMax;
+  const peak = Math.max(daily ?? 0, ...hours.map((h) => h.uv!));
+  if (daily === undefined && !hours.length) return undefined;
+  const out: SunWindow = { peak };
+  const first = hours.findIndex((h) => h.uv! >= 3);
+  if (first < 0) return out;
+  const last = hours.length - 1 - [...hours].reverse().findIndex((h) => h.uv! >= 3);
+  const ten = 10 * 60e3;
+  // where the forecast's hours start or stop inside the window, that end of it isn't known
+  const cross = (a: HourSlot | undefined, b: HourSlot) => {
+    if (!a) return undefined;
+    const f = (3 - a.uv!) / (b.uv! - a.uv!);
+    return Math.round((a.at + Math.min(1, Math.max(0, f)) * (b.at - a.at)) / ten) * ten;
+  };
+  out.from = cross(hours[first - 1], hours[first]);
+  out.to = cross(hours[last + 1], hours[last]);
+  return out;
+}
+
+/**
+ * The window in words for a moment: "Sun protection 9:40am–5:10pm", "Sun protection until 5:10pm"
+ * once it's begun, "No sun protection needed" on a low day. Undefined once it's over, or when
+ * the forecast doesn't say.
+ */
+export function sunWindowText(sun: SunWindow, now: number, time: (ms: number) => string): string | undefined {
+  if (Math.round(sun.peak) < 3) return "No sun protection needed";
+  const { from, to } = sun;
+  if (to !== undefined && now >= to) return undefined;
+  if (from !== undefined && now < from) return to !== undefined ? `Sun protection ${time(from)}–${time(to)}` : `Sun protection from ${time(from)}`;
+  if (to !== undefined) return `Sun protection until ${time(to)}`;
+  return from !== undefined ? "Sun protection now" : undefined;
 }
