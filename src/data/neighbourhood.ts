@@ -1,0 +1,217 @@
+/**
+ * Friends' neighbourhoods: this flat's public snapshot, sent to the neighbourhood service, and
+ * the flats of everyone in the neighbourhoods it's in.
+ *
+ * Only what `publicFlat` returns ever leaves the device: a name chosen for it, what's been bought,
+ * and the level. Nothing is sent until the flat is in a neighbourhood.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { levelOf, type Owned } from "./catalogue";
+import type { AppState, Neighbourhood } from "./types";
+
+/** Where the service is: set at build time, or for testing with `?hood=<url>` once (it's remembered). */
+const BUILT = (import.meta.env.VITE_NEIGHBOURHOOD_URL as string | undefined) ?? "";
+const URL_KEY = "lifeboard:hood-url";
+
+export function serviceUrl(): string {
+  try {
+    const asked = new URLSearchParams(location.search).get("hood");
+    if (asked !== null) {
+      if (asked) localStorage.setItem(URL_KEY, asked);
+      else localStorage.removeItem(URL_KEY);
+    }
+    return (localStorage.getItem(URL_KEY) || BUILT).replace(/\/+$/, "");
+  } catch {
+    return BUILT.replace(/\/+$/, "");
+  }
+}
+
+/** Everything about this flat that friends see. */
+export interface PublicFlat {
+  name: string;
+  owned: Owned;
+  level: number;
+}
+
+/** A neighbour's flat, as the service gives it. */
+export interface NeighbourFlat extends PublicFlat {
+  id: string;
+  /** YYYY-MM-DD it last changed. */
+  updated: string;
+}
+
+export interface Hood {
+  code: string;
+  name: string;
+  flats: NeighbourFlat[];
+}
+
+/** The whole of what's shared: nothing from tasks, plans, shopping, Korean, places or times. */
+export function publicFlat(state: AppState): PublicFlat {
+  return {
+    name: state.neighbourhood.name.trim().slice(0, 40),
+    owned: { ...state.game.owned },
+    level: levelOf(state.game.lifetime).level.n,
+  };
+}
+
+/** A blank name shows as this. */
+export const flatName = (f: { name: string }) => f.name || "A neighbour";
+
+function randomText(bytes: number): string {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** A new flat's id and secret. */
+export function newIdentity(): { flatId: string; secret: string } {
+  return { flatId: `f-${randomText(16)}`, secret: randomText(32) };
+}
+
+export class HoodError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, secret?: string): Promise<T> {
+  const base = serviceUrl();
+  if (!base) throw new HoodError("Neighbourhoods aren't set up for this copy of Lifeboard yet.", 0);
+  let res: Response;
+  try {
+    res = await fetch(base + path, {
+      method,
+      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new HoodError("Couldn't reach the neighbourhood. Check the connection and try again.", 0);
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new HoodError(data.error ?? "That didn't work. Try again soon.", res.status);
+  return data;
+}
+
+type Mine = Required<Pick<Neighbourhood, "flatId" | "secret">>;
+
+export const hoodApi = {
+  share: (me: Mine, flat: PublicFlat) => call<NeighbourFlat>("PUT", `/flats/${me.flatId}`, flat, me.secret),
+  create: (me: Mine, name: string) => call<Hood>("POST", "/hoods", { name, flat: me.flatId }, me.secret),
+  join: (me: Mine, code: string) => call<Hood>("POST", `/hoods/${encodeURIComponent(code)}/join`, { flat: me.flatId }, me.secret),
+  leave: (me: Mine, code: string) => call<{ left: true }>("POST", `/hoods/${encodeURIComponent(code)}/leave`, { flat: me.flatId }, me.secret),
+  get: (code: string) => call<Hood>("GET", `/hoods/${encodeURIComponent(code)}`),
+};
+
+/** Every flat across the neighbourhoods, each once, without this one, most recently changed first. */
+export function neighbourFlats(hoods: Hood[], mine?: string): NeighbourFlat[] {
+  const seen = new Map<string, NeighbourFlat>();
+  for (const h of hoods) for (const f of h.flats) if (f.id !== mine && !seen.has(f.id)) seen.set(f.id, f);
+  return [...seen.values()].sort((a, b) => (a.updated === b.updated ? a.id.localeCompare(b.id) : a.updated < b.updated ? 1 : -1));
+}
+
+const CACHE_KEY = "lifeboard:neighbours";
+const REFRESH_MS = 10 * 60_000;
+
+function cached(): Hood[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The neighbourhoods this flat is in, with their flats: from the last visit at once, then fresh
+ * from the service on load, when the page comes back into view, and every ten minutes.
+ */
+export function useNeighbours(state: AppState): { hoods: Hood[]; flats: NeighbourFlat[]; refresh: () => void } {
+  const codes = state.neighbourhood.hoods.map((h) => h.code);
+  const key = codes.join(",");
+  const [hoods, setHoods] = useState<Hood[]>(() => cached().filter((h) => codes.includes(h.code)));
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  useEffect(() => {
+    let gone = false;
+    const want = key ? key.split(",") : [];
+    if (!want.length || !serviceUrl()) {
+      setHoods([]);
+      return;
+    }
+    Promise.all(
+      want.map((code) =>
+        hoodApi.get(code).catch((e: unknown) => {
+          // gone from the service (everyone left): drop it; otherwise keep what we had
+          if (e instanceof HoodError && e.status === 404) return null;
+          return cached().find((h) => h.code === code) ?? null;
+        }),
+      ),
+    ).then((got) => {
+      if (gone) return;
+      const fresh = got.filter((h): h is Hood => !!h);
+      setHoods(fresh);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(fresh));
+      } catch {
+        // full storage: the next visit just starts empty
+      }
+    });
+    return () => {
+      gone = true;
+    };
+  }, [key, tick]);
+
+  useEffect(() => {
+    const t = window.setInterval(refresh, REFRESH_MS);
+    const vis = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, [refresh]);
+
+  const flats = useMemo(() => neighbourFlats(hoods, state.neighbourhood.flatId), [hoods, state.neighbourhood.flatId]);
+  return { hoods, flats, refresh };
+}
+
+const SHARED_KEY = "lifeboard:hood-shared";
+
+/**
+ * Keeps this flat's snapshot up to date on the service while it's in a neighbourhood: after a
+ * purchase, a rename or a new level (a moment later, so a run of changes goes as one), and once
+ * a day so it doesn't look abandoned.
+ */
+export function usePublish(state: AppState) {
+  const { flatId, secret, hoods } = state.neighbourhood;
+  const snapshot = JSON.stringify(publicFlat(state));
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!flatId || !secret || !hoods.length || !serviceUrl()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const stamp = `${today}|${flatId}|${snapshot}`;
+    if (localStorage.getItem(SHARED_KEY) === stamp) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      hoodApi
+        .share({ flatId, secret }, JSON.parse(snapshot) as PublicFlat)
+        .then(() => localStorage.setItem(SHARED_KEY, stamp))
+        .catch(() => undefined); // tried again on the next change or the next day
+    }, 1500);
+    return () => window.clearTimeout(timer.current);
+  }, [flatId, secret, hoods.length, snapshot]);
+}
+
+/** Forget that this snapshot went up, so the next change sends it again (after joining, say). */
+export function sharedAgain() {
+  try {
+    localStorage.removeItem(SHARED_KEY);
+  } catch {
+    // nothing to forget
+  }
+}

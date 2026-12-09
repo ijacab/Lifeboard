@@ -139,4 +139,19 @@ export interface AppState {
   /** The days (YYYY-MM-DD) on which everything got done, newest last, for the streak. */
   clearDays: string[];
   game: Game;
+  /** Sharing the flat (never anything else) with friends' neighbourhoods. */
+  neighbourhood: Neighbourhood;
+}
+
+/**
+ * This household's flat as friends see it. The id and secret are made the first time it's
+ * shared; the secret only lets this household change its own flat's public snapshot.
+ */
+export interface Neighbourhood {
+  flatId?: string;
+  secret?: string;
+  /** The flat's name as others see it; blank shows as "A neighbour". */
+  name: string;
+  /** The neighbourhoods it's in, as their invite codes. */
+  hoods: { code: string; name: string }[];
 }

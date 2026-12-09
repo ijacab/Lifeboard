@@ -1,4 +1,4 @@
-import type { Aisle, AppState, CalEvent, Repeat, RoomId, Settings, ShopHistory, ShopItem, Task } from "./types";
+import type { Aisle, AppState, CalEvent, Neighbourhood, Repeat, RoomId, Settings, ShopHistory, ShopItem, Task } from "./types";
 import { dayKey } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
@@ -17,6 +17,7 @@ export const initialState: AppState = {
   korean: { marks: {}, box: {} },
   clearDays: [],
   game: emptyGame(),
+  neighbourhood: { name: "", hoods: [] },
 };
 
 /** How many past purchases are remembered for the usuals. */
@@ -49,7 +50,12 @@ export type Action =
   | { type: "state/replace"; state: AppState }
   | { type: "game/buy"; id: string; now: number }
   /** Undo a purchase within moments of making it. */
-  | { type: "game/unbuy"; ref: string };
+  | { type: "game/unbuy"; ref: string }
+  /** The flat's id and secret, made the first time it's shared. The first one made wins. */
+  | { type: "hood/identity"; flatId: string; secret: string }
+  | { type: "hood/name"; name: string }
+  | { type: "hood/joined"; code: string; name: string }
+  | { type: "hood/left"; code: string };
 
 /** Ticking a repeating task moves it on to its next day instead of finishing it. */
 function complete(t: Task, now: number): Task {
@@ -221,6 +227,17 @@ function step(state: AppState, action: Action): AppState {
       return buy(state, action.id, action.now);
     case "game/unbuy":
       return unbuy(state, action.ref);
+    case "hood/identity":
+      if (state.neighbourhood.flatId) return state;
+      return { ...state, neighbourhood: { ...state.neighbourhood, flatId: action.flatId, secret: action.secret } };
+    case "hood/name":
+      return { ...state, neighbourhood: { ...state.neighbourhood, name: action.name.slice(0, 40) } };
+    case "hood/joined": {
+      const hoods = state.neighbourhood.hoods.filter((h) => h.code !== action.code);
+      return { ...state, neighbourhood: { ...state.neighbourhood, hoods: [...hoods, { code: action.code, name: action.name }] } };
+    }
+    case "hood/left":
+      return { ...state, neighbourhood: { ...state.neighbourhood, hoods: state.neighbourhood.hoods.filter((h) => h.code !== action.code) } };
     case "state/replace":
       return action.state;
   }
@@ -255,10 +272,20 @@ export function load(raw: string | null, today = new Date()): AppState {
       clearDays: Array.isArray(parsed.clearDays) ? parsed.clearDays : [],
       // before version 3 there were no points: the flat starts bare and everything is still to earn
       game: parsed.game ? { ...emptyGame(), ...parsed.game } : emptyGame(),
+      // added without a new version, so older apps on the same hub keep everything else
+      neighbourhood: cleanHood(parsed.neighbourhood),
     };
   } catch {
     return fresh;
   }
+}
+
+function cleanHood(n: Partial<Neighbourhood> | undefined): Neighbourhood {
+  return {
+    ...(n?.flatId && n.secret ? { flatId: n.flatId, secret: n.secret } : {}),
+    name: typeof n?.name === "string" ? n.name : "",
+    hoods: Array.isArray(n?.hoods) ? n.hoods.filter((h) => h && typeof h.code === "string") : [],
+  };
 }
 
 export function save(state: AppState): string {
