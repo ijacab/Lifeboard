@@ -276,7 +276,11 @@ body {
   }
 }
 
-/* hit areas */
+/* hit areas: keyboard focus shows as their own stroke, never the browser's box round the shape */
+.scene [tabindex]:focus {
+  outline: none;
+}
+
 .scene .hit {
   fill: transparent;
   stroke: transparent;
@@ -3896,4 +3900,69 @@ kbd {
 .hood-what summary {
   cursor: pointer;
   font-weight: 650;
+}
+
+/* friends' flats in the city */
+.scene .neighbour-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: pointer;
+}
+
+.scene .neighbour-hit:focus-visible {
+  outline: none;
+  stroke: var(--focus);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.neighbour-tag {
+  pointer-events: none;
+}
+
+.neighbour-tag rect {
+  fill: rgba(251, 247, 239, 0.88);
+}
+
+.neighbour-tag text {
+  fill: var(--plum);
+  font-weight: 650;
+}
+
+/* looking round a friend's flat */
+.visit-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100% - 20px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 14px;
+  background: rgba(251, 247, 239, 0.92);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 10px rgba(20, 14, 40, 0.15);
+  color: var(--ink);
+  z-index: 5;
+}
+
+.visit-banner p {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visit-banner .btn {
+  flex: none;
+  min-height: 38px;
+}
+
+@media (max-width: 480px) {
+  .visit-banner .muted {
+    display: none;
+  }
 }

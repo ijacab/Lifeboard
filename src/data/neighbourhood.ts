@@ -6,7 +6,7 @@
  * and the level. Nothing is sent until the flat is in a neighbourhood.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { levelOf, type Owned } from "./catalogue";
+import { LEVELS, levelOf, type Owned } from "./catalogue";
 import type { AppState, Neighbourhood } from "./types";
 
 /** Where the service is: set at build time, or for testing with `?hood=<url>` once (it's remembered). */
@@ -54,6 +54,9 @@ export function publicFlat(state: AppState): PublicFlat {
     level: levelOf(state.game.lifetime).level.n,
   };
 }
+
+/** A level's name, by its number. */
+export const levelName = (n: number) => LEVELS.find((l) => l.n === n)?.name ?? "";
 
 /** A blank name shows as this. */
 export const flatName = (f: { name: string }) => f.name || "A neighbour";

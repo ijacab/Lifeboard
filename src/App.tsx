@@ -7,7 +7,7 @@ import { skyPaint } from "./data/daylight";
 import { formatTime, hhmmOf } from "./data/dates";
 import { DEFAULT_PLACE, SKY_WORDS } from "./data/weather";
 import { ROOMS } from "./scene/geometry";
-import { buildGlance } from "./scene/glance";
+import { buildGlance, publicGlance } from "./scene/glance";
 import { FULL } from "./data/catalogue";
 import { Precipitation } from "./scene/Precipitation";
 import { ROOM_LABEL, Scene } from "./scene/Scene";
@@ -19,7 +19,7 @@ import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
-import { useNeighbours, usePublish } from "./data/neighbourhood";
+import { flatName, levelName, useNeighbours, usePublish } from "./data/neighbourhood";
 import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
@@ -37,6 +37,12 @@ function roomFromHash(): SheetRoom | null {
   const h = window.location.hash.slice(1);
   if (h === "shopping") return "kitchen";
   return SHEET_ROOMS.includes(h as SheetRoom) ? (h as SheetRoom) : null;
+}
+
+/** `#visit/<flat id>`: looking round a friend's flat. */
+function visitFromHash(): string | null {
+  const m = /^#visit\/(.+)$/.exec(window.location.hash);
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 const tabFromHash = (): KitchenTab => (window.location.hash === "#shopping" ? "shopping" : "calendar");
@@ -104,6 +110,8 @@ export function App() {
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
   const autoFor = useCallback((room: RoomId) => (room === "attic" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
   const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
+  // a friend's lamps go on and off by themselves; ours can be switched
+  const autoLit = useMemo(() => Object.fromEntries(ROOM_IDS.map((r) => [r, autoFor(r)])) as Record<RoomId, boolean>, [autoFor]);
 
   // the hallway display
   const flags = useMemo(() => readKioskFlags(window.location.search), []);
@@ -122,6 +130,10 @@ export function App() {
   const [homeOpen, setHomeOpen] = useState(homeFromHash);
   const [shopRoom, setShopRoom] = useState<RoomId>("bedroom");
   const [voice, setVoice] = useState(false);
+  // looking round a friend's flat: nothing opens or switches, rooms only bring the camera closer
+  const [visitId, setVisitId] = useState<string | null>(visitFromHash);
+  const [visitRoom, setVisitRoom] = useState<RoomId | null>(null);
+  const visiting = visitId ? (neighbours.flats.find((f) => f.id === visitId) ?? null) : null;
   const openVoice = useCallback(() => setVoice(true), []);
   const closeVoice = useCallback(() => setVoice(false), []);
   const framed = open ?? (homeOpen ? shopRoom : null);
@@ -129,7 +141,7 @@ export function App() {
   const roomy = useMedia(ROOMY);
   // phones have no card, so the room buttons say what each room holds, and Shopping gets its own
   const phoneNav = useMedia(PHONE_NAV);
-  const showGlance = !framed && !homeOpen && (kiosk || roomy);
+  const showGlance = !visiting && !framed && !homeOpen && (kiosk || roomy);
   const [glanceEl, setGlanceEl] = useState<HTMLElement | null>(null);
   const reserve = useReserve(showGlance ? glanceEl : null);
   const [happy, setHappy] = useState(false);
@@ -150,6 +162,19 @@ export function App() {
     history.replaceState(null, "", "#home");
     setOpen(null);
     setHomeOpen(true);
+  }, []);
+  const startVisit = useCallback((id: string) => {
+    history.pushState(null, "", `#visit/${encodeURIComponent(id)}`);
+    setOpen(null);
+    setHomeOpen(false);
+    setVoice(false);
+    setVisitRoom(null);
+    setVisitId(id);
+  }, []);
+  const endVisit = useCallback(() => {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    setVisitId(null);
+    setVisitRoom(null);
   }, []);
   const switchKitchen = useCallback((tab: KitchenTab) => {
     setKitchenTab(tab);
@@ -176,6 +201,8 @@ export function App() {
       setOpen(roomFromHash());
       setHomeOpen(homeFromHash());
       setKitchenTab(tabFromHash());
+      setVisitId(visitFromHash());
+      setVisitRoom(null);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -183,6 +210,16 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (visiting) {
+        if (e.key === "Escape") {
+          if (visitRoom) setVisitRoom(null);
+          else endVisit();
+        } else if (!typing(e.target) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          const room = ROOMS.find((r) => r.key === e.key);
+          if (room) setVisitRoom(room.id);
+        }
+        return;
+      }
       if (e.key === "Escape" && (open || homeOpen)) {
         close();
         return;
@@ -195,7 +232,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, homeOpen, close, openRoom, toggleLamp]);
+  }, [open, homeOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit]);
 
   const describe = (room: SheetRoom): string => {
     switch (room) {
@@ -243,17 +280,22 @@ export function App() {
       <h1 className="sr-only">Lifeboard</h1>
       <Scene
         amb={amb}
-        glance={glance}
-        lit={lit}
-        open={framed}
+        glance={visiting ? publicGlance(visiting.owned, glance) : glance}
+        lit={visiting ? autoLit : lit}
+        open={visiting ? visitRoom : framed}
         catHappy={happy}
         lowPower={lowPower}
-        describe={describe}
-        onOpen={openRoom}
-        onClose={close}
-        onLamp={toggleLamp}
+        describe={visiting ? (r) => `${ROOM_LABEL[r]}: look closer` : describe}
+        onOpen={visiting ? (r) => setVisitRoom((was) => (was === r ? null : r)) : openRoom}
+        onClose={visiting ? () => setVisitRoom(null) : close}
+        onLamp={visiting ? undefined : toggleLamp}
         onPet={cheer}
         reserve={showGlance ? reserve : null}
+        neighbours={visiting ? neighbours.flats.filter((f) => f.id !== visiting.id) : neighbours.flats}
+        autoLit={autoLit}
+        onVisit={startVisit}
+        label={visiting ? `${flatName(visiting)}, a friend's flat` : undefined}
+        sheets={!visiting}
       />
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
       {showGlance && (
@@ -279,55 +321,70 @@ export function App() {
         />
       )}
 
-      <header className="topbar">
-        <p className="brand">
-          <svg className="mark" viewBox="0 0 20 20" aria-hidden="true">
-            <rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="currentColor" />
-            <rect x="5.5" y="5.5" width="3.6" height="3.6" rx="1" fill="#FFC86B" />
-            <rect x="10.9" y="5.5" width="3.6" height="3.6" rx="1" fill="#FBF7EF" opacity="0.35" />
-            <rect x="5.5" y="10.9" width="3.6" height="3.6" rx="1" fill="#FBF7EF" opacity="0.35" />
-            <rect x="10.9" y="10.9" width="3.6" height="3.6" rx="1" fill="#FFC86B" />
-          </svg>
-          Lifeboard
-        </p>
-        <button type="button" className="mic-pill" onClick={openVoice} aria-label="Voice: say or type a command" title="Voice (M)">
-          <MicIcon size={16} />
-        </button>
-        <button type="button" className="pts-pill" onClick={openHome} aria-label={`Your flat: ${state.game.points} points`}>
-          <Star size={14} />
-          {state.game.points}
-        </button>
-        <p className="stamp">
-          <time dateTime={amb.now.toISOString()}>{time}</time>
-          {glance.temp && (
-            <span>
-              {" "}
-              · {glance.temp} {SKY_WORDS[amb.sky].toLowerCase()}
-            </span>
-          )}
-        </p>
-      </header>
+      {visiting && (
+        <div className="visit-banner" role="region" aria-label="Visiting">
+          <p>
+            Visiting <strong>{flatName(visiting)}</strong>
+            {levelName(visiting.level) && <span className="muted"> · {levelName(visiting.level)}</span>}
+          </p>
+          <button type="button" className="btn small" onClick={endVisit}>
+            ← Home
+          </button>
+        </div>
+      )}
+      {!visiting && (
+        <header className="topbar">
+          <p className="brand">
+            <svg className="mark" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="currentColor" />
+              <rect x="5.5" y="5.5" width="3.6" height="3.6" rx="1" fill="#FFC86B" />
+              <rect x="10.9" y="5.5" width="3.6" height="3.6" rx="1" fill="#FBF7EF" opacity="0.35" />
+              <rect x="5.5" y="10.9" width="3.6" height="3.6" rx="1" fill="#FBF7EF" opacity="0.35" />
+              <rect x="10.9" y="10.9" width="3.6" height="3.6" rx="1" fill="#FFC86B" />
+            </svg>
+            Lifeboard
+          </p>
+          <button type="button" className="mic-pill" onClick={openVoice} aria-label="Voice: say or type a command" title="Voice (M)">
+            <MicIcon size={16} />
+          </button>
+          <button type="button" className="pts-pill" onClick={openHome} aria-label={`Your flat: ${state.game.points} points`}>
+            <Star size={14} />
+            {state.game.points}
+          </button>
+          <p className="stamp">
+            <time dateTime={amb.now.toISOString()}>{time}</time>
+            {glance.temp && (
+              <span>
+                {" "}
+                · {glance.temp} {SKY_WORDS[amb.sky].toLowerCase()}
+              </span>
+            )}
+          </p>
+        </header>
+      )}
 
-      <nav className="room-nav" aria-label="Rooms">
-        {ROOMS.map((r) => {
-          // with its own Shopping button, the kitchen's button stands for the calendar alone
-          const shopping = phoneNav && r.id === "kitchen" && open === "kitchen" && kitchenTab === "shopping";
-          const pressed = open === r.id && !shopping;
-          return (
-            <Fragment key={r.id}>
-              <button type="button" aria-pressed={pressed} onClick={() => (pressed ? close() : openRoom(r.id))}>
-                <kbd aria-hidden="true">{r.key}</kbd> <span className="rn-room">{ROOM_LABEL[r.id]}</span>
-                <span className="rn-what">{SHEET_TITLE[r.id]}</span>
-              </button>
-              {phoneNav && r.id === "kitchen" && (
-                <button type="button" aria-pressed={shopping} onClick={() => (shopping ? close() : openRoom("kitchen", "shopping"))}>
-                  Shopping
+      {!visiting && (
+        <nav className="room-nav" aria-label="Rooms">
+          {ROOMS.map((r) => {
+            // with its own Shopping button, the kitchen's button stands for the calendar alone
+            const shopping = phoneNav && r.id === "kitchen" && open === "kitchen" && kitchenTab === "shopping";
+            const pressed = open === r.id && !shopping;
+            return (
+              <Fragment key={r.id}>
+                <button type="button" aria-pressed={pressed} onClick={() => (pressed ? close() : openRoom(r.id))}>
+                  <kbd aria-hidden="true">{r.key}</kbd> <span className="rn-room">{ROOM_LABEL[r.id]}</span>
+                  <span className="rn-what">{SHEET_TITLE[r.id]}</span>
                 </button>
-              )}
-            </Fragment>
-          );
-        })}
-      </nav>
+                {phoneNav && r.id === "kitchen" && (
+                  <button type="button" aria-pressed={shopping} onClick={() => (shopping ? close() : openRoom("kitchen", "shopping"))}>
+                    Shopping
+                  </button>
+                )}
+              </Fragment>
+            );
+          })}
+        </nav>
+      )}
 
       {open && (
         <Sheet title={open === "kitchen" && kitchenTab === "shopping" ? "Shopping" : SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
@@ -340,10 +397,10 @@ export function App() {
       )}
       {homeOpen && !open && (
         <Sheet title="Your flat" kicker="Points" onClose={close}>
-          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} hoods={neighbours.hoods} onHoodsChanged={neighbours.refresh} />
+          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} hoods={neighbours.hoods} onVisit={(f) => startVisit(f.id)} onHoodsChanged={neighbours.refresh} />
         </Sheet>
       )}
-      {!open && !homeOpen && !voice && (
+      {!open && !homeOpen && !voice && !visiting && (
         <button type="button" className="voice-fab" onClick={openVoice} aria-label="Voice: say or type a command">
           <MicIcon size={26} />
         </button>

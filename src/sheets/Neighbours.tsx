@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useAppState, useDispatch } from "../data/store";
-import { LEVELS } from "../data/catalogue";
-import { flatName, hoodApi, HoodError, newIdentity, publicFlat, serviceUrl, sharedAgain, type Hood, type NeighbourFlat } from "../data/neighbourhood";
+import { flatName, hoodApi, levelName, HoodError, newIdentity, publicFlat, serviceUrl, sharedAgain, type Hood, type NeighbourFlat } from "../data/neighbourhood";
 import { useToast } from "../Toast";
 
 /** XXXX-XXXX, however it was typed. */
@@ -9,8 +8,6 @@ const showCode = (code: string) => {
   const c = code.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
   return c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
 };
-
-const levelName = (n: number) => LEVELS.find((l) => l.n === n)?.name ?? "";
 
 /**
  * "Neighbours", in the "Your flat" sheet: the name friends see, the neighbourhoods this flat is in

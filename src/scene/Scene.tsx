@@ -7,6 +7,9 @@ import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
 import { Flat } from "./Flat";
+import { publicGlance } from "./glance";
+import { Neighbour, placeNeighbours, type Slot } from "./Neighbours";
+import type { NeighbourFlat } from "../data/neighbourhood";
 import { Backdrop, TowerBody } from "./Tower";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
@@ -33,10 +36,20 @@ interface Props {
   describe: (room: SheetRoom) => string;
   onOpen: (room: SheetRoom) => void;
   onClose: () => void;
-  onLamp: (room: RoomId) => void;
+  /** Left out while visiting: someone else's lamps aren't ours to switch. */
+  onLamp?: (room: RoomId) => void;
   onPet: () => void;
   /** Space the glance panel takes, so the overview frames the building beside or below it. */
   reserve?: Reserve | null;
+  /** Friends' flats, drawn in the city behind ours, as many as there's room for. */
+  neighbours?: NeighbourFlat[];
+  /** Their lamps: on and off with the time of day. */
+  autoLit?: Record<RoomId, boolean>;
+  onVisit?: (id: string) => void;
+  /** Whose flat this is, when it isn't ours. */
+  label?: string;
+  /** Whether a room opens a sheet beside it, so the camera leaves room for one. */
+  sheets?: boolean;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -86,24 +99,27 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
 /** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
 const FLAT: Rect = { x: -6.7, y: -12.8, w: 24.4, h: 21.4 };
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const size = useSize(wrap);
   const view = useRef<Rect | null>(null);
 
+  const overview = useMemo(() => {
+    if (!size) return null;
+    // beside the glance panel the flat itself fills the space; the sky is already behind the panel
+    const tall = size.w / size.h < 0.9;
+    const frame = reserve || tall ? FLAT : SCENE;
+    // on a tall screen the flat sits high, so the building fills the space below it rather than empty sky above
+    return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8, tall && !reserve ? 0.3 : 0.5);
+  }, [size, reserve]);
+
   const target = useMemo(() => {
     if (!size) return null;
-    if (!open) {
-      // beside the glance panel the flat itself fills the space; the sky is already behind the panel
-      const tall = size.w / size.h < 0.9;
-      const frame = reserve || tall ? FLAT : SCENE;
-      // on a tall screen the flat sits high, so the building fills the space below it rather than empty sky above
-      return fitView(frame, size, visibleArea(size, false, reserve), size.w < 600 ? 4 : 8, tall && !reserve ? 0.3 : 0.5);
-    }
+    if (!open) return overview;
     const room = ROOMS.find((r) => r.id === open)!;
-    return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, true), size.w < 600 ? 4 : 24);
-  }, [size, open, reserve]);
+    return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, sheets), size.w < 600 ? 4 : 24);
+  }, [size, open, overview, sheets]);
 
   // Glide the viewBox to the target. Written straight to the DOM so the scene does not re-render each frame.
   useEffect(() => {
@@ -137,6 +153,26 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   const ext = useMemo(() => makeLighting(outside, [5, 3, 0]), [outside]);
   const [catX, catY] = iso(spot.at);
 
+  // Friends: as many as the overview has room for beside ours (none on a phone), one on a slow
+  // device. Placed for the overview only, and a moment after it settles, so opening a room or
+  // the glance panel coming and going doesn't redraw everything mid-glide.
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const placed = useRef(false);
+  const most = onVisit && neighbours.length ? (lowPower ? 1 : 3) : 0;
+  useEffect(() => {
+    if (open || !overview || !size) return;
+    const next = placeNeighbours(overview, size, reserve, most);
+    const t = window.setTimeout(() => setSlots((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)), placed.current ? 800 : 0);
+    placed.current = true;
+    return () => window.clearTimeout(t);
+  }, [open, overview, size, reserve, most]);
+  const shown = neighbours.slice(0, slots.length);
+  const theirLit = autoLit ?? lit;
+  const theirLitKey = (Object.keys(theirLit) as RoomId[]).map((r) => (theirLit[r] ? 1 : 0)).join("");
+  const theirGlance = { ...glance, clock: { h: amb.now.getHours(), m: 0 } };
+  const lightSig = [amb.phase, amb.sky, amb.dark, amb.windDir, amb.now.getHours(), theirLitKey, glance.temp, glance.todayLabel].join("|");
+  const sigs = shown.map((f, i) => `${f.id}|${f.name}|${JSON.stringify(f.owned)}|${JSON.stringify(slots[i])}|${lightSig}`);
+
   // Everything drawn, apart from the tap areas. It doesn't change when a room opens or closes, so
   // opening one only moves the camera; on a slow device redrawing it all would stall the glide.
   const worldKey = [
@@ -151,6 +187,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     catHappy,
     lowPower,
     JSON.stringify(glance),
+    ...sigs,
   ].join("|");
   const world = useMemo(
     () => (
@@ -274,6 +311,11 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         <SunCtx.Provider value={sunAt(amb)}>
           <LightCtx.Provider value={ext}>
             <Backdrop amb={amb} />
+          </LightCtx.Provider>
+          {shown.map((f, i) => (
+            <Neighbour key={f.id} flat={f} slot={slots[i]} amb={amb} glance={publicGlance(f.owned, theirGlance)} lit={theirLit} sig={sigs[i]} onVisit={onVisit!} />
+          ))}
+          <LightCtx.Provider value={ext}>
             <TowerBody amb={amb} />
           </LightCtx.Provider>
           <Flat amb={amb} glance={glance} lit={lit} env={env} ext={ext} catIn={catIn} />
@@ -299,7 +341,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         viewBox={viewBoxString(target ?? SCENE)}
         preserveAspectRatio="xMidYMid meet"
         role="group"
-        aria-label="Your apartment"
+        aria-label={label}
         onClick={() => open && onClose()}
       >
         {world}
@@ -323,7 +365,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
               <title>{describe(r.id)}</title>
             </polygon>
           ))}
-          {ROOMS.filter((r) => r.id === open).map((r) => {
+          {onLamp && ROOMS.filter((r) => r.id === open).map((r) => {
             const [x, y] = iso(r.lamp);
             const label = `${lit[r.id] ? "Switch off" : "Switch on"} the ${ROOM_LABEL[r.id].toLowerCase()} lamp`;
             return (
