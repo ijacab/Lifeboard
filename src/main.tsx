@@ -9,6 +9,7 @@ import "@fontsource/noto-sans-kr/700.css";
 import "@fontsource/gowun-batang/700.css";
 import "./styles.css";
 import { App } from "./App";
+import { PairScreen } from "./PairScreen";
 import { StoreProvider } from "./data/store";
 import { ToastProvider } from "./Toast";
 
@@ -29,6 +30,7 @@ fontsReady().finally(() =>
       <StoreProvider>
         <ToastProvider>
           <App />
+          <PairScreen />
         </ToastProvider>
       </StoreProvider>
     </StrictMode>,

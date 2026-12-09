@@ -74,9 +74,14 @@ function trackClear(before: AppState, after: AppState, now: number): AppState {
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function reducer(state: AppState, action: Action): AppState {
+/**
+ * The one way state changes, here and on the home hub. `at` is when the change was made, so a
+ * change gives the same result wherever and whenever it's applied (actions that carry their own
+ * `now` use that).
+ */
+export function reducer(state: AppState, action: Action, at = Date.now()): AppState {
   const next = step(state, action);
-  return trackClear(state, next, "now" in action && typeof action.now === "number" ? action.now : Date.now());
+  return trackClear(state, next, "now" in action && typeof action.now === "number" ? action.now : at);
 }
 
 function step(state: AppState, action: Action): AppState {

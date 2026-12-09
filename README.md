@@ -14,7 +14,7 @@ The apartment follows the real world. The sky, sun and moon move with your local
 
 On a tablet or anything bigger, a card beside the flat shows the time, today's Korean word, the weather with the UV index first, the next plan, the things most worth doing (overdue first, then today, then by date) and what's on the shopping list. Tap the circle to tick one off; tap again straight away to undo.
 
-Everything you write stays in your browser's local storage. Nothing is sent anywhere except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account. Save a backup from the living room if it matters to you.
+Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account. Save a backup from the living room if it matters to you.
 
 ### UV
 
@@ -41,7 +41,45 @@ To see the apartment in any weather or at any hour, add `?weather=snow&time=21:0
 
 Turn on **Use as a hallway display** in Settings, in the living room (or add `?kiosk=1` to the address). The glance card stays up on any size of screen, so the time, the next plan, what's left to do and the weather are always there in large type, and it turns to a dusk card after dark. The room buttons fade after 20 seconds without a touch; the first tap only wakes the screen. Everything drifts a few pixels over a couple of hours so nothing burns into the panel, and the screen dims during quiet hours (23:00 to 06:30 unless you change them). It also runs in low-power mode, which suits a Raspberry Pi: fewer gradients and blends, no idle animation, and lighter rain. Add `?lowpower=0` to turn that off, or `?lowpower=1` to use it without the hallway display.
 
-On a Raspberry Pi, open it full screen with `chromium-browser --kiosk --noerrdialogs --disable-session-crashed-bubble <address>?kiosk=1`.
+On a Raspberry Pi, see [Setting up a Raspberry Pi](#setting-up-a-raspberry-pi) below.
+
+### Sharing with your phone: the home hub
+
+On its own, each browser keeps its own copy. The home hub gives the household one copy that the hallway screen, your phone and anything else share, with changes showing everywhere within a second. It runs on the same machine as the hallway screen and needs no account or cloud service.
+
+```sh
+npm ci
+npm run build
+npm run hub        # http://localhost:8080, data in ~/.lifeboard
+```
+
+The hub keeps everything in `~/.lifeboard/state.json` (set `LIFEBOARD_DATA` to put it elsewhere), writing it safely so a power cut can't leave half a file, and keeps a backup for each of the last seven days in `~/.lifeboard/backups`. The first time the hallway screen opens the hub, anything it had saved on its own moves in.
+
+**Pairing a phone.** The screen on the hub's own machine needs nothing. Any other device must pair once: on the hallway screen open Settings and choose **Pair a phone**, then open the hub's address on the phone and enter the six digits. A code works once, lasts ten minutes, and is dropped after five wrong guesses. Paired devices are listed in Settings, where you can forget one. Each screen keeps its own hallway display and quiet hours settings, so a phone never turns into a hallway display.
+
+A phone that loses signal keeps working from its last copy; what you change is sent when it's back.
+
+### Setting up a Raspberry Pi
+
+A Raspberry Pi 5 with the official Touch Display 2 (7", 1280×720) makes a good hallway screen, and runs the hub too. On Raspberry Pi OS:
+
+1. Install Node 22 (`curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs`), clone this repository into `/home/pi/Lifeboard`, then `npm ci && npm run build`.
+2. Start the hub at boot: copy `deploy/lifeboard-hub.service` to `/etc/systemd/system/`, adjust the user and folder if yours differ, and run `sudo systemctl daemon-reload && sudo systemctl enable --now lifeboard-hub`.
+3. Name the Pi `lifeboard` (`sudo raspi-config`, System options, Hostname) so phones at home can reach it at `http://lifeboard.local:8080`.
+4. Open the screen full size at login. Add this to `~/.config/labwc/autostart`: `chromium --kiosk --noerrdialogs --disable-session-crashed-bubble http://localhost:8080/?kiosk=1 &` (on older releases the browser is called `chromium-browser`). Using `localhost` matters: browsers only allow the microphone on secure pages, and `localhost` counts as one.
+5. Set the Pi's time zone to yours (`sudo raspi-config`, Localisation options). The hub works out "today" in its own time zone.
+
+To update later: `git pull && npm ci && npm run build && sudo systemctl restart lifeboard-hub`.
+
+### Reaching the hub away from home
+
+[Tailscale](https://tailscale.com) (free for personal use) joins your phone and the Pi into a private network that works anywhere, with a proper HTTPS address. Install it on both, sign in with the same account, then on the Pi run:
+
+```sh
+sudo tailscale serve --bg 8080
+```
+
+The hub is then at `https://lifeboard.<your-tailnet>.ts.net` from your phone, at home or not. Nobody outside your tailnet can reach it, and the hub still asks each device to pair. The HTTPS address also lets the phone's browser use the microphone.
 
 Pushing to `main` builds the site and publishes it with GitHub Pages (see `.github/workflows/deploy.yml`). Turn Pages on in the repository settings with "GitHub Actions" as the source.
 
@@ -50,4 +88,6 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
 - `src/scene`: the apartment. `geometry.ts` lays out the two floors, the upper one set back one room behind and above the lower, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
 - `src/data`: state and its reducer, dates, the calendar source, daylight, and weather.
+- `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
+- `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
 - `src/sheets`: the panel each room opens.

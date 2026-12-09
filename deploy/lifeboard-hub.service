@@ -1,0 +1,19 @@
+# The Lifeboard home hub, started at boot and restarted if it stops.
+# Copy to /etc/systemd/system/, change User and WorkingDirectory to match, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now lifeboard-hub
+[Unit]
+Description=Lifeboard home hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/Lifeboard
+ExecStart=/usr/bin/npm run hub
+Environment=PORT=8080
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

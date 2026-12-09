@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "hub": "tsx server/hub.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
@@ -16,11 +17,15 @@
     "@fontsource/kalam": "^5.3.1",
     "@fontsource/noto-sans-kr": "^5.3.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",

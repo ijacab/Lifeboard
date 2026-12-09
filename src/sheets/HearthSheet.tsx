@@ -1,9 +1,10 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { useAppState, useDispatch } from "../data/store";
+import { useAppState, useDispatch, useSync } from "../data/store";
 import type { RoomId } from "../data/types";
 import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
 import { DisplaySettings } from "./DisplaySettings";
+import { SyncSettings } from "./SyncSettings";
 
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
@@ -34,6 +35,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
   const [message, setMessage] = useState("");
   const { settings } = state;
   const handSet = Object.keys(state.lamps).length > 0;
+  const shared = useSync().status.mode === "hub";
 
   const exportData = () => {
     const blob = new Blob([save(state)], { type: "application/json" });
@@ -60,7 +62,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
       setMessage("That file isn’t a Lifeboard backup.");
       return;
     }
-    if (!confirm("Replace everything here with the backup?")) return;
+    if (!confirm(shared ? "Replace everything, on every device that shares it, with the backup?" : "Replace everything here with the backup?")) return;
     dispatch({ type: "state/replace", state: load(text) });
     setMessage("Backup restored.");
   };
@@ -90,6 +92,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
       </section>
 
       <DisplaySettings />
+      <SyncSettings />
 
       <section className="group">
         <h3>Lamps</h3>
@@ -132,7 +135,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
           type="button"
           className="btn small danger"
           onClick={() => {
-            if (confirm("Erase all tasks, plans and settings from this browser?")) dispatch({ type: "state/replace", state: load(null) });
+            if (confirm(shared ? "Erase all tasks, plans, shopping and settings, on every device that shares them?" : "Erase all tasks, plans and settings from this browser?")) dispatch({ type: "state/replace", state: load(null) });
           }}
         >
           Erase everything
