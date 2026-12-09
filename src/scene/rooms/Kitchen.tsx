@@ -2,7 +2,7 @@ import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { iso, type P3 } from "../../iso/projection";
 import { shade } from "../../data/color";
-import { Chair, CornerShade, Cyl, FloorShadow, Plant, Table } from "../furniture";
+import { Chair, CornerShade, Cyl, FloorShadow, Frustum, Plant, Table } from "../furniture";
 import { Grain, Texture } from "../detail";
 import { GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
 import { RoomLight } from "../light";
@@ -31,12 +31,71 @@ function FloorTiles() {
 }
 
 /** A felt letter board on the wall with the next plan spelled out in white letters. */
+/** A rice cooker: a rounded white body, a lid with its seam and hinge, a carry handle and a button. */
+function RiceCooker({ at: [x, y, z] }: { at: P3 }) {
+  const tint = useTint();
+  const [bx, by] = iso([x + 0.05, y + 0.24, z + 0.14]);
+  const [h0x, h0y] = iso([x - 0.17, y, z + 0.36]);
+  const [h1x, h1y] = iso([x + 0.17, y, z + 0.36]);
+  const top = iso([x, y, z + 0.52])[1];
+  return (
+    <g>
+      <Cyl at={[x, y, z]} r={0.24} h={0.26} color="#F1EEE8" />
+      <Cyl at={[x, y, z + 0.26]} r={0.235} h={0.03} color="#CFCAC2" />
+      <Cyl at={[x, y, z + 0.29]} r={0.21} h={0.06} color="#E9E5DE" />
+      <path d={`M${h0x},${h0y} C${h0x},${top} ${h1x},${top} ${h1x},${h1y}`} fill="none" style={{ stroke: tint("#BDB7AE"), strokeWidth: 0.03, strokeLinecap: "round" }} className="soft" />
+      <rect x={bx - 0.07} y={by - 0.035} width={0.14} height={0.07} rx={0.02} fill={tint("#3A3940")} className="soft" />
+      <circle cx={bx + 0.035} cy={by} r={0.014} fill={tint("#F2B46A")} className="soft" />
+    </g>
+  );
+}
+
+/** A pour-over kettle: a tapering black body, a knob lid, a long gooseneck spout and a handle. */
+function Kettle({ at: [x, y, z] }: { at: P3 }) {
+  const tint = useTint();
+  const iron = PAL.charcoal;
+  const [cx, cy] = iso([x, y, z]);
+  const f = (v: number) => v.toFixed(3);
+  return (
+    <g>
+      {/* a loop handle on the far side, drawn first so the body sits in front of it */}
+      <path d={`M${f(cx - 0.1)},${f(cy - 0.2)} C${f(cx - 0.3)},${f(cy - 0.24)} ${f(cx - 0.3)},${f(cy - 0.02)} ${f(cx - 0.12)},${f(cy - 0.05)}`} fill="none" style={{ stroke: tint(shade(iron, -0.05)), strokeWidth: 0.032, strokeLinecap: "round" }} className="soft" />
+      <Frustum at={[x, y, z]} r0={0.15} r1={0.1} h={0.22} color={iron} />
+      <Cyl at={[x, y, z + 0.22]} r={0.1} h={0.02} color={shade(iron, 0.12)} />
+      <Cyl at={[x, y, z + 0.24]} r={0.025} h={0.04} color={PAL.lightOak} />
+      {/* the gooseneck: out low from the body, rising to a fine tip */}
+      <path d={`M${f(cx + 0.1)},${f(cy - 0.05)} C${f(cx + 0.3)},${f(cy - 0.02)} ${f(cx + 0.26)},${f(cy - 0.24)} ${f(cx + 0.34)},${f(cy - 0.29)}`} fill="none" style={{ stroke: tint(shade(iron, 0.06)), strokeWidth: 0.024, strokeLinecap: "round" }} className="soft" />
+    </g>
+  );
+}
+
+/** A terracotta pot of cooking things: a wooden spoon, a spatula and a whisk. */
+function Utensils({ at: [x, y, z] }: { at: P3 }) {
+  const tint = useTint();
+  const [ax, ay] = iso([x, y, z + 0.2]);
+  return (
+    <g>
+      <g className="soft" fill="none" style={{ strokeLinecap: "round" }}>
+        <path d={`M${ax - 0.02},${ay} L${ax - 0.12},${ay - 0.42}`} style={{ stroke: tint(PAL.lightOak), strokeWidth: 0.025 }} />
+        <ellipse cx={ax - 0.125} cy={ay - 0.46} rx={0.04} ry={0.06} fill={tint(PAL.lightOak)} transform={`rotate(-14 ${ax - 0.125} ${ay - 0.46})`} />
+        <path d={`M${ax + 0.03},${ay} L${ax + 0.09},${ay - 0.38}`} style={{ stroke: tint(PAL.charcoal), strokeWidth: 0.02 }} />
+        <path d={`M${ax + 0.06},${ay - 0.36} l0.07,-0.12 l0.03,0.02 l-0.05,0.13 Z`} fill={tint(PAL.charcoal)} />
+        <path d={`M${ax},${ay} L${ax + 0.01},${ay - 0.3}`} style={{ stroke: tint("#B9B6B2"), strokeWidth: 0.015 }} />
+        <ellipse cx={ax + 0.012} cy={ay - 0.36} rx={0.035} ry={0.07} style={{ stroke: tint("#B9B6B2"), strokeWidth: 0.01 }} />
+      </g>
+      <Cyl at={[x, y, z]} r={0.09} h={0.22} color={PAL.terracotta} />
+    </g>
+  );
+}
+
 function LetterBoard({ next }: { next?: { when: string; title: string } }) {
   const tint = useTint();
   const title = next ? (next.title.length > 14 ? next.title.slice(0, 13) + "…" : next.title) : "";
   return (
     <Decal plane="y" at={[0.25, 0.02, 3.55]} size={[1.85, 1.05]}>
+      <rect x={-0.02} y={0.02} width={1.99} height={1.17} rx={0.04} fill="#1E1428" opacity={0.14} className="decal-shape" />
       <rect x={-0.06} y={-0.06} width={1.97} height={1.17} rx={0.03} fill={tint(PAL.lightOak)} />
+      <rect x={-0.06} y={-0.06} width={1.97} height={0.025} fill={tint("#FFFFFF")} opacity={0.25} className="decal-shape" />
       <rect width={1.85} height={1.05} fill={tint("#24232A")} />
       <g className="decal-shape" stroke="#000" strokeOpacity={0.25} strokeWidth={0.008}>
         {[0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((y) => (
@@ -134,18 +193,21 @@ function Counter() {
       {/* tap */}
       <Tap at={[0.71, 0.12, TOP + 0.04]} />
       {/* rice cooker, kettle, chopping board, utensil pot */}
-      <Cyl at={[1.55, 0.45, TOP + 0.04]} r={0.24} h={0.28} color="#F1EEE8" />
-      <Cyl at={[1.55, 0.45, TOP + 0.32]} r={0.2} h={0.06} color="#D9D4CC" />
-      <Cyl at={[2.75, 0.5, TOP + 0.04]} r={0.13} h={0.26} color={PAL.charcoal} />
-      <Box at={[2.6, 0.47, TOP + 0.22]} size={[0.1, 0.05, 0.05]} color={PAL.charcoal} />
+      <RiceCooker at={[1.55, 0.45, TOP + 0.04]} />
+      <Kettle at={[2.75, 0.5, TOP + 0.04]} />
       <Box at={[3.0, 0.08, TOP + 0.04]} size={[0.38, 0.06, 0.55]} color={PAL.ash} />
-      <Cyl at={[0.15 + 0.1, 0.5, TOP + 0.04]} r={0.09} h={0.22} color={PAL.terracotta} />
+      <Decal plane="y" at={[3.0, 0.141, TOP + 0.59]} size={[0.38, 0.55]}>
+        <circle cx={0.19} cy={0.08} r={0.03} fill={tint(shade(PAL.ash, -0.5))} />
+      </Decal>
+      <Utensils at={[0.25, 0.5, TOP + 0.04]} />
       {/* open shelf with bowls and jars */}
       <Box at={[2.2, 0, 2.95]} size={[1.25, 0.4, 0.06]} color={PAL.lightOak} />
       <Cyl at={[2.45, 0.2, 3.01]} r={0.13} h={0.1} color="#E9E2D6" />
       <Cyl at={[2.45, 0.2, 3.11]} r={0.13} h={0.1} color={PAL.indigo2} />
-      <Cyl at={[2.85, 0.2, 3.01]} r={0.1} h={0.3} color="#D9CDB4" top={PAL.ash} />
-      <Cyl at={[3.18, 0.2, 3.01]} r={0.1} h={0.24} color={PAL.matcha} top={PAL.ash} />
+      <Cyl at={[2.85, 0.2, 3.01]} r={0.1} h={0.28} color="#D9CDB4" />
+      <Cyl at={[2.85, 0.2, 3.29]} r={0.105} h={0.04} color={PAL.ash} />
+      <Cyl at={[3.18, 0.2, 3.01]} r={0.1} h={0.22} color={PAL.matcha} />
+      <Cyl at={[3.18, 0.2, 3.23]} r={0.105} h={0.04} color={PAL.ash} />
     </g>
   );
 }
@@ -224,6 +286,7 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         <Decal plane="x" at={[0, GD - 0.15, GH - 0.2]} size={[GD - 0.45, GH - 0.45]}>
           <WindowView amb={amb} w={GD - 0.45} h={GH - 0.45} panes={[3, 1]} />
         </Decal>
+        <Box at={[0, 0.3, 0]} size={[0.16, GD - 0.45, 0.22]} color={shade(PAL.white, -0.04)} />
         {/* back wall */}
         <Face fill={PAL.white} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, GH], [0, 0, GH]]} />
         <CornerShade x0={0} x1={X1} y0={0} y1={GD} z={0} h={GH} />

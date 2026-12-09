@@ -238,6 +238,67 @@ export function Chair({ at: [x, y, z], back, color, pad = PAL.linen }: { at: P3;
  * Something soft and stuffed: a rounded box whose top swells in the middle, with piping along its
  * near edges and, if `tuft`, a button in the centre with stitched dimples around it.
  */
+/**
+ * A stuffed scatter pillow standing up against a back cushion or headboard: pointed corners, the
+ * edges drawn in between them, a puffed middle catching the light, and creases running in from
+ * the corners. `face` is the way it faces (+y or +x); `w` runs across that face, `h` is its
+ * height, `lean` tips its top back.
+ */
+export function Pillow({ at: [x, y, z], w, h, face = "y", lean = 0.25, depth = 0.16, color, pattern }: { at: P3; w: number; h: number; face?: "x" | "y"; lean?: number; depth?: number; color: string; pattern?: string }) {
+  const light = useLight();
+  const P = (u: number, v: number): P3 => (face === "y" ? [x + u, y - v * lean, z + v] : [x - v * lean, y + w - u, z + v]);
+  const t = light.at(P(w / 2, h / 2), face === "y" ? [0, 1, lean] : [1, 0, lean]);
+  const pin = Math.min(w, h) * 0.05;
+  // the outline: corners poke out, each edge pulled in towards the middle
+  const edge = (u0: number, v0: number, u1: number, v1: number, nu: number, nv: number) => {
+    const out: P3[] = [];
+    for (let k = 1; k <= 6; k++) {
+      const s2 = k / 6;
+      const sag = Math.sin(Math.PI * s2) * pin;
+      out.push(P(u0 + (u1 - u0) * s2 + nu * sag, v0 + (v1 - v0) * s2 + nv * sag));
+    }
+    return out;
+  };
+  const ring: P3[] = [P(0, 0), ...edge(0, 0, w, 0, 0, 1), ...edge(w, 0, w, h, -1, 0), ...edge(w, h, 0, h, 0, -1), ...edge(0, h, 0, 0, 1, 0)];
+  const d = (pts: P3[]) => "M" + pts.map((q) => iso(q).map((v) => v.toFixed(3)).join(",")).join(" L") + " Z";
+  // the puff: a smaller pillow-shaped patch, nudged up towards the light
+  const puff: P3[] = ring.map(([px, py, pz]) => {
+    const c = P(w * 0.46, h * 0.55);
+    return [c[0] + (px - c[0]) * 0.74, c[1] + (py - c[1]) * 0.74, c[2] + (pz - c[2]) * 0.74];
+  });
+  // its back face, seen past the top and the far side as the pillow's thickness
+  const mid = P(w / 2, h / 2);
+  const back: P3[] = ring.map(([px, py, pz]) => {
+    const q: P3 = [mid[0] + (px - mid[0]) * 0.86, mid[1] + (py - mid[1]) * 0.86, mid[2] + (pz - mid[2]) * 0.86];
+    return face === "y" ? [q[0], q[1] - depth, q[2]] : [q[0] - depth, q[1], q[2]];
+  });
+  const body = hull([...ring, ...back].map((q) => iso(q)));
+  const [hx, hy] = iso(P(w * 0.36, h * 0.68));
+  const crease = (u: number, v: number, k: number) => {
+    const a = iso(P(u, v));
+    const b = iso(P(u + (w / 2 - u) * 0.26, v + (h / 2 - v) * 0.24));
+    return <path key={k} d={`M${a[0].toFixed(3)},${a[1].toFixed(3)} L${b[0].toFixed(3)},${b[1].toFixed(3)}`} />;
+  };
+  const shadowLine = d(ring.map(([px, py, pz]) => [px, py, pz - 0.02] as P3));
+  return (
+    <g className="soft">
+      <path d={shadowLine} fill="#1E1428" opacity={0.12} />
+      <path d={"M" + body.map((q) => q.map((v) => v.toFixed(3)).join(",")).join(" L") + " Z"} fill={t(shade(color, -0.2))} style={{ strokeLinejoin: "round" }} />
+      <path d={d(ring)} fill={t(shade(color, -0.1))} />
+      {pattern && <path d={d(ring)} fill={`url(#${pattern})`} opacity={0.5} />}
+      <path d={d(puff)} fill={t(shade(color, 0.06))} />
+      <ellipse cx={hx} cy={hy} rx={w * 0.2} ry={h * 0.13} fill={t(shade(color, 0.22))} opacity={0.45} />
+      <g fill="none" style={{ stroke: t(shade(color, -0.32)), strokeWidth: 0.016, opacity: 0.55, strokeLinecap: "round" }}>
+        {crease(0, 0, 0)}
+        {crease(w, 0, 1)}
+        {crease(w, h, 2)}
+        {crease(0, h, 3)}
+      </g>
+      <path d={d(ring)} fill="none" style={{ stroke: t(shade(color, 0.22)), strokeWidth: 0.014, opacity: 0.5 }} />
+    </g>
+  );
+}
+
 export function Cushion({ at: [x, y, z], size: [w, d, h], color, tuft, crease }: { at: P3; size: P3; color: string; tuft?: boolean; crease?: boolean }) {
   const light = useLight();
   const topC = light.at([x + w / 2, y + d / 2, z + h], [0, 0, 1]);
@@ -505,14 +566,25 @@ export function FloatingStair({ at: [x0, y0, z0], along, run, rise, steps, depth
     [xe, yTop + run * 0.5, z0 + rise * steps + railZ],
     [xe, y0 - run * 0.5, z0 + rise + railZ],
   ];
+  // the stringer: a steel plate whose top edge runs through the back corners of the treads'
+  // undersides, so it sits wholly under them, rising from the floor to the landing
+  const zEnd = z0 + rise * steps - 0.08;
+  const plate = 0.26;
+  const yAt = (dz: number) => y0 - (run * dz) / rise;
+  const stringer: P3[] = [[xc + 0.05, yAt(0.08), z0], [xc + 0.05, yTop, zEnd], [xc + 0.05, yTop, zEnd - plate], [xc + 0.05, yAt(0.08 + plate), z0]];
+  const posts = [1, 5, 9].filter((i) => i < steps);
+  const xi = x0 + 0.06;
   return (
     <g>
-      {/* a folded steel stringer under the middle of the treads */}
-      <Face fill={PAL.charcoal} points={[[xc - 0.06, y0, z0], [xc - 0.06, yTop, z0 + rise * steps - 0.08], [xc - 0.06, yTop, z0 + rise * steps - 0.3], [xc - 0.06, y0 - 0.25, z0]]} />
+      <Face fill="#5E5D66" points={stringer} />
       {treads}
+      {/* the inner handrail, on slim posts from the treads */}
+      {posts.map((i) => line([xi, y0 - run * (i + 0.5), z0 + rise * (i + 1)], [xi, y0 - run * (i + 0.5), z0 + rise * (i + 1) + railZ], 0.028, `p${i}`))}
+      {line([xi, y0 - run * 0.5, z0 + rise + railZ], [xi, yTop + run * 0.5, z0 + rise * steps + railZ], 0.032)}
       <Face raw fill="#CFE3EA" points={glass} opacity={0.16} className="soft" />
+      {posts.map((i) => line([xe, y0 - run * (i + 0.5), z0 + rise * (i + 1) + 0.05], [xe, y0 - run * (i + 0.5), z0 + rise * (i + 1) + railZ], 0.025, `g${i}`))}
       {line(glass[3], glass[2], 0.045)}
-      {line(glass[0], glass[1], 0.03)}
+      {line(glass[0], glass[1], 0.016)}
     </g>
   );
 }

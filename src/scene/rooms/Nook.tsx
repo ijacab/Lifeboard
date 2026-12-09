@@ -73,7 +73,7 @@ function GravelGarden() {
   return (
     <g>
       <Box at={[x0 - 0.08, y0 - 0.08, UZ]} size={[x1 - x0 + 0.16, y1 - y0 + 0.16, 0.05]} color={PAL.concrete} />
-      <Face fill="#DAD6CE" points={[[x0, y0, z + 0.03], [x1, y0, z + 0.03], [x1, y1, z + 0.03], [x0, y1, z + 0.03]]} />
+      <Face fill="#DAD6CE" className="soft" points={[[x0, y0, z + 0.03], [x1, y0, z + 0.03], [x1, y1, z + 0.03], [x0, y1, z + 0.03]]} />
       <Texture plane="z" at={[x0, y0, z + 0.035]} size={[x1 - x0, y1 - y0]} pattern="gravel" />
       <Rock at={[12.75, -1.85, z + 0.035]} r={0.36} h={0.38} seed={3} />
       <Rock at={[13.6, -1.0, z + 0.035]} r={0.24} h={0.24} seed={7} color="#C6BFB5" />

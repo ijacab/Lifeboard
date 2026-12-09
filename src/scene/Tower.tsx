@@ -4,7 +4,7 @@ import { skyPaint, sunProgress, type SkyPaint } from "../data/daylight";
 import { mix, shade } from "../data/color";
 import { Box, Decal, Face, useTint } from "../iso/primitives";
 import { iso, planeMatrix, type P3 } from "../iso/projection";
-import { Cushion, Cyl, FloorShadow, Frustum, Plant, Table } from "./furniture";
+import { Cushion, Cyl, FloorShadow, Frustum, Pillow, Plant, Table } from "./furniture";
 import { Bamboo, Planks, Texture } from "./detail";
 import { seeded } from "./seeded";
 import { CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TCEIL, TOWER, TY, TZ, UD, UZ, W, WALL } from "./geometry";
@@ -507,7 +507,7 @@ function LoungeChair({ at: [x, y, z] }: { at: P3 }) {
       <Box at={[x + 0.1, y + 0.12, z + 0.16]} size={[s - 0.2, s - 0.12, 0.08]} color={shade(teak, 0.05)} />
       <Cushion at={[x + 0.12, y + 0.12, z + 0.68]} size={[s - 0.24, 0.22, 0.5]} color="#E6DED2" />
       <Cushion at={[x + 0.1, y + 0.14, z + 0.24]} size={[s - 0.2, s - 0.16, 0.18]} color="#E6DED2" />
-      <Cushion at={[x + 0.3, y + 0.32, z + 0.42]} size={[0.42, 0.14, 0.34]} color={PAL.terracotta} crease />
+      <Pillow at={[x + 0.28, y + 0.46, z + 0.41]} w={0.46} h={0.36} lean={0.32} color={PAL.terracotta} />
       <Box at={[x + s - 0.1, y, z]} size={[0.1, s, 0.32]} color={teak} />
       <Box at={[x + s - 0.12, y, z + 0.32]} size={[0.14, s, 0.05]} color={shade(teak, 0.1)} />
     </g>

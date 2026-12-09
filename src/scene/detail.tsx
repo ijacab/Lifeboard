@@ -30,7 +30,7 @@ export function Grain({ w, h, color, seed = 1, along = "u", density = 0.09 }: { 
       d += (i ? " L" : "M") + (along === "u" ? `${t},${o}` : `${o},${t}`);
     }
     const dark = r() > 0.35;
-    lines.push(<path key={a} d={d} fill="none" stroke={tint(shade(color, dark ? -0.28 : 0.2))} strokeWidth={0.018 + r() * 0.016} opacity={0.6} />);
+    lines.push(<path key={a} d={d} fill="none" stroke={tint(shade(color, dark ? -0.2 : 0.16))} strokeWidth={0.012 + r() * 0.01} opacity={0.34} />);
   }
   // a knot or two
   const knots = [];
@@ -39,7 +39,7 @@ export function Grain({ w, h, color, seed = 1, along = "u", density = 0.09 }: { 
       const kx = r() * len;
       const ky = r() * across;
       const [cx, cy] = along === "u" ? [kx, ky] : [ky, kx];
-      knots.push(<ellipse key={k} cx={cx} cy={cy} rx={along === "u" ? 0.07 : 0.03} ry={along === "u" ? 0.03 : 0.07} fill="none" stroke={tint(shade(color, -0.3))} strokeWidth={0.014} opacity={0.6} />);
+      knots.push(<ellipse key={k} cx={cx} cy={cy} rx={along === "u" ? 0.07 : 0.03} ry={along === "u" ? 0.03 : 0.07} fill="none" stroke={tint(shade(color, -0.25))} strokeWidth={0.012} opacity={0.35} />);
     }
   }
   return (

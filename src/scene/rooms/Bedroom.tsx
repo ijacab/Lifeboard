@@ -1,7 +1,8 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
-import { CornerShade, Cyl, FloorShadow, Plant, Rug } from "../furniture";
+import { CornerShade, Cushion, Cyl, FloorShadow, Pillow, Plant, Rug } from "../furniture";
+import { iso, type P3 } from "../../iso/projection";
 import { Grain, Planks, Texture } from "../detail";
 import { BATH_X, PAL, ROOMS, TCEIL, TY, TZ, UD, W } from "../geometry";
 import { RoomLight } from "../light";
@@ -82,15 +83,25 @@ function Bed() {
       </Decal>
       {/* mattress and pillows */}
       <Box at={[x0 + 0.1, y0 + 0.2, TZ + 0.32]} size={[w - 0.2, y1 - y0 - 0.3, 0.3]} color={linen} soft />
-      <Box at={[x0 + 0.2, y0 + 0.28, TZ + 0.62]} size={[1.0, 0.5, 0.2]} color="#F7F4EF" soft />
-      <Box at={[x0 + 1.4, y0 + 0.28, TZ + 0.62]} size={[1.0, 0.5, 0.2]} color="#F7F4EF" soft />
+      <Cushion at={[x0 + 0.2, y0 + 0.26, TZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
+      <Cushion at={[x0 + 1.4, y0 + 0.26, TZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
+      <Pillow at={[x0 + 0.95, y0 + 0.98, TZ + 0.66]} w={0.72} h={0.44} lean={0.55} color={PAL.sage} />
       {/* duvet, folded back at the top, hanging over the sides */}
       <Box at={[x0 + 0.02, -fold, TZ + 0.42]} size={[w - 0.04, y1 + fold - 0.02, 0.33]} color={duvet} soft />
       <Box at={[x0 + 0.04, -fold - 0.02, TZ + 0.73]} size={[w - 0.08, 0.42, 0.06]} color={linen} soft />
-      <Texture plane="z" at={[x0 + 0.1, -fold + 0.42, TZ + 0.751]} size={[w - 0.2, y1 + fold - 0.5]} pattern="fabric" opacity={0.8} />
-      {/* an indigo knitted throw across the foot */}
-      <Box at={[x0 - 0.01, -7.65, TZ + 0.5]} size={[w + 0.02, y1 + 7.65 + 0.03, 0.27]} color={PAL.indigo2} soft />
-      <Texture plane="z" at={[x0 + 0.05, -7.6, TZ + 0.771]} size={[w - 0.1, 0.7]} pattern="knit" opacity={0.6} />
+      {/* quilted channels across the duvet, and a couple of soft folds */}
+      <Decal plane="z" at={[x0 + 0.02, -fold + 0.42, TZ + 0.751]} size={[w - 0.04, y1 + fold - 0.44]}>
+        <g className="decal-shape" fill="none" strokeLinecap="round">
+          {[0.3, 0.6, 0.9].map((v) => (
+            <path key={v} d={`M0.05,${v} Q${(w - 0.04) / 2},${v + 0.04} ${w - 0.09},${v}`} style={{ stroke: "#8C7F6C", strokeWidth: 0.016, opacity: 0.35 }} />
+          ))}
+          <path d={`M0.4,0.12 q0.25,0.18 0.55,0.1`} style={{ stroke: "#FFFFFF", strokeWidth: 0.03, opacity: 0.35 }} />
+          <path d={`M1.5,0.75 q0.3,0.12 0.6,0.02`} style={{ stroke: "#8C7F6C", strokeWidth: 0.02, opacity: 0.25 }} />
+        </g>
+      </Decal>
+      {/* an indigo knitted throw folded across the foot */}
+      <Box at={[x0 - 0.01, -7.3, TZ + 0.5]} size={[w + 0.02, y1 + 7.3 + 0.03, 0.27]} color={PAL.indigo2} soft />
+      <Texture plane="z" at={[x0 + 0.05, -7.25, TZ + 0.771]} size={[w - 0.1, 0.36]} pattern="knit" opacity={0.6} />
       <Texture plane="y" at={[x0 + 0.05, y1 + 0.031, TZ + 0.76]} size={[w - 0.1, 0.24]} pattern="knit" opacity={0.6} />
     </g>
   );
@@ -129,6 +140,25 @@ function BedsideClock({ h, m, at: [x, y, z] }: { h: number; m: number; at: reado
 }
 
 /** A built-in wardrobe at the end of the back wall, with two sliding oak doors. */
+/** A small celadon vase with a sprig of leaves. */
+function BudVase({ at: [x, y, z] }: { at: P3 }) {
+  const tint = useTint();
+  const [nx, ny] = iso([x, y, z + 0.26]);
+  const f = (v: number) => v.toFixed(3);
+  return (
+    <g>
+      <Cyl at={[x, y, z]} r={0.08} h={0.2} color="#A8C1B2" />
+      <Cyl at={[x, y, z + 0.2]} r={0.035} h={0.06} color="#A8C1B2" />
+      <g className="soft">
+        <path d={`M${f(nx)},${f(ny)} q-0.04,-0.22 -0.12,-0.36 M${f(nx)},${f(ny)} q0.05,-0.18 0.14,-0.28`} fill="none" style={{ stroke: tint("#5C6B45"), strokeWidth: 0.014 }} />
+        {[[-0.07, -0.2, -30], [-0.11, -0.32, -50], [0.07, -0.17, 35], [0.12, -0.26, 50], [-0.03, -0.1, -20]].map(([dx, dy, a], i) => (
+          <ellipse key={i} cx={f(nx + dx)} cy={f(ny + dy)} rx={0.035} ry={0.016} fill={tint(i % 2 ? "#7E9A5E" : "#6C8A52")} transform={`rotate(${a} ${f(nx + dx)} ${f(ny + dy)})`} />
+        ))}
+      </g>
+    </g>
+  );
+}
+
 function Wardrobe() {
   const tint = useTint();
   const x = 9.2;
@@ -143,6 +173,7 @@ function Wardrobe() {
         <rect x={0.06} y={h * 0.45} width={0.04} height={0.45} rx={0.02} fill={tint(shade(PAL.lightOak, -0.4))} />
         <rect x={W - x - 0.1} y={h * 0.45} width={0.04} height={0.45} rx={0.02} fill={tint(shade(PAL.lightOak, -0.4))} />
         <rect y={h - 0.1} width={W - x} height={0.1} fill={tint(shade(PAL.charcoal, 0.2))} />
+        <rect y={0} width={W - x} height={0.05} fill={tint(shade(PAL.charcoal, 0.1))} />
       </Decal>
     </g>
   );
@@ -179,7 +210,10 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <FloorShadow at={[9.2, TY, TZ]} size={[W - 9.2, 0.75]} h={2.5} />
         <FloorShadow at={[6.05, -6.6, TZ]} size={[2.0, 0.5]} h={0.45} />
         <Nightstand x={4.7} />
-        <Cyl at={[5.2, TY + 0.4, TZ + 0.55]} r={0.09} h={0.32} color={PAL.charcoal} />
+        {/* two books under the clock, and a celadon bud vase with a sprig */}
+        <Box at={[4.78, TY + 0.22, TZ + 0.55]} size={[0.42, 0.3, 0.05]} color={PAL.indigo2} />
+        <Box at={[4.8, TY + 0.24, TZ + 0.6]} size={[0.38, 0.27, 0.04]} color="#E9E2D6" />
+        <BudVase at={[5.25, TY + 0.42, TZ + 0.55]} />
         <BedsideClock {...glance.clock} at={[4.75, TY + 0.55, TZ + 0.55]} />
         <FloorShadow at={[BED.x0, BED.y0, TZ]} size={[BED.x1 - BED.x0, BED.y1 - BED.y0]} h={0.6} />
         <Bed />

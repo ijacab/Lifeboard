@@ -66,7 +66,7 @@ const LAMPS: Record<RoomId, { power: number; kind: LightKind }> = {
   kitchen: { power: 8, kind: "shade" },
   hearth: { power: 7, kind: "omni" },
   study: { power: 1.8, kind: "desk" },
-  attic: { power: 5, kind: "shade" },
+  attic: { power: 3.2, kind: "omni" },
   nook: { power: 2.4, kind: "omni" },
   bedroom: { power: 3, kind: "shade" },
 };
@@ -234,7 +234,13 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
           </pattern>
           <pattern id="tile" width={0.3} height={0.3} patternUnits="userSpaceOnUse">
             <rect width={0.3} height={0.3} fill="none" stroke="#000" strokeOpacity={0.14} strokeWidth={0.02} />
-            <rect x={0.02} y={0.02} width={0.12} height={0.05} fill="#fff" opacity={0.12} />
+            <rect x={0.02} y={0.02} width={0.12} height={0.04} fill="#fff" opacity={0.08} />
+          </pattern>
+          <pattern id="slate" width={0.6} height={0.6} patternUnits="userSpaceOnUse">
+            <rect width={0.3} height={0.3} fill="#fff" opacity={0.045} />
+            <rect x={0.3} y={0.3} width={0.3} height={0.3} fill="#000" opacity={0.06} />
+            <path d="M0,0 H0.6 M0,0.3 H0.6 M0,0 V0.6 M0.3,0 V0.6" fill="none" stroke="#000" strokeOpacity={0.22} strokeWidth={0.018} />
+            <path d="M0.02,0.29 H0.29 V0.02 M0.32,0.59 H0.59 V0.32" fill="none" stroke="#fff" strokeOpacity={0.07} strokeWidth={0.012} />
           </pattern>
           <pattern id="washi" width={0.4} height={0.4} patternUnits="userSpaceOnUse">
             <path d="M0.05,0.1 q0.1,0.05 0.2,0 M0.2,0.3 q0.08,-0.05 0.15,0.02" fill="none" stroke="#000" strokeOpacity={0.05} strokeWidth={0.01} />

@@ -159,6 +159,16 @@ export function faceFill(env: LightEnv, hex: string, pts: P3[]): FaceFill {
   }
   if (!primary || best < 0.02) return flat;
 
+  // Slivers and small parts (rails, lids, edges) show no falloff across themselves.
+  const loc = pts.map((p) => local(axis, p));
+  let area = 0;
+  for (let i = 0; i < loc.length; i++) {
+    const [ax, ay] = loc[i];
+    const [bx, by] = loc[(i + 1) % loc.length];
+    area += ax * by - bx * ay;
+  }
+  if (Math.abs(area) / 2 < (env.lowPower ? 0.5 : 0.12)) return flat;
+
   const L = primary;
   const plane = pts[0][ai];
   const h = L.at[ai] - plane;

@@ -1,7 +1,7 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
-import { CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Plant, Rug } from "../furniture";
+import { CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Pillow, Plant, Rug } from "../furniture";
 import { Candle, Grain, Planks, Texture, WallClock } from "../detail";
 import { GD, GH, KITCHEN_X, PAL, ROOMS, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
@@ -70,9 +70,18 @@ function Sideboard() {
       {/* a vase with a single branch, and a speaker */}
       <Cyl at={[5.75, 0.35, 0.8]} r={0.09} h={0.32} color={PAL.charcoal} />
       <BranchSpray at={[5.75, 0.35, 1.12]} />
-      <Box at={[6.2, 0.2, 0.8]} size={[0.32, 0.3, 0.42]} color={PAL.white} />
-      <Decal plane="y" at={[6.2, 0.5, 1.22]} size={[0.32, 0.42]}>
-        <circle cx={0.16} cy={0.24} r={0.1} fill={tint("#8C8780")} />
+      {/* a fabric-wrapped speaker with an oak cap */}
+      <Box at={[6.2, 0.2, 0.8]} size={[0.32, 0.3, 0.4]} color="#BDB6AC" soft />
+      <Texture plane="y" at={[6.2, 0.501, 1.2]} size={[0.32, 0.4]} pattern="fabric" />
+      <Texture plane="x" at={[6.521, 0.5, 1.2]} size={[0.3, 0.4]} pattern="fabric" />
+      <Box at={[6.19, 0.19, 1.2]} size={[0.34, 0.32, 0.04]} color={PAL.oak} />
+      <Decal plane="y" at={[6.2, 0.502, 1.2]} size={[0.32, 0.4]}>
+        <circle cx={0.16} cy={0.34} r={0.012} fill={tint("#F3EEE6")} opacity={0.9} />
+      </Decal>
+      {/* finger pulls on the doors */}
+      <Decal plane="y" at={[5.45, 0.631, 0.8]} size={[1.25, 0.7]}>
+        <rect x={0.45} y={0.1} width={0.12} height={0.03} rx={0.015} fill={tint(shade(PAL.ash, -0.45))} />
+        <rect x={0.68} y={0.1} width={0.12} height={0.03} rx={0.015} fill={tint(shade(PAL.ash, -0.45))} />
       </Decal>
     </g>
   );
@@ -104,21 +113,19 @@ function Sofa() {
       {/* frame: back and base */}
       <Box at={[6.05, 2.0, 0.1]} size={[3.1, 0.34, 1.1]} color={shade(c, -0.07)} soft />
       <Box at={[6.05, 2.0, 0.1]} size={[3.1, 1.3, 0.36]} color={shade(c, -0.04)} soft />
-      <Texture plane="y" at={[6.05, 3.3, 0.46]} size={[3.1, 0.36]} pattern="fabric" />
+      <Texture plane="y" at={[6.05, 3.3, 0.46]} size={[3.1, 0.36]} pattern="fabric" opacity={0.55} />
       {/* the left arm, then the seat and back cushions it sits beside */}
       <Box at={[6.05, 2.0, 0.1]} size={[0.32, 1.3, 0.72]} color={c} soft />
       <Cushion at={[6.38, 2.34, 0.46]} size={[1.22, 0.95, 0.22]} color={shade(c, 0.04)} />
       <Cushion at={[7.62, 2.34, 0.46]} size={[1.22, 0.95, 0.22]} color={shade(c, 0.04)} />
-      <Texture plane="z" at={[6.45, 2.6, 0.681]} size={[2.32, 0.64]} pattern="fabric" opacity={0.7} />
       <Cushion at={[6.4, 2.32, 0.68]} size={[1.2, 0.3, 0.58]} color={shade(c, 0.02)} />
       <Cushion at={[7.64, 2.32, 0.68]} size={[1.2, 0.3, 0.58]} color={shade(c, 0.02)} />
       {/* scatter cushions: indigo and mustard */}
-      <Cushion at={[6.48, 2.64, 0.68]} size={[0.55, 0.17, 0.5]} color={PAL.indigo2} crease />
-      <Texture plane="y" at={[6.5, 2.81, 1.14]} size={[0.5, 0.42]} pattern="weave" opacity={0.5} />
-      <Cushion at={[8.22, 2.64, 0.68]} size={[0.52, 0.17, 0.48]} color={PAL.honey} crease />
+      <Pillow at={[6.5, 2.78, 0.66]} w={0.58} h={0.52} color={PAL.indigo2} pattern="weave" />
+      <Pillow at={[8.15, 2.78, 0.66]} w={0.54} h={0.5} color={PAL.honey} />
       {/* the right arm, with a knitted throw over it */}
       <Box at={[8.83, 2.0, 0.1]} size={[0.32, 1.3, 0.72]} color={c} soft />
-      <Texture plane="x" at={[9.15, 3.3, 0.8]} size={[1.3, 0.7]} pattern="fabric" />
+      <Texture plane="x" at={[9.15, 3.3, 0.8]} size={[1.3, 0.7]} pattern="fabric" opacity={0.55} />
       <Box at={[8.8, 2.45, 0.8]} size={[0.38, 0.6, 0.06]} color={throwC} soft />
       <Face fill={throwC} points={[[9.18, 2.45, 0.86], [9.18, 3.05, 0.86], [9.18, 3.0, 0.3], [9.18, 2.5, 0.22]]} round={0.03} />
       <Texture plane="x" at={[9.185, 3.05, 0.86]} size={[0.6, 0.6]} pattern="knit" opacity={0.6} />
@@ -140,8 +147,11 @@ function LowTable() {
       </Decal>
       {/* tea for two on a tray, a book, and a tea light */}
       <Box at={[7.0, 3.75, 0.55]} size={[0.85, 0.55, 0.03]} color={PAL.charcoal} />
-      <Cyl at={[7.35, 4.0, 0.58]} r={0.15} h={0.18} color={PAL.charcoal} />
-      <Cyl at={[7.35, 4.0, 0.76]} r={0.05} h={0.04} color={PAL.charcoal} />
+      <Box at={[7.0, 3.75, 0.58]} size={[0.85, 0.04, 0.03]} color={shade(PAL.charcoal, 0.1)} />
+      <Box at={[7.0, 3.75, 0.58]} size={[0.04, 0.55, 0.03]} color={shade(PAL.charcoal, 0.1)} />
+      <Box at={[7.0, 4.26, 0.58]} size={[0.85, 0.04, 0.03]} color={shade(PAL.charcoal, 0.1)} />
+      <Box at={[7.81, 3.75, 0.58]} size={[0.04, 0.55, 0.03]} color={shade(PAL.charcoal, 0.1)} />
+      <Tetsubin at={[7.35, 4.0, 0.58]} />
       <Cyl at={[7.12, 4.15, 0.58]} r={0.06} h={0.08} color="#E9E2D6" />
       <Cyl at={[7.62, 3.88, 0.58]} r={0.06} h={0.08} color="#E9E2D6" />
       <Box at={[7.95, 4.3, 0.55]} size={[0.5, 0.36, 0.06]} color={PAL.terracotta} />
@@ -149,6 +159,26 @@ function LowTable() {
         <rect width={0.5} height={0.06} fill={tint("#F3EEE6")} opacity={0.7} />
       </Decal>
       <Candle at={[CANDLE_AT[0], CANDLE_AT[1], 0.55]} h={0.1} />
+    </g>
+  );
+}
+
+/** A cast-iron kettle: a squat body, a spout, a lid with a knob, and a bail handle over the top. */
+function Tetsubin({ at: [x, y, z] }: { at: P3 }) {
+  const tint = useTint();
+  const iron = PAL.charcoal;
+  const [sx0, sy0] = iso([x + 0.12, y + 0.05, z + 0.09]);
+  const [sx1, sy1] = iso([x + 0.27, y + 0.1, z + 0.2]);
+  const [hx0, hy0] = iso([x - 0.13, y, z + 0.17]);
+  const [hx1, hy1] = iso([x + 0.13, y, z + 0.17]);
+  const ty = iso([x, y, z + 0.42])[1];
+  return (
+    <g>
+      <Cyl at={[x, y, z]} r={0.15} h={0.17} color={iron} />
+      <path d={`M${sx0},${sy0} L${sx1},${sy1}`} fill="none" style={{ stroke: tint(shade(iron, 0.12)), strokeWidth: 0.04, strokeLinecap: "round" }} />
+      <Cyl at={[x, y, z + 0.17]} r={0.08} h={0.03} color={shade(iron, 0.1)} />
+      <Cyl at={[x, y, z + 0.2]} r={0.025} h={0.03} color={shade(iron, 0.15)} />
+      <path d={`M${hx0},${hy0} C${hx0},${ty} ${hx1},${ty} ${hx1},${hy1}`} fill="none" style={{ stroke: tint("#2A2930"), strokeWidth: 0.018, strokeLinecap: "round" }} className="soft" />
     </g>
   );
 }

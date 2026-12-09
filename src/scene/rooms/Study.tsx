@@ -1,6 +1,7 @@
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
+import { iso } from "../../iso/projection";
 import { Books, Chair, CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Paper, Plant, Rug, Table } from "../furniture";
 import { Grain, Planks } from "../detail";
 import { CEIL, LOFT_X, PAL, ROOMS, TZ, UD, UZ, W } from "../geometry";
@@ -139,11 +140,25 @@ function Desk({ lit }: { lit: boolean }) {
         )}
         <circle cx={0.505} cy={0.555} r={0.008} fill={lit ? "#9EE6B0" : tint("#555")} />
       </Decal>
-      <Box at={[x + 0.8, Y0 + 0.62, z]} size={[0.8, 0.26, 0.03]} color="#E8E4DD" />
+      {/* a felt desk mat under the keyboard */}
+      <Box at={[x + 0.68, Y0 + 0.54, z]} size={[1.16, 0.42, 0.012]} color="#6F6B74" />
+      <Box at={[x + 0.8, Y0 + 0.62, z + 0.012]} size={[0.8, 0.26, 0.03]} color="#E8E4DD" />
+      {/* a mug with its handle turned out */}
+      {(() => {
+        const [mx, my] = iso([x + 2.03, Y0 + 0.75, z + 0.09]);
+        return <path d={`M${mx - 0.005},${my - 0.045} C${mx + 0.09},${my - 0.06} ${mx + 0.09},${my + 0.04} ${mx - 0.005},${my + 0.03}`} fill="none" style={{ stroke: tint(shade(PAL.terracotta, -0.1)), strokeWidth: 0.022 }} className="soft" />;
+      })()}
       <Cyl at={[x + 1.95, Y0 + 0.75, z]} r={0.08} h={0.14} color={PAL.terracotta} />
       <Box at={[x + 0.12, Y0 + 0.62, z]} size={[0.5, 0.33, 0.03]} color="#F7F4EE" />
-      <Cyl at={[x + 1.95, Y0 + 0.3, z]} r={0.12} h={0.1} color={PAL.charcoal} />
-      <Plant at={[x + 1.95, Y0 + 0.3, z + 0.1]} scale={0.3} kind="fern" />
+      <Decal plane="z" at={[x + 0.12, Y0 + 0.62, z + 0.031]} size={[0.5, 0.33]}>
+        <g className="decal-shape">
+          <rect x={0.06} y={0.08} width={0.3} height={0.015} fill={tint("#9C97A0")} opacity={0.6} />
+          <rect x={0.06} y={0.14} width={0.34} height={0.015} fill={tint("#9C97A0")} opacity={0.6} />
+          <rect x={0.06} y={0.2} width={0.22} height={0.015} fill={tint("#9C97A0")} opacity={0.6} />
+          <rect x={0.4} y={0.04} width={0.025} height={0.26} rx={0.012} fill={tint(PAL.indigo2)} transform="rotate(12 0.41 0.17)" />
+        </g>
+      </Decal>
+      <Plant at={[x + 1.95, Y0 + 0.3, z]} scale={0.32} pot={PAL.charcoal} kind="fern" />
       <DeskLamp bulb={room.lamp} base={[room.lamp[0] - 0.25, Y0 + 0.35, z]} lit={lit} />
     </g>
   );
@@ -151,28 +166,48 @@ function Desk({ lit }: { lit: boolean }) {
 
 /** A full-height oak bookcase on the back wall, beside the top of the stair. */
 function Bookcase() {
+  const tint = useTint();
   const x = 7.65;
   const w = 1.3;
   const d = 0.5;
   const h = H - 0.3;
   const c = PAL.lightOak;
   const shelves = [0, 0.75, 1.5, 2.25, 3.0];
-  const rows = [
-    [PAL.indigo2, "#E9E2D6", PAL.terracotta, PAL.matcha, PAL.charcoal, PAL.honey],
-    [PAL.sage, PAL.lilac, PAL.ash, "#F2C6CF", PAL.indigo2],
-    ["#E9E2D6", PAL.charcoal, PAL.terracotta, PAL.sage],
-    [PAL.ash, PAL.indigo2, "#E9E2D6", PAL.matcha, PAL.honey],
-  ];
+  const yb = Y0 + 0.1;
+  const depth = 0.38;
   return (
     <g>
       <Box at={[x, Y0, UZ]} size={[w, 0.06, h]} color={shade(c, -0.12)} />
-      <Box at={[x, Y0 + 0.06, UZ]} size={[0.06, d, h]} color={c} />
-      {shelves.map((sz, i) => (
-        <g key={sz}>
-          <Box at={[x + 0.06, Y0 + 0.06, UZ + sz]} size={[w - 0.12, d, 0.06]} color={c} />
-          {rows[i] && <Books at={[x + 0.12 + (i % 2) * 0.2, Y0 + 0.1, UZ + sz + 0.06]} depth={0.38} tall={0.55} colors={rows[i]} />}
+      {/* a little shade under each shelf, on the back panel */}
+      <Decal plane="y" at={[x + 0.06, Y0 + 0.061, UZ + h]} size={[w - 0.12, h]}>
+        <g className="decal-shape" fill="#1E1428">
+          {shelves.slice(1).map((sz) => (
+            <rect key={sz} x={0} y={h - sz} width={w - 0.12} height={0.12} opacity={0.16} />
+          ))}
         </g>
+      </Decal>
+      <Box at={[x, Y0 + 0.06, UZ]} size={[0.06, d, h]} color={c} />
+      {shelves.map((sz) => (
+        <Box key={sz} at={[x + 0.06, Y0 + 0.06, UZ + sz]} size={[w - 0.12, d, 0.06]} color={c} />
       ))}
+      {/* bottom shelf: a full row */}
+      <Books at={[x + 0.1, yb, UZ + 0.06]} depth={depth} tall={0.55} colors={[PAL.indigo2, "#E9E2D6", PAL.terracotta, PAL.matcha, PAL.charcoal]} />
+      {/* a few upright, then a stack lying flat */}
+      <Books at={[x + 0.1, yb, UZ + 0.81]} depth={depth} tall={0.55} colors={[PAL.sage, PAL.lilac, PAL.ash]} />
+      <Box at={[x + 0.74, yb + 0.02, UZ + 0.81]} size={[0.44, 0.32, 0.07]} color={PAL.indigo2} />
+      <Box at={[x + 0.77, yb + 0.04, UZ + 0.88]} size={[0.4, 0.3, 0.06]} color="#E9E2D6" />
+      <Box at={[x + 0.75, yb + 0.03, UZ + 0.94]} size={[0.42, 0.31, 0.07]} color={PAL.terracotta} />
+      <Cyl at={[x + 0.96, yb + 0.18, UZ + 1.01]} r={0.07} h={0.12} color={PAL.charcoal} />
+      {/* a lidded storage box, then books */}
+      <Box at={[x + 0.1, yb, UZ + 1.56]} size={[0.5, depth, 0.34]} color="#CDBFA6" />
+      <Box at={[x + 0.09, yb - 0.01, UZ + 1.86]} size={[0.52, depth + 0.02, 0.05]} color={shade("#CDBFA6", 0.08)} />
+      <Decal plane="y" at={[x + 0.1, yb + depth + 0.001, UZ + 1.82]} size={[0.5, 0.26]}>
+        <rect x={0.15} y={0.08} width={0.2} height={0.1} rx={0.01} fill={tint("#F5F1E8")} />
+      </Decal>
+      <Books at={[x + 0.66, yb, UZ + 1.56]} depth={depth} tall={0.55} colors={["#F2C6CF", PAL.indigo2, PAL.honey]} />
+      {/* books and a small plant */}
+      <Books at={[x + 0.1, yb, UZ + 2.31]} depth={depth} tall={0.55} colors={[PAL.ash, PAL.indigo2, "#E9E2D6", PAL.matcha]} />
+      <Plant at={[x + 1.03, yb + 0.2, UZ + 2.31]} scale={0.28} pot="#E7E1D6" />
       <Cyl at={[x + 1.0, Y0 + 0.3, UZ + 3.06]} r={0.12} h={0.3} color="#E7E1D6" />
       <Box at={[x + w - 0.06, Y0 + 0.06, UZ]} size={[0.06, d, h]} color={c} />
       <Box at={[x, Y0, UZ + h]} size={[w, d + 0.06, 0.07]} color={c} />

@@ -99,6 +99,17 @@ export function TableLamp({ bulb, lit, table, color = PAL.linen, base = "#D9CBB8
  * A pendant dome over a table, hanging from the ceiling on a cord. Closed at the top, so lit it
  * glows through the shade and spills from the rim.
  */
+/** The near half of a shade's bottom rim, as a lit edge. */
+function rimArc([x, y, z]: P3, r: number): string {
+  const pts: string[] = [];
+  for (let k = 0; k <= 16; k++) {
+    const a = -Math.PI / 4 + (k / 16) * Math.PI;
+    const [px, py] = iso([x + Math.cos(a) * r, y + Math.sin(a) * r, z]);
+    pts.push(`${px.toFixed(3)},${py.toFixed(3)}`);
+  }
+  return "M" + pts.join(" L");
+}
+
 export function Pendant({ bulb, lit, ceiling, color = PAL.washi, r = 0.5 }: { bulb: P3; lit: boolean; ceiling: number; color?: string; r?: number }) {
   const tint = useLight().at(bulb, [0.4, 0.6, 0.7]);
   const h = r * 0.75;
@@ -119,6 +130,7 @@ export function Pendant({ bulb, lit, ceiling, color = PAL.washi, r = 0.5 }: { bu
         <>
           <Frustum at={bottom} r0={r} r1={0.07} h={h} color={color} />
           <RibLines bottom={bottom} r0={r} r1={0.07} h={h} n={4} color={tint(shade(color, -0.25))} />
+          <path d={rimArc(bottom, r)} fill="none" style={{ stroke: tint(shade(color, 0.35)), strokeWidth: 0.025, strokeLinecap: "round" }} className="soft" />
         </>
       )}
       <Cyl at={[bulb[0], bulb[1], bottom[2] + h]} r={0.07} h={0.08} color={PAL.iron} />
@@ -237,4 +249,47 @@ export function StoneLantern({ at, lit }: { at: P3; lit: boolean }) {
 function FireboxWindow({ lit }: { lit: boolean }) {
   const tint = useTint();
   return <rect x={0.1} y={0.08} width={0.24} height={0.22} rx={0.03} fill={lit ? "#FFD58A" : tint("#2E2A36")} className="decal-shape" />;
+}
+
+/**
+ * A floor andon: a square paper lantern in a dark wooden frame, on a low base. `bulb` is its
+ * middle; it stands on `floor`.
+ */
+export function Andon({ bulb, lit, floor }: { bulb: P3; lit: boolean; floor: number }) {
+  const tint = useTint();
+  const [x, y] = bulb;
+  const s = 0.44;
+  const h = 0.62;
+  const z0 = floor + 0.1;
+  const wood = PAL.walnut;
+  const x0 = x - s / 2;
+  const y0 = y - s / 2;
+  const kumiko = (
+    <g className="decal-shape" fill="none" style={{ stroke: lit ? "#C98E4A" : tint(shade(PAL.washi, -0.3)), strokeWidth: 0.012 }}>
+      <line x1={s / 2} y1={0} x2={s / 2} y2={h} />
+      <line x1={0} y1={h / 3} x2={s} y2={h / 3} />
+      <line x1={0} y1={(2 * h) / 3} x2={s} y2={(2 * h) / 3} />
+    </g>
+  );
+  return (
+    <g>
+      <Box at={[x0 - 0.03, y0 - 0.03, floor]} size={[s + 0.06, s + 0.06, 0.1]} color={wood} />
+      {lit ? <Box at={[x0, y0, z0]} size={[s, s, h]} color="#FFE2A8" top="#FFF2D2" left="#FFD994" right="#FFCC80" raw /> : <Box at={[x0, y0, z0]} size={[s, s, h]} color={PAL.washi} />}
+      <Decal plane="y" at={[x0, y0 + s + 0.001, z0 + h]} size={[s, h]}>
+        {kumiko}
+      </Decal>
+      <Decal plane="x" at={[x0 + s + 0.001, y0 + s, z0 + h]} size={[s, h]}>
+        {kumiko}
+      </Decal>
+      {[
+        [x0 - 0.02, y0 + s - 0.02],
+        [x0 + s - 0.02, y0 + s - 0.02],
+        [x0 + s - 0.02, y0 - 0.02],
+      ].map(([px, py]) => (
+        <Box key={`${px}${py}`} at={[px, py, z0]} size={[0.04, 0.04, h]} color={wood} />
+      ))}
+      <Box at={[x0 - 0.03, y0 - 0.03, z0 + h]} size={[s + 0.06, s + 0.06, 0.04]} color={wood} />
+      {lit && <Bloom at={[x, y, z0 + h * 0.55]} r={1.1} />}
+    </g>
+  );
 }

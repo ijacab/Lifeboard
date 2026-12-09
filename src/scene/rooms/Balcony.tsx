@@ -5,7 +5,7 @@ import { Cyl, FloorShadow, Plant } from "../furniture";
 import { Bamboo, Texture } from "../detail";
 import { CEIL, LOFT_X, PAL, ROOMS, UD, UZ } from "../geometry";
 import { RoomLight } from "../light";
-import { Pendant } from "../lamps";
+import { Andon } from "../lamps";
 import { GlassRail } from "../Tower";
 import type { RoomProps } from "../types";
 
@@ -20,8 +20,11 @@ function Thermometer({ level, temp }: { level: number; temp?: string }) {
   const bottom = 1.55;
   const fill = bottom - (bottom - top) * level;
   return (
-    <Decal plane="x" at={[0.16, -4.83, UZ + 3.05]} size={[0.5, 1.9]}>
-      <rect width={0.5} height={1.85} rx={0.06} fill={tint("#F4F1EA")} />
+    <g>
+    <Box at={[0.1, -5.33, UZ + 1.2]} size={[0.07, 0.5, 1.85]} color="#E9E5DC" />
+    <Decal plane="x" at={[0.171, -4.83, UZ + 3.05]} size={[0.5, 1.9]}>
+      <rect width={0.5} height={1.85} rx={0.04} fill={tint("#F4F1EA")} />
+      <rect className="decal-shape" x={0.03} y={0.03} width={0.44} height={1.79} rx={0.03} fill="none" stroke={tint("#D8D2C6")} strokeWidth={0.015} />
       {[0.35, 0.6, 0.85, 1.1, 1.35].map((y) => (
         <line key={y} x1={0.08} y1={y} x2={0.16} y2={y} stroke={tint(PAL.charcoal)} strokeWidth={0.018} />
       ))}
@@ -34,6 +37,7 @@ function Thermometer({ level, temp }: { level: number; temp?: string }) {
         </text>
       )}
     </Decal>
+    </g>
   );
 }
 
@@ -99,8 +103,7 @@ function AirCon() {
 function Laundry({ wet }: { wet: boolean }) {
   const tint = useTint();
   const y = -3.55;
-  const z = UZ + 3.25;
-  const hooks: P3[] = [[0.9, y, CEIL], [3.7, y, CEIL]];
+  const z = UZ + 2.35;
   const items: { x: number; w: number; h: number; color: string; kind: "shirt" | "towel" }[] = wet
     ? []
     : [
@@ -113,12 +116,16 @@ function Laundry({ wet }: { wet: boolean }) {
   const b = iso([3.8, y, z]);
   return (
     <g>
-      {hooks.map((h, i) => {
-        const p = iso(h);
-        const q = iso([h[0], h[1], z]);
-        return <line key={i} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} style={{ stroke: tint(PAL.charcoal), strokeWidth: 0.03 }} />;
-      })}
+      {/* a freestanding drying stand: two uprights on splayed feet, a pole across the top */}
+      {[0.8, 3.75].map((px) => (
+        <g key={px}>
+          <Box at={[px - 0.03, y - 0.32, UZ]} size={[0.06, 0.64, 0.04]} color="#B8B5AF" />
+          <Box at={[px - 0.025, y - 0.025, UZ]} size={[0.05, 0.05, z - UZ + 0.04]} color="#C8C5BF" />
+        </g>
+      ))}
       <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} style={{ stroke: tint("#B8B5AF"), strokeWidth: 0.05, strokeLinecap: "round" }} />
+      <circle cx={a[0]} cy={a[1]} r={0.035} fill={tint(PAL.charcoal)} />
+      <circle cx={b[0]} cy={b[1]} r={0.035} fill={tint(PAL.charcoal)} />
       {items.map((it) => (
         <Decal key={it.x} plane="y" at={[it.x, y, z]} size={[it.w, it.h]}>
           {it.kind === "shirt" ? (
@@ -137,6 +144,14 @@ function Laundry({ wet }: { wet: boolean }) {
               transform="translate(0 0.1)"
             />
             <rect className="decal-shape" x={it.w * 0.22} y={it.h * 0.75} width={it.w * 0.56} height={it.h * 0.35} fill="#000" opacity={0.07} />
+            <g className="decal-shape" fill="none" opacity={0.7} style={{ stroke: tint(shade(it.color, -0.25)), strokeWidth: 0.014, strokeLinecap: "round" }}>
+              <path d={`M${it.w * 0.38},0.1 L${it.w * 0.5},0.22 L${it.w * 0.62},0.1`} />
+              <path d={`M${it.w * 0.3},${it.h * 0.42} Q${it.w * 0.36},${it.h * 0.7} ${it.w * 0.3},${it.h * 1.02}`} />
+              <path d={`M${it.w * 0.68},${it.h * 0.45} Q${it.w * 0.63},${it.h * 0.72} ${it.w * 0.7},${it.h * 1.0}`} />
+              <path d={`M${it.w * 0.06},${it.h * 0.3} L${it.w * 0.16},${it.h * 0.38}`} />
+              <path d={`M${it.w * 0.94},${it.h * 0.3} L${it.w * 0.84},${it.h * 0.38}`} />
+            </g>
+            <rect className="decal-shape" x={it.w * 0.5} y={it.h * 0.3} width={it.w * 0.28} height={it.h * 0.8} fill="#000" opacity={0.05} />
             </>
           ) : (
             <>
@@ -230,14 +245,14 @@ export function Balcony({ amb, env, lit, glance, cat }: RoomProps) {
         <Bamboo at={[3.7, Y0 + 0.3, UZ + 0.5]} h={2.1} seed={9} n={4} />
         <Laundry wet={wet} />
         <Plant at={[0.55, -1.2, UZ]} scale={0.9} pot={PAL.terracotta} />
-        <Cyl at={[1.4, -0.7, UZ]} r={0.22} h={0.32} color={PAL.terracotta} />
-        <Plant at={[1.4, -0.7, UZ + 0.32]} scale={0.45} kind="fern" />
+        <Plant at={[1.45, -0.65, UZ]} scale={0.62} pot={shade(PAL.terracotta, -0.08)} kind="fern" />
         {/* a stool and a watering can */}
         <FloorShadow at={[2.65, -1.85, UZ]} size={[0.55, 0.55]} h={0.5} />
         <Stool at={[2.65, -1.85, UZ]} />
         <WateringCan at={[3.6, -0.6, UZ]} />
         {cat}
-        <Pendant bulb={room.lamp} lit={lit} ceiling={CEIL} color={PAL.charcoal} r={0.3} />
+        <FloorShadow at={[room.lamp[0] - 0.25, room.lamp[1] - 0.25, UZ]} size={[0.5, 0.5]} h={0.8} />
+        <Andon bulb={room.lamp} lit={lit} floor={UZ} />
       </g>
     </RoomLight>
   );

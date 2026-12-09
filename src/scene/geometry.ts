@@ -94,7 +94,7 @@ export const ROOMS: RoomDef[] = [
     name: "Balcony",
     hullPts: boxCorners(0, -UD, UZ, LOFT_X, 0, CEIL),
     frame: boxCorners(0, -UD, UZ, LOFT_X, 0, CEIL + 0.3),
-    lamp: [2.3, -2.6, UZ + 3.15],
+    lamp: [3.85, -0.8, UZ + 0.45],
     key: "3",
   },
   {

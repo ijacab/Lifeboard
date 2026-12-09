@@ -73,21 +73,41 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Every shape gets a fine outline unless it asks for its own stroke. CSS beats SVG presentation
+   attributes, so the outline must skip any shape that sets one, or its own line would be lost.
+   :where keeps it as weak as a plain class, so rules like the hit areas' still win over it. */
+.scene :where(polygon:not([stroke]), path:not([stroke])) {
+  stroke: rgba(46, 30, 50, 0.45);
+}
+
+.scene :where(polygon:not([stroke-width]), path:not([stroke-width])) {
+  stroke-width: 0.03;
+}
+
 .scene polygon,
 .scene path {
-  stroke: rgba(46, 30, 50, 0.45);
-  stroke-width: 0.03;
   stroke-linejoin: round;
 }
 
 .scene .backdrop path,
 .scene .backdrop ellipse,
-.scene .soft,
-.scene .soft *,
-.scene .window path,
-.scene .decal-shape,
-.scene .decal-shape * {
+.scene .window path {
   stroke: none;
+}
+
+/* soft things and decals have no outline, but keep any stroke they or their group set */
+.scene .soft:not([stroke]),
+.scene .soft *:not([stroke]),
+.scene .decal-shape:not([stroke]),
+.scene .decal-shape *:not([stroke]) {
+  stroke: inherit;
+}
+
+.scene .soft:not([stroke-width]),
+.scene .soft *:not([stroke-width]),
+.scene .decal-shape:not([stroke-width]),
+.scene .decal-shape *:not([stroke-width]) {
+  stroke-width: inherit;
 }
 
 .scene .room,
