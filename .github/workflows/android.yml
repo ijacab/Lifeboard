@@ -1,0 +1,51 @@
+name: Android app
+
+# Builds the Android app (a debug APK you can sideload) from the same web build.
+# Download it from the run's "Artifacts" at the bottom of the run page.
+on:
+  push:
+    paths:
+      - "src/**"
+      - "public/**"
+      - "android/**"
+      - "index.html"
+      - "package*.json"
+      - "capacitor.config.ts"
+      - "vite.config.ts"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk lifeboard-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lifeboard-debug-apk
+          path: lifeboard-debug.apk
+          if-no-files-found: error

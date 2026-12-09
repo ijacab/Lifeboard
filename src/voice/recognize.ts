@@ -5,6 +5,7 @@
  * - none: the voice panel still takes typed commands.
  * The browser's built-in SpeechRecognition is never used: in Chrome it sends the audio to Google.
  */
+import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export interface Listening {
   /** Stop listening now and make sense of what was heard so far. */
@@ -75,35 +76,37 @@ function testRecognizer(): Recognizer {
   };
 }
 
-interface SpeechPlugin {
-  available(): Promise<{ available: boolean }>;
-  requestPermissions?(): Promise<unknown>;
-  start(o: { language: string; maxResults: number; partialResults: boolean; popup: boolean; prompt?: string }): Promise<{ matches?: string[] }>;
+interface LocalSpeech {
+  available(): Promise<{ available: boolean; onDevice?: boolean }>;
+  start(o: { language: string }): Promise<{ matches?: string[] }>;
   stop(): Promise<void>;
+  cancel(): Promise<void>;
+  addListener(event: "level" | "thinking", cb: (e: { value?: number }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 
-/** The Android app: the phone's own recogniser through the speech plugin. */
+/** The Android app: the phone's own recogniser, on the device (see LocalSpeechPlugin.java). */
 function nativeRecognizer(): Recognizer | null {
-  const cap = window.Capacitor;
-  const plugin = cap?.isNativePlatform?.() ? (cap.Plugins?.SpeechRecognition as SpeechPlugin | undefined) : undefined;
-  if (!plugin) return null;
+  if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("LocalSpeech")) return null;
+  const speech = registerPlugin<LocalSpeech>("LocalSpeech");
   return {
     kind: "app",
     listen(onLevel, onPhase) {
       let cancelled = false;
-      onLevel?.(0.4);
       const done = (async () => {
-        await plugin.requestPermissions?.();
-        const r = await plugin.start({ language: "en-AU", maxResults: 1, partialResults: false, popup: false });
-        onPhase?.("thinking");
-        return cancelled ? "" : (r.matches?.[0] ?? "");
-      })().catch(() => "");
+        const subs = await Promise.all([speech.addListener("level", (e) => onLevel?.(e.value ?? 0)), speech.addListener("thinking", () => onPhase?.("thinking"))]);
+        try {
+          const r = await speech.start({ language: "en-AU" });
+          return cancelled ? "" : (r.matches?.[0] ?? "");
+        } finally {
+          subs.forEach((s) => void s.remove());
+        }
+      })();
       return {
         done,
-        stop: () => void plugin.stop().catch(() => undefined),
+        stop: () => void speech.stop().catch(() => undefined),
         cancel: () => {
           cancelled = true;
-          void plugin.stop().catch(() => undefined);
+          void speech.cancel().catch(() => undefined);
         },
       };
     },

@@ -107,6 +107,15 @@ sudo tailscale serve --bg 8080
 
 The hub is then at `https://lifeboard.<your-tailnet>.ts.net` from your phone, at home or not. Nobody outside your tailnet can reach it, and the hub still asks each device to pair. The HTTPS address also lets the phone's browser use the microphone.
 
+### On your phone
+
+Two ways, both talking to the same hub:
+
+- **In the browser.** Open the hub's address (the Tailscale `https://` one works everywhere), pair with the code from the hallway screen, and use **Add to Home screen**. It opens full screen with its own icon. Voice works here if the hub has the speech model.
+- **The Android app.** Every push builds it (see `.github/workflows/android.yml`). Open the latest run of **Android app** under the repository's **Actions** tab, download `lifeboard-debug-apk` from **Artifacts**, unzip it, and open `lifeboard-debug.apk` on the phone. Android asks once to allow installs from that app. On first launch it asks for the hub's address (`lifeboard.local:8080` at home, or the Tailscale address), then for the pairing code. Voice uses Android's own on-device recogniser. On Android 12 and later it never sends audio anywhere, but it needs English downloaded for offline speech: open Settings, search for "offline speech", and add English. A newer APK installs over the old one and keeps you paired.
+
+To build it yourself you need Android Studio (or its SDK) and JDK 21: `npm run android`, then `cd android && ./gradlew assembleDebug`.
+
 Pushing to `main` builds the site and publishes it with GitHub Pages (see `.github/workflows/deploy.yml`). Turn Pages on in the repository settings with "GitHub Actions" as the source.
 
 ## How it's built
@@ -115,6 +124,7 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 - `src/scene`: the apartment. `geometry.ts` lays out the two floors, the upper one set back one room behind and above the lower, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
 - `src/data`: state and its reducer, dates, the calendar source, daylight, and weather. `commands.ts` understands a spoken or typed sentence. `game.ts` keeps the points inside the reducer, so every device and the hub agree on them; `catalogue.ts` lists what they buy.
 - `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
+- `android`: the Android app, a Capacitor shell around the same build, with a small plugin (`LocalSpeechPlugin.java`) for on-device speech.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
 - `src/sheets`: the panel each room opens.
 - `src/voice`: the voice panel, what each command does (`outcome.ts`), and listening (`recognize.ts`, with Moonshine in `asr.worker.ts`).

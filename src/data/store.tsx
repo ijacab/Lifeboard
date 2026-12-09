@@ -235,6 +235,9 @@ class AppStore {
     this.publish();
   };
 
+  /** This device has been pointed at a hub, or told to keep to itself. */
+  hasChosen = () => !!(this.device.hub || this.device.alone);
+
   /** Look for a hub again after choosing to go without. */
   findHub = () => {
     this.device = { ...this.device, alone: false };
@@ -294,7 +297,7 @@ export function useDispatch(): (action: Action) => void {
 export function useSync() {
   const s = useStore();
   const { status } = useSnapshot();
-  return { status, pairWith: s.pairWith, leaveHub: s.leaveHub, connectTo: s.connectTo, findHub: s.findHub };
+  return { status, chosen: s.hasChosen(), pairWith: s.pairWith, leaveHub: s.leaveHub, connectTo: s.connectTo, findHub: s.findHub };
 }
 
 /** Re-render every so often, for "last seen" times and the like. */

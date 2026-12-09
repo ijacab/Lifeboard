@@ -86,7 +86,14 @@ export function VoicePanel({ onClose, weather, now }: { onClose: () => void; wea
         setPhase("idle");
         setLevel(0);
         const name = e instanceof Error ? e.name : "";
-        setError(name === "NotAllowedError" ? "The microphone isn't allowed here. Type instead, or allow it in the browser's settings." : "Couldn't listen just now. Type instead?");
+        const code = (e as { code?: string })?.code ?? name;
+        setError(
+          code === "NotAllowedError"
+            ? "The microphone isn't allowed here. Type instead, or allow it in settings."
+            : code === "LanguageMissing"
+              ? "Download English for offline speech in Android's settings (search “offline speech”), then try again."
+              : "Couldn't listen just now. Type instead?",
+        );
       });
   };
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The app talks to one server: the hub at home, at whatever address it's given. At home that's
+  usually plain http (lifeboard.local:8080 or an address like 192.168.1.20:8080), which can't be
+  listed here in advance, so plain http is allowed. Away from home, use the hub's Tailscale https
+  address. The weather comes from Open-Meteo over https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

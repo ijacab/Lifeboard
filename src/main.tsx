@@ -9,7 +9,7 @@ import "@fontsource/noto-sans-kr/700.css";
 import "@fontsource/gowun-batang/700.css";
 import "./styles.css";
 import { App } from "./App";
-import { PairScreen } from "./PairScreen";
+import { ConnectScreen, PairScreen } from "./PairScreen";
 import { StoreProvider } from "./data/store";
 import { ToastProvider } from "./Toast";
 
@@ -31,6 +31,7 @@ fontsReady().finally(() =>
         <ToastProvider>
           <App />
           <PairScreen />
+          <ConnectScreen force={new URLSearchParams(location.search).has("app")} />
         </ToastProvider>
       </StoreProvider>
     </StrictMode>,

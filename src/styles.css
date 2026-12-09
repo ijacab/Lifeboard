@@ -3752,3 +3752,16 @@ kbd {
     padding: 0 10px 0 8px;
   }
 }
+
+.pair-input.address {
+  font-size: 1.05rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-align: left;
+}
+
+@media (max-width: 699px) {
+  .mic-pill {
+    display: none;
+  }
+}

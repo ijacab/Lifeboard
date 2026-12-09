@@ -57,3 +57,64 @@ export function PairScreen() {
     </div>
   );
 }
+
+/** Running as the Android app (or any shell that isn't served by the hub). */
+export const isApp = () => typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.();
+
+/**
+ * The Android app's first screen: it isn't served by the hub, so it asks where the hub is. Then
+ * the pairing screen above takes over. It can also be used on its own.
+ */
+export function ConnectScreen({ force = false }: { force?: boolean }) {
+  const { status, chosen, connectTo, leaveHub } = useSync();
+  const [address, setAddress] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!(force || isApp()) || chosen || status.mode !== "local") return null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError((await connectTo(address)) ?? "");
+    setBusy(false);
+  };
+
+  return (
+    <div className="pair-screen" role="dialog" aria-modal="true" aria-labelledby="connect-h">
+      <form className="pair-card" onSubmit={submit}>
+        <p className="kicker">Lifeboard</p>
+        <h2 id="connect-h">Where's your hub?</h2>
+        <p className="muted">
+          The address of the screen at home that runs the hub: at home, something like <strong>lifeboard.local:8080</strong>; from anywhere, its Tailscale address, like{" "}
+          <strong>https://lifeboard.your-tailnet.ts.net</strong>.
+        </p>
+        <label className="sr-only" htmlFor="hub-address">
+          Hub address
+        </label>
+        <input
+          id="hub-address"
+          className="pair-input address"
+          inputMode="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="lifeboard.local:8080"
+          autoFocus
+        />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn" disabled={busy || !address.trim()}>
+          {busy ? "Looking…" : "Connect"}
+        </button>
+        <button type="button" className="btn small ghost" onClick={leaveHub}>
+          Use this phone on its own
+        </button>
+      </form>
+    </div>
+  );
+}
