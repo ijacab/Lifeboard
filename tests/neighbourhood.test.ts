@@ -62,3 +62,15 @@ describe("neighbourhood state", () => {
     expect(load(save(busy)).neighbourhood).toEqual(busy.neighbourhood);
   });
 });
+
+describe("?hood= for trying a service out", () => {
+  it("only points at this machine outside development", async () => {
+    const { testServiceOk } = await import("../src/data/neighbourhood");
+    expect(testServiceOk("http://localhost:8787", false)).toBe(true);
+    expect(testServiceOk("http://127.0.0.1:8787/", false)).toBe(true);
+    expect(testServiceOk("https://evil.example", false)).toBe(false);
+    expect(testServiceOk("javascript:alert(1)", true)).toBe(false);
+    expect(testServiceOk("not a url", true)).toBe(false);
+    expect(testServiceOk("https://lifeboard-neighbourhood.you.workers.dev", true)).toBe(true);
+  });
+});

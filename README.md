@@ -14,7 +14,7 @@ The apartment follows the real world. The sky, sun and moon move with your local
 
 On a tablet or anything bigger, a card beside the flat shows the time, today's Korean word, the weather with the UV index first, the next plan, the things most worth doing (overdue first, then today, then by date) and what's on the shopping list. Tap the circle to tick one off; tap again straight away to undo.
 
-Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account. Save a backup from the living room if it matters to you.
+Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account, and, only once you join a neighbourhood, your flat's name, what you've bought for it and your level (see Neighbourhoods). Save a backup from the living room if it matters to you.
 
 ### Points and the flat
 
@@ -51,6 +51,16 @@ UV comes first: in a Melbourne summer it's the number most worth acting on. The 
 A word a day for a lower-intermediate learner: 422 everyday words and set phrases, each with a short example sentence in polite style. The commonest words come first, roughly following the National Institute of Korean Language's learner grades, starting from the day you first open this version. Mark a word **I know this one** and it's skipped from then on. **Review** runs through past words as flashcards, shakiest first (a simple Leitner box per word).
 
 Words and examples can be read aloud by the device's own Korean voice. Android and iPhone have good offline ones; most Linux browsers, including Chromium on a Raspberry Pi, have none, and there the speaker buttons don't appear. In the Korean sheet's settings you can add a speaker button to the hallway card and have the word said when you open the sheet. Both are off to start with.
+
+### Neighbourhoods
+
+Friends can see each other's flats. Start a neighbourhood in **Your flat** (give it a name, like "Our street") and share its invite code, eight letters and numbers like `K7QX-9MZP`. Anyone with the code can join. A flat can be in as many as ten neighbourhoods, and each holds up to fifty flats.
+
+Friends' flats stand on towers in the city to the left of yours, as many as there's room for: two on a laptop, one on the hallway screen, none on a phone, where your building fills the width. Tap one, or **Visit** in Your flat, to look round. Tapping a room brings it closer; nothing opens or can be changed. Esc, Back or **← Home** returns.
+
+What friends see is only your flat's name (you choose it), what you've bought for it and your level. Never your tasks, plans, shopping, Korean, points, streak, where you are or your weather. To them it's always tidy, with no clutter or All clear lights, and their own time of day and weather outside. Nothing is sent until you start or join a neighbourhood. Leaving one takes you out of it; leaving the last deletes your flat from the service. The service sees the address you connect from, like any website.
+
+The flat's name and neighbourhoods are part of the household's state, so every device on the hub shows the same flat.
 
 ## Running it
 
@@ -120,6 +130,19 @@ To build it yourself you need Android Studio (or its SDK) and JDK 21: `npm run a
 
 Pushing to `main` builds the site and publishes it with GitHub Pages (see `.github/workflows/deploy.yml`). Turn Pages on in the repository settings with "GitHub Actions" as the source.
 
+### Setting up neighbourhoods
+
+Neighbourhoods need a small service that keeps the shared flats: `neighbourhood/`, a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with a D1 database. Cloudflare's free plan is plenty. Once:
+
+1. Make a free Cloudflare account. Open **Workers & Pages** once so it gives you a `workers.dev` subdomain.
+2. Note your **Account ID** (on the account's home page, or in the address bar after `dash.cloudflare.com/`).
+3. Make an API token: **My Profile → API Tokens → Create Token**, start from the **Edit Cloudflare Workers** template, add the permission **Account → D1 → Edit**, and create it.
+4. In this repository on GitHub, **Settings → Secrets and variables → Actions**, add two repository secrets: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
+5. Run **Neighbourhood service** from the **Actions** tab (it also runs on any push that changes `neighbourhood/`). It creates the database, sets up its tables and deploys. Its summary shows the service's address, like `https://lifeboard-neighbourhood.<you>.workers.dev`.
+6. On the same settings page, under **Variables**, add `NEIGHBOURHOOD_URL` with that address. Then run **Deploy to GitHub Pages** again (and **Android app**, for the phone app). Until it's set, Your flat says neighbourhoods aren't switched on.
+
+To try it on your own machine with no account: `cd neighbourhood && npm install && npm run dev`, then open the app with `?hood=http://localhost:8787` (remembered after that; `?hood=` forgets it).
+
 ## How it's built
 
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
@@ -128,5 +151,6 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 - `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
 - `android`: the Android app, a Capacitor shell around the same build, with a small plugin (`LocalSpeechPlugin.java`) for on-device speech.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
+- `neighbourhood`: the neighbourhood service. `service.ts` handles requests against a small store, kept in D1 (`d1.ts`) when deployed and in memory (`memory.ts`) for the tests. Each flat's secret is kept only as a hash, and only names, bought things and levels are accepted. `src/data/neighbourhood.ts` is the app's side; `src/scene/Neighbours.tsx` places friends' flats in the city.
 - `src/sheets`: the panel each room opens.
 - `src/voice`: the voice panel, what each command does (`outcome.ts`), and listening (`recognize.ts`, with Moonshine in `asr.worker.ts`).

@@ -39,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          VITE_NEIGHBOURHOOD_URL: ${{ vars.NEIGHBOURHOOD_URL }}
       - run: npx cap sync android
       - name: Build the APK
         working-directory: android

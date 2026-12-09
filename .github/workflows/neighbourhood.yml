@@ -61,4 +61,12 @@ jobs:
         run: npx wrangler d1 migrations apply lifeboard-neighbourhood --remote
       - name: Deploy
         if: steps.ready.outputs.go == 'true'
-        run: npx wrangler deploy
+        run: |
+          set -o pipefail
+          npx wrangler deploy | tee deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          {
+            echo "### The neighbourhood service is at $url"
+            echo
+            echo "If the repository variable **NEIGHBOURHOOD_URL** isn't set to this yet, set it (Settings → Secrets and variables → Actions → Variables), then run **Deploy to GitHub Pages** again so the app knows where it is."
+          } >> "$GITHUB_STEP_SUMMARY"

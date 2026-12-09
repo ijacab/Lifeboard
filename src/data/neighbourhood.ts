@@ -13,18 +13,36 @@ import type { AppState, Neighbourhood } from "./types";
 const BUILT = (import.meta.env.VITE_NEIGHBOURHOOD_URL as string | undefined) ?? "";
 const URL_KEY = "lifeboard:hood-url";
 
+/**
+ * Whether `?hood=` may point at this. Only a service on this machine, outside development: a link
+ * can't send someone's flat (and its secret) to a stranger's server.
+ */
+export function testServiceOk(url: string, dev = import.meta.env.DEV): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    return dev || u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 export function serviceUrl(): string {
   try {
     const asked = new URLSearchParams(location.search).get("hood");
     if (asked !== null) {
-      if (asked) localStorage.setItem(URL_KEY, asked);
+      if (asked && testServiceOk(asked)) localStorage.setItem(URL_KEY, asked);
       else localStorage.removeItem(URL_KEY);
     }
-    return (localStorage.getItem(URL_KEY) || BUILT).replace(/\/+$/, "");
+    const kept = localStorage.getItem(URL_KEY);
+    return (kept && testServiceOk(kept) ? kept : BUILT).replace(/\/+$/, "");
   } catch {
     return BUILT.replace(/\/+$/, "");
   }
 }
+
+// remember a `?hood=` address as soon as the page opens, before anything needs it
+if (typeof location !== "undefined") serviceUrl();
 
 /** Everything about this flat that friends see. */
 export interface PublicFlat {

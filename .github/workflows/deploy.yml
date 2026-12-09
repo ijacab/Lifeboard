@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # where friends' flats are shared (see Neighbourhoods in the README); empty until it's set up
+          VITE_NEIGHBOURHOOD_URL: ${{ vars.NEIGHBOURHOOD_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
