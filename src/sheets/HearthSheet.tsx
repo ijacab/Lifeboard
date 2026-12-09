@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useAppState, useDispatch, useSync } from "../data/store";
 import type { RoomId } from "../data/types";
+import { builtRooms } from "../data/catalogue";
 import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
 import { DisplaySettings } from "./DisplaySettings";
@@ -36,6 +37,9 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
   const { settings } = state;
   const handSet = Object.keys(state.lamps).length > 0;
   const shared = useSync().status.mode === "hub";
+  // only rooms that are built have a lamp; the study's is a bare bulb until there's a desk
+  const built = builtRooms(state.game.owned);
+  const lamps = LAMPS.filter((l) => built[l.id]).map((l) => (l.id === "study" && !state.game.owned["plain-desk"] ? { ...l, name: "Study light" } : l));
 
   const exportData = () => {
     const blob = new Blob([save(state)], { type: "application/json" });
@@ -98,7 +102,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
         <h3>Lamps</h3>
         <p className="muted small">Lamps come on at dusk and on grey days. One you switch by hand stays that way until the light changes.</p>
         <ul className="switches">
-          {LAMPS.map((l) => (
+          {lamps.map((l) => (
             <li key={l.id}>
               <span>{l.name}</span>
               <button type="button" role="switch" aria-checked={lit[l.id]} className="switch" onClick={() => onLamp(l.id)}>

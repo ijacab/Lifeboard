@@ -283,6 +283,7 @@ export function App() {
         glance={visiting ? publicGlance(visiting.owned, glance) : glance}
         lit={visiting ? autoLit : lit}
         open={visiting ? visitRoom : framed}
+        frameUnbuilt={!visiting && !open && homeOpen}
         catHappy={happy}
         lowPower={lowPower}
         describe={visiting ? (r) => `${ROOM_LABEL[r]}: look closer` : describe}

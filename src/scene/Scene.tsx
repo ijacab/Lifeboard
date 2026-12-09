@@ -51,6 +51,8 @@ interface Props {
   label?: string;
   /** Whether a room opens a sheet beside it, so the camera leaves room for one. */
   sheets?: boolean;
+  /** Frame a room that isn't built yet (its bare roof), as Your flat does when shopping for it. */
+  frameUnbuilt?: boolean;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -105,7 +107,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
 /** Overview frame: the whole scene on wide screens, the flat itself on tall narrow ones. */
 const FLAT: Rect = { x: -6.7, y: -12.8, w: 24.4, h: 21.4 };
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const size = useSize(wrap);
@@ -125,11 +127,12 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
 
   const target = useMemo(() => {
     if (!size) return null;
-    // a room that isn't built yet has nothing to zoom in on: its sheet opens over the whole flat
-    if (!open || !built[open]) return overview;
+    // a room that isn't built yet has nothing to zoom in on, so its sheet opens over the whole flat;
+    // shopping for it in Your flat still shows the bare roof where it will go
+    if (!open || (!built[open] && !frameUnbuilt)) return overview;
     const room = ROOMS.find((r) => r.id === open)!;
     return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, sheets), size.w < 600 ? 4 : 24);
-  }, [size, open, overview, sheets, builtKey]);
+  }, [size, open, overview, sheets, builtKey, frameUnbuilt]);
 
   // Glide the viewBox to the target. Written straight to the DOM so the scene does not re-render each frame.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useAppState, useDispatch } from "../data/store";
-import { CATALOGUE, levelOf, offer, type Offer, type Upgrade } from "../data/catalogue";
+import { CATALOGUE, builtRooms, levelOf, offer, type Offer, type Upgrade } from "../data/catalogue";
 import { POINTS_HELP } from "../data/game";
 import type { LedgerEntry, RoomId } from "../data/types";
 import { useToast } from "../Toast";
@@ -76,6 +76,7 @@ export function HomeSheet({
   const { level, next } = levelOf(lifetime);
   const progress = next ? (lifetime - level.at) / (next.at - level.at) : 1;
   const items = CATALOGUE.filter((u) => u.room === room);
+  const built = builtRooms(owned);
   const recent = ledger.slice(-8).reverse();
   const today = dayKey(now);
 
@@ -115,8 +116,8 @@ export function HomeSheet({
         <fieldset className="segmented home-rooms">
           <legend className="sr-only">Room</legend>
           {ROOM_TABS.map((r) => (
-            <label key={r.id}>
-              <input type="radio" name="home-room" value={r.id} checked={room === r.id} onChange={() => onRoom(r.id)} />
+            <label key={r.id} className={built[r.id] ? undefined : "is-unbuilt"}>
+              <input type="radio" name="home-room" value={r.id} checked={room === r.id} onChange={() => onRoom(r.id)} aria-label={built[r.id] ? undefined : `${r.label}, not built yet`} />
               <span>{r.label}</span>
             </label>
           ))}

@@ -3477,6 +3477,19 @@ kbd {
   flex-wrap: wrap;
 }
 
+/* a room that isn't built yet: a dashed outline, like a plan */
+.home-rooms .is-unbuilt span {
+  box-shadow: none;
+  outline: 1.5px dashed color-mix(in srgb, var(--ink-soft) 50%, transparent);
+  outline-offset: -1.5px;
+  color: var(--ink-soft);
+}
+
+.home-rooms .is-unbuilt input:checked + span {
+  outline-color: transparent;
+  color: var(--paper);
+}
+
 .home-items,
 .home-ledger {
   margin: 0;

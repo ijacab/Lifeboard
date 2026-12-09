@@ -18,11 +18,22 @@ Everything you write stays in your browser's local storage, or on your own home 
 
 ### Points and the flat
 
-The flat starts nearly empty: a mattress on the floor, a folding table and two stools, floor cushions, a plain desk and a bare bulb in each room. Everything that makes it work stays from day one (the cork board, the fridge calendar and list, the clocks, the scroll, the thermometer, the washing line).
+The flat starts as one room: the study, with the cork board for your to-dos, a mattress on the floor and a bare bulb. Where the other rooms will go, the tower's bare roof shows. Every flat begins with 100 points to spend (a welcome gift, which doesn't count towards the level).
+
+The other rooms are bought, and the building grows as they are:
+
+| Room | Points | Opens at level |
+| --- | --- | --- |
+| Bedroom | 80 | 1 |
+| Kitchen | 150 | 2 |
+| Living room | 200 | 2 |
+| Terrace | 250 | 3 |
+
+Each arrives bare, with a simple light and what makes it work (the fridge calendar and list in the kitchen, the wall clock in the living room, the scroll in the bedroom, the thermometer and washing line on the terrace). The mattress moves into the bedroom once there is one. Everything the app does works from day one, whichever rooms are built: the kitchen's calendar and shopping open from the menu as before.
 
 Getting things done earns points: 10 for a task, 5 more if it's done by its day (or has none), up to 5 more for a repeating task done on time several times in a row, and 20 for the first clear list of the day once at least three things are done. A task ticked within two minutes of adding it earns a single point, and a day earns at most 200. Untick something, or undo the tick, and its points go back.
 
-Spend them in **Your flat** (the ★ on the card or the top bar, or `#home`): about 30 things across the five rooms, from a fern to a sofa, some in steps (the bed, then a knitted throw for it). The level rises with every point ever earned, never falls when you spend, and opens the bigger things: Empty flat, Moving in, Settling, Homely, Cosy, Dream flat. The camera follows the room you're shopping for, and a purchase can be undone from the toast.
+Spend them in **Your flat** (the ★ on the card or the top bar, or `#home`): the rooms, and about 35 things across them, from a plain desk to a sofa, some in steps (the bed, then a knitted throw for it). A room's things wait until the room is built. The level rises with every point ever earned, never falls when you spend, and opens the bigger things: Empty flat, Moving in, Settling, Homely, Cosy, Dream flat. The camera follows the room you're shopping for, and a purchase can be undone from the toast.
 
 The flat also shows how much is waiting. A couple of things is a mug left out; ten or more is boxes, papers and clothes in every room. When everything due is done, it tidies itself, fairy lights come on along the roof and the terrace rail, a pennant flies from the aerial, the plants flower, the cat settles with a heart, and the card shows a gold **All clear** with when it happened and how many days in a row. With reduced motion or on a low-power screen it all simply switches on.
 
