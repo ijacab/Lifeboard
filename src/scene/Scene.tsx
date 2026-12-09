@@ -6,6 +6,7 @@ import { iso, pts2, type P3, type Rect } from "../iso/projection";
 import { easeInOut, fitView, inflate, lerpRect, viewBoxString, visibleArea, type Reserve, type Size } from "./camera";
 import { Cat } from "./Cat";
 import { catSpot } from "./catSpot";
+import { AllClear, BloomCtx } from "./allClear";
 import { BackVolume, Backdrop, GroundShell, Rooftop, TowerBody, UpperShell } from "./Tower";
 import { ROOMS, SCENE, roomFrame, roomHull } from "./geometry";
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
@@ -130,8 +131,8 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     return () => cancelAnimationFrame(raf);
   }, [target]);
 
-  const spot = catSpot(amb);
-  const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} />;
+  const spot = catSpot(amb, glance.home);
+  const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} content={glance.clear} />;
   const catIn = (room: string) => (spot.room === room ? cat : null);
   const litKey = (Object.keys(lit) as RoomId[]).map((r) => (lit[r] ? 1 : 0)).join("");
   const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit, lowPower), [amb.phase, amb.sky, amb.dark, litKey, lowPower]);
@@ -280,6 +281,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
           <UpperShell />
           <BackVolume amb={amb} />
         </LightCtx.Provider>
+        <BloomCtx.Provider value={glance.clear}>
         <Bedroom amb={amb} env={env} lit={lit.bedroom} glance={glance} cat={catIn("bedroom")} />
         <Study amb={amb} env={env} lit={lit.study} glance={glance} cat={catIn("study")} />
         <Terrace amb={amb} env={env} lit={lit.attic} glance={glance} cat={catIn("attic")} />
@@ -288,6 +290,8 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         </LightCtx.Provider>
         <Kitchen amb={amb} env={env} lit={lit.kitchen} glance={glance} cat={catIn("kitchen")} />
         <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} />
+        </BloomCtx.Provider>
+        {glance.clear && <AllClear />}
         </SunCtx.Provider>
 
       </>

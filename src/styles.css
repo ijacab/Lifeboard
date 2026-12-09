@@ -3153,3 +3153,391 @@ kbd {
 .is-kiosk.is-dark .sheet .pair-digits {
   color: var(--paper);
 }
+
+/* ---------- the flat when the list is clear ---------- */
+
+.fairy-bulbs {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+
+.fairy-bulbs.t1 {
+  animation-delay: -1.1s;
+}
+
+.fairy-bulbs.t2 {
+  animation-delay: -2.2s;
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.cat-heart-stay {
+  animation: heart-bob 3s ease-in-out infinite;
+}
+
+@keyframes heart-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.06px);
+  }
+}
+
+/* ---------- points ---------- */
+
+.star {
+  flex: none;
+  color: #d9a21f;
+}
+
+.pts-pill {
+  pointer-events: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 11px 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff3d1;
+  color: #4a3500;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.glance-foot .glance-pts {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 38px;
+  margin-left: auto;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card-well);
+  color: var(--card-ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.glance-foot .glance-shop + .glance-pts {
+  margin-left: 0;
+}
+
+.glance-pts:focus-visible,
+.pts-pill:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pts-float {
+  position: absolute;
+  right: 6px;
+  bottom: 100%;
+  color: #b07d06;
+  font-weight: 800;
+  pointer-events: none;
+  animation: pts-float 1.6s ease-out forwards;
+}
+
+.is-dark .pts-float {
+  color: #ffd36b;
+}
+
+@keyframes pts-float {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pts-float {
+    opacity: 1;
+  }
+}
+
+/* the gold "All clear" badge beside "To do" */
+.glance-allclear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f8d77a, #e9b843);
+  color: #3d2a00;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: middle;
+  animation: allclear-in 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.glance-allclear-since {
+  font-weight: 550;
+  opacity: 0.85;
+}
+
+.glance-allclear-tick {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff7dc;
+}
+
+.glance-allclear-tick::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 4.5px;
+  height: 8.5px;
+  border: solid #b07d06;
+  border-width: 0 2.25px 2.25px 0;
+  transform: rotate(45deg);
+}
+
+/* a few sparks off the badge as it arrives */
+.glance-allclear::before {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin-left: -2px;
+  margin-top: -14px;
+  border-radius: 50%;
+  background: #f2c24c;
+  box-shadow: 14px -6px 0 -1px #f6b5c3, 30px 2px 0 -1.5px #f2c24c, -6px 12px 0 -1.5px #bfe3c0;
+  animation: sparks 1.1s ease-out 0.15s both;
+  pointer-events: none;
+}
+
+.glance-allclear {
+  position: relative;
+}
+
+@keyframes allclear-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sparks {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glance-allclear::before {
+    display: none;
+  }
+}
+
+/* ---------- your flat ---------- */
+
+.home-balance {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff3d1;
+  color: #3d2a00;
+}
+
+.home-balance .muted {
+  color: #6b5524;
+}
+
+.home-points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.home-points-n {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-points-label {
+  font-weight: 600;
+}
+
+.home-level {
+  margin: 8px 0 6px;
+}
+
+.home-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(61, 42, 0, 0.12);
+  overflow: hidden;
+}
+
+.home-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #d9a21f;
+}
+
+.home-help summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.home-help ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--ink-soft);
+}
+
+.home-help li + li {
+  margin-top: 4px;
+}
+
+.home-rooms {
+  flex-wrap: wrap;
+}
+
+.home-items,
+.home-ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-item-name {
+  min-width: 0;
+}
+
+.home-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.home-note {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.home-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 66px;
+  min-height: 38px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-price .star {
+  color: #ffd36b;
+}
+
+.home-price:disabled .star {
+  color: currentColor;
+}
+
+.home-owned {
+  color: #4f7a52;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.home-item.is-locked .home-item-name {
+  color: var(--ink-soft);
+}
+
+.home-ledger li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.home-why {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-pts {
+  min-width: 3.2em;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-pts.earned {
+  color: #8a6200;
+}
+
+.home-pts.spent {
+  color: var(--ink-soft);
+}
+
+.glance-allclear {
+  white-space: nowrap;
+}
+
+@media (max-height: 640px) and (min-aspect-ratio: 9/10) {
+  .glance-allclear-since {
+    display: none;
+  }
+}

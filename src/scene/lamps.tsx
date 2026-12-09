@@ -237,3 +237,36 @@ function FireboxWindow({ lit }: { lit: boolean }) {
   return <rect x={0.1} y={0.08} width={0.24} height={0.22} rx={0.03} fill={lit ? "#FFD58A" : tint("#2E2A36")} className="decal-shape" />;
 }
 
+
+/** The flat before it has lamps: a bare bulb on its flex, hung from the ceiling at the room's light. */
+export function BareBulb({ bulb, lit, ceiling }: { bulb: P3; lit: boolean; ceiling: number }) {
+  const tint = useLight().at(bulb, [0.4, 0.6, 0.7]);
+  const [cx, cy] = iso([bulb[0], bulb[1], ceiling]);
+  const [tx, ty] = iso([bulb[0], bulb[1], bulb[2] + 0.14]);
+  const [bx, by] = iso(bulb);
+  return (
+    <g>
+      <line x1={cx} y1={cy} x2={tx} y2={ty} style={{ stroke: tint(PAL.plum), strokeWidth: 0.022 }} />
+      <Cyl at={[bulb[0], bulb[1], ceiling - 0.04]} r={0.07} h={0.04} color={PAL.white} />
+      <Cyl at={[bulb[0], bulb[1], bulb[2] + 0.06]} r={0.045} h={0.09} color={PAL.iron} />
+      <ellipse className="soft" cx={bx} cy={by} rx={0.085} ry={0.1} fill={lit ? "#FFE7B0" : tint("#ECE7DC")} />
+      {lit && <ellipse className="soft" cx={bx} cy={by} rx={0.05} ry={0.06} fill="#FFF8E6" />}
+      {lit && <Bloom at={bulb} r={1.2} />}
+    </g>
+  );
+}
+
+/** The terrace before its stone lantern: a little solar light on a stake. */
+export function GardenLight({ bulb, lit, ground }: { bulb: P3; lit: boolean; ground: number }) {
+  const tint = useLight().at(bulb, [0.4, 0.6, 0.7]);
+  const [bx, by] = iso([bulb[0], bulb[1], bulb[2] + 0.04]);
+  return (
+    <g>
+      <Cyl at={[bulb[0], bulb[1], ground]} r={0.025} h={bulb[2] - ground - 0.06} color={PAL.iron} />
+      <Cyl at={[bulb[0], bulb[1], bulb[2] - 0.06]} r={0.08} h={0.12} color={lit ? "#FFE7B0" : tint("#DDE3E4")} />
+      <Cyl at={[bulb[0], bulb[1], bulb[2] + 0.06]} r={0.1} h={0.03} color={PAL.iron} />
+      {lit && <ellipse className="soft" cx={bx} cy={by} rx={0.06} ry={0.04} fill="#FFF8E6" />}
+      {lit && <Bloom at={bulb} r={0.9} />}
+    </g>
+  );
+}

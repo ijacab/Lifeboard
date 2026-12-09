@@ -8,7 +8,8 @@ const FUR_DARK = "#4F4658";
 const CHEST = "#EDE3D6";
 
 /** The resident cat, drawn flat at a world point. Faces left. */
-export function Cat({ at, pose, happy }: { at: P3; pose: CatPose; happy?: boolean }) {
+/** `happy` pops a heart for a moment (a pet); `content` keeps a small one over it (the list is clear). */
+export function Cat({ at, pose, happy, content }: { at: P3; pose: CatPose; happy?: boolean; content?: boolean }) {
   const tint = useLight().at(at, [0.4, 0.6, 0.7]);
   const [x, y] = iso(at);
   const fur = tint(FUR);
@@ -36,6 +37,9 @@ export function Cat({ at, pose, happy }: { at: P3; pose: CatPose; happy?: boolea
           <circle cx={-0.11} cy={-0.73} r={0.025} fill={tint("#2C2433")} />
           <circle cx={0.02} cy={-0.73} r={0.025} fill={tint("#2C2433")} />
         </g>
+      )}
+      {content && !happy && (
+        <path className="cat-heart-stay" d="M0,-1.05 c-0.07,-0.09 -0.19,-0.02 -0.12,0.07 l0.12,0.12 l0.12,-0.12 c0.07,-0.09 -0.05,-0.16 -0.12,-0.07 Z" fill="#E58FA3" />
       )}
       {happy && (
         <path className="cat-heart" d="M0,-1.15 c-0.08,-0.1 -0.22,-0.02 -0.14,0.08 l0.14,0.14 l0.14,-0.14 c0.08,-0.1 -0.06,-0.18 -0.14,-0.08 Z" fill="#E58FA3" />

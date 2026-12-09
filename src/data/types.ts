@@ -22,6 +22,35 @@ export interface Task {
   repeat?: Repeat;
   /** For a repeating task: when it was last done. */
   lastDoneAt?: number;
+  /** For a repeating task: how many times in a row it's been done on time. */
+  streak?: number;
+  /** The points its last tick brought, so undoing the tick can take exactly those back. */
+  earnRef?: string;
+}
+
+/** One line in the points book: something earned, or something bought. */
+export interface LedgerEntry {
+  at: number;
+  /** Local date, for the daily limit. */
+  day: string;
+  /** Negative for a purchase. */
+  pts: number;
+  why: "task" | "clear" | "buy";
+  /** Lines with the same ref came from one tick or one purchase, and go back together. */
+  ref: string;
+  task?: string;
+  item?: string;
+  note?: string;
+}
+
+/** Points to spend on the flat, and what's been bought. */
+export interface Game {
+  points: number;
+  /** Every point ever earned; sets the level. */
+  lifetime: number;
+  /** Steps owned of each upgrade. */
+  owned: Record<string, number>;
+  ledger: LedgerEntry[];
 }
 
 export type Aisle = "produce" | "bakery" | "dairy" | "meat" | "pantry" | "frozen" | "drinks" | "household" | "other";
@@ -97,7 +126,7 @@ export interface LampOverride {
 }
 
 export interface AppState {
-  version: 2;
+  version: 3;
   tasks: Task[];
   events: CalEvent[];
   settings: Settings;
@@ -109,4 +138,5 @@ export interface AppState {
   clearSince?: number;
   /** The days (YYYY-MM-DD) on which everything got done, newest last, for the streak. */
   clearDays: string[];
+  game: Game;
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Ambience } from "../data/environment";
 import type { LightEnv } from "./lighting";
+import type { Owned } from "../data/catalogue";
 
 /** Facts the scene shows at a glance. */
 /** One open task as the glance panel and the pinboard show it. */
@@ -28,6 +29,17 @@ export interface Glance {
   shopping: { count: number; names: string[] };
   /** Today's Korean word. */
   korean: { ko: string; rom: string; en: string };
+  /** What the flat has been given, upgrade by upgrade. */
+  home: Owned;
+  /** How much is waiting to be done, 0 (nothing) to 4 (a lot), shown as clutter. */
+  load: 0 | 1 | 2 | 3 | 4;
+  /** Everything due is done. */
+  clear: boolean;
+  /** Days in a row the list has been cleared. */
+  streak: number;
+  /** When the list was cleared, as the card says it ("since 14:20"). */
+  clearSince?: string;
+  points: number;
 }
 
 export interface RoomProps {

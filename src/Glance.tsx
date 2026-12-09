@@ -6,6 +6,7 @@ import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvW
 import { addDays, dayKey, formatTime, hhmmOf } from "./data/dates";
 import { BagIcon, RepeatIcon, SkyIcon } from "./sheets/icons";
 import { Say, useKoreanVoice } from "./sheets/Say";
+import { Star } from "./sheets/HomeSheet";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
 const LEAVE_MS = 900;
@@ -28,13 +29,15 @@ interface Props {
   /** A speaker button beside the word (only where the device has a Korean voice). */
   koreanAudio: boolean;
   onKorean: () => void;
+  /** Open "Your flat", where the points are spent. */
+  onHome: () => void;
 }
 
 /**
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, koreanAudio, onKorean }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, koreanAudio, onKorean, onHome }, ref) {
   const voice = useKoreanVoice();
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
@@ -139,11 +142,21 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
       <div className="glance-todo">
         <p className="glance-label">
           To do{tasks.length > 0 && <span className="glance-count">{tasks.length}</span>}
+          {facts.clear && (
+            <span className="glance-allclear" role="status">
+              <span className="glance-allclear-tick" aria-hidden="true" />
+              All clear
+              <span className="glance-allclear-since">
+                {facts.clearSince && ` since ${facts.clearSince}`}
+                {facts.streak > 1 && ` · ${facts.streak} days running`}
+              </span>
+            </span>
+          )}
         </p>
         {shown.length === 0 ? (
           <p className="glance-clear">
             <span className="glance-clear-tick" aria-hidden="true" />
-            All done. Nice.
+            {facts.clear ? "Nothing waiting. Enjoy it." : "Nothing to do."}
           </p>
         ) : (
           <ul className="glance-tasks">
@@ -169,7 +182,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
             })}
           </ul>
         )}
-        {(more > 0 || facts.shopping.count > 0) && (
+        {
           <div className="glance-foot">
             {more > 0 && (
               <button type="button" className="glance-more" onClick={onMore}>
@@ -191,8 +204,9 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
                 </span>
               </button>
             )}
+            <PointsPill points={facts.points} onOpen={onHome} />
           </div>
-        )}
+        }
       </div>
     </section>
   );
@@ -319,4 +333,29 @@ function cardUv(w: Weather, now: Date, night: boolean) {
   const next = sunProtection(w, key);
   if (!next) return undefined;
   return { ...next, day: beforeDawn ? ("later" as const) : ("tomorrow" as const) };
+}
+
+/** The points, in the card's corner. When they go up, the gain floats up from it for a moment. */
+function PointsPill({ points, onOpen }: { points: number; onOpen: () => void }) {
+  const last = useRef(points);
+  const [gain, setGain] = useState<{ n: number; key: number } | null>(null);
+  useEffect(() => {
+    const d = points - last.current;
+    last.current = points;
+    if (d <= 0) return;
+    setGain({ n: d, key: Date.now() });
+    const t = window.setTimeout(() => setGain(null), 1600);
+    return () => window.clearTimeout(t);
+  }, [points]);
+  return (
+    <button type="button" className="glance-pts" onClick={onOpen} aria-label={`Your flat: ${points} points`}>
+      <Star size={15} />
+      <span className="glance-pts-n">{points}</span>
+      {gain && (
+        <span key={gain.key} className="pts-float" aria-hidden="true">
+          +{gain.n}
+        </span>
+      )}
+    </button>
+  );
 }

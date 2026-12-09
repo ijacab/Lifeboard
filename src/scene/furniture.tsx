@@ -5,6 +5,7 @@ import { shade } from "../data/color";
 import { PAL } from "./geometry";
 import { direct } from "./lighting";
 import { bonsai, fern, maple, monstera, rubber, snake, type FoliageArgs } from "./plants";
+import { Blossoms, useBloom } from "./allClear";
 
 /** An upright cylinder (pots, jars, stools). Its left side, right side and top each take their own light. */
 export function Cyl({ at, r, h, color, top, raw }: { at: P3; r: number; h: number; color: string; top?: string; raw?: boolean }) {
@@ -406,6 +407,7 @@ const LEAF: Record<PlantKind, string> = {
  */
 export function Plant({ at, pot = PAL.brick, leaf, scale = 1, kind = "rubber" }: { at: P3; pot?: string; leaf?: string; scale?: number; kind?: PlantKind }) {
   const light = useLight();
+  const bloom = useBloom();
   const [x, y, z] = at;
   const r = 0.32 * scale;
   const ph = (kind === "snake" ? 0.7 : kind === "bonsai" ? 0.14 : 0.55) * scale;
@@ -452,6 +454,7 @@ export function Plant({ at, pot = PAL.brick, leaf, scale = 1, kind = "rubber" }:
       <ellipse cx={gx} cy={gy} rx={foot * Math.SQRT2 * C} ry={foot * Math.SQRT2 * S} fill="url(#floor-shadow)" className="soft" />
       {vessel}
       <g className="soft">{leaves}</g>
+      {bloom && <Blossoms bx={bx} by={by} scale={scale} />}
     </g>
   );
 }

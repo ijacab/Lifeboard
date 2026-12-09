@@ -5,7 +5,9 @@ import { CornerShade, Cushion, Cyl, FloatingStair, FloorShadow, Pillow, Plant, R
 import { Candle, Grain, Planks, Texture, WallClock } from "../detail";
 import { GD, GH, KITCHEN_X, PAL, ROOMS, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
-import { PaperLantern } from "../lamps";
+import { BareBulb, PaperLantern } from "../lamps";
+import { homeOf } from "../../data/catalogue";
+import { Clutter } from "../clutter";
 import type { RoomProps } from "../types";
 
 const room = ROOMS.find((r) => r.id === "hearth")!;
@@ -188,6 +190,7 @@ function Zabuton({ at, color }: { at: P3; color: string }) {
 }
 
 export function Living({ env, lit, glance, cat }: RoomProps) {
+  const home = homeOf(glance.home);
   return (
     <RoomLight env={env} center={[7.6, 2.75, 1.5]}>
       <g className="room" data-room="hearth">
@@ -197,20 +200,37 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
         <CornerShade x0={X0} x1={W} y0={0} y1={GD} z={0} h={GH} left={false} />
         <Box at={[X0, 0, 0]} size={[0.2, 1.3, GH]} color={PAL.white} />
         <WallClock c={[6.15, 0.01, 3.35]} r={0.42} h={glance.clock.h} m={glance.clock.m} />
-        <Sideboard />
+        {home.has("sideboard") && <Sideboard />}
         <FloatingStair at={[STAIR.x0, 0.03, 0]} along="x" run={STAIR.run} rise={STAIR.rise} steps={STAIR.steps} depth={STAIR.depth} />
 
-        <Rug at={[5.85, 2.4, 0]} size={[3.75, 2.85]} color="#D8CDBB" stripe={PAL.indigo2} />
-        <FloorShadow at={[6.05, 2.0, 0]} size={[3.1, 1.3]} h={1.2} />
-        <FloorShadow at={[6.75, 3.6, 0]} size={[2.05, 1.05]} h={0.55} />
-        <Sofa />
+        {home.has("living-rug") && <Rug at={[5.85, 2.4, 0]} size={[3.75, 2.85]} color="#D8CDBB" stripe={PAL.indigo2} />}
+        {home.has("sofa") ? (
+          <>
+            <FloorShadow at={[6.05, 2.0, 0]} size={[3.1, 1.3]} h={1.2} />
+            <Sofa />
+          </>
+        ) : (
+          // before the sofa: two more floor cushions against the back wall
+          <>
+            <Zabuton at={[6.4, 2.2, 0.02]} color={PAL.linen} />
+            <Zabuton at={[7.55, 2.25, 0.02]} color={PAL.indigo2} />
+          </>
+        )}
+        {home.has("low-table") && <FloorShadow at={[6.75, 3.6, 0]} size={[2.05, 1.05]} h={0.55} />}
+        <Clutter room="hearth" load={glance.load} home={home} />
         {cat}
-        <FloorShadow at={[9.3, 1.5, 0]} size={[0.5, 0.5]} h={1.9} />
-        <PaperLantern bulb={room.lamp} lit={lit} />
-        <LowTable />
+        {home.has("paper-lamp") ? (
+          <>
+            <FloorShadow at={[9.3, 1.5, 0]} size={[0.5, 0.5]} h={1.9} />
+            <PaperLantern bulb={room.lamp} lit={lit} />
+          </>
+        ) : (
+          <BareBulb bulb={room.lamp} lit={lit} ceiling={GH} />
+        )}
+        {home.has("low-table") && <LowTable />}
         <Zabuton at={[6.0, 4.15, 0.02]} color={PAL.indigo2} />
         <Zabuton at={[8.95, 4.25, 0.02]} color={PAL.matcha} />
-        <Plant at={[5.75, 4.95, 0]} scale={1.2} pot={PAL.white} kind="monstera" />
+        {home.has("monstera") && <Plant at={[5.75, 4.95, 0]} scale={1.2} pot={PAL.white} kind="monstera" />}
       </g>
     </RoomLight>
   );

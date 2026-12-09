@@ -8,6 +8,7 @@ import { formatTime, hhmmOf } from "./data/dates";
 import { DEFAULT_PLACE, SKY_WORDS } from "./data/weather";
 import { ROOMS } from "./scene/geometry";
 import { buildGlance } from "./scene/glance";
+import { FULL } from "./data/catalogue";
 import { Precipitation } from "./scene/Precipitation";
 import { ROOM_LABEL, Scene } from "./scene/Scene";
 import { Sheet } from "./sheets/Sheet";
@@ -17,14 +18,18 @@ import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance } from "./Glance";
+import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
 
+const FLAT_PREVIEW = new URLSearchParams(window.location.search).get("flat") === "full" ? FULL : undefined;
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
 /** Each sheet is titled by what it holds; the room it opens from is its kicker. */
 const SHEET_TITLE: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Settings", bedroom: "Korean" };
+
+const homeFromHash = () => window.location.hash === "#home";
 
 function roomFromHash(): SheetRoom | null {
   const h = window.location.hash.slice(1);
@@ -87,7 +92,8 @@ export function App() {
   const weather = useWeather(place);
   const w = weather.kind === "ready" || weather.kind === "error" ? weather.weather : undefined;
   const amb = ambience(realNow, w, overrides);
-  const glance = buildGlance(state, amb);
+  // ?flat=full shows the flat with everything bought, to see what's ahead (or for screenshots)
+  const glance = buildGlance(state, amb, FLAT_PREVIEW);
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
   const autoFor = useCallback((room: RoomId) => (room === "attic" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
   const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
@@ -105,9 +111,13 @@ export function App() {
   const swallow = useRef(false);
 
   const [open, setOpen] = useState<SheetRoom | null>(roomFromHash);
+  // "Your flat", where points buy things; the camera frames the room being shopped for
+  const [homeOpen, setHomeOpen] = useState(homeFromHash);
+  const [shopRoom, setShopRoom] = useState<RoomId>("bedroom");
+  const framed = open ?? (homeOpen ? shopRoom : null);
   // the glance panel: always on the hallway display, and on any screen roomy enough to keep it beside the flat
   const roomy = useMedia(ROOMY);
-  const showGlance = !open && (kiosk || roomy);
+  const showGlance = !framed && !homeOpen && (kiosk || roomy);
   const [glanceEl, setGlanceEl] = useState<HTMLElement | null>(null);
   const reserve = useReserve(showGlance ? glanceEl : null);
   const [happy, setHappy] = useState(false);
@@ -120,7 +130,14 @@ export function App() {
     const t = room === "kitchen" ? (tab ?? "calendar") : undefined;
     if (room === "kitchen") setKitchenTab(t!);
     history.replaceState(null, "", `#${t === "shopping" ? "shopping" : room}`);
+    setHomeOpen(false);
     setOpen(room);
+  }, []);
+  const openHome = useCallback(() => {
+    if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
+    history.replaceState(null, "", "#home");
+    setOpen(null);
+    setHomeOpen(true);
   }, []);
   const switchKitchen = useCallback((tab: KitchenTab) => {
     setKitchenTab(tab);
@@ -129,6 +146,7 @@ export function App() {
   const close = useCallback(() => {
     history.replaceState(null, "", window.location.pathname + window.location.search);
     setOpen(null);
+    setHomeOpen(false);
     returnFocus.current?.focus?.({ preventScroll: true });
     returnFocus.current = null;
   }, []);
@@ -144,6 +162,7 @@ export function App() {
   useEffect(() => {
     const onHash = () => {
       setOpen(roomFromHash());
+      setHomeOpen(homeFromHash());
       setKitchenTab(tabFromHash());
     };
     window.addEventListener("hashchange", onHash);
@@ -152,7 +171,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) {
+      if (e.key === "Escape" && (open || homeOpen)) {
         close();
         return;
       }
@@ -163,7 +182,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, close, openRoom, toggleLamp]);
+  }, [open, homeOpen, close, openRoom, toggleLamp]);
 
   const describe = (room: SheetRoom): string => {
     switch (room) {
@@ -189,7 +208,7 @@ export function App() {
 
   return (
     <div
-      className={`app${open ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
+      className={`app${open || homeOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
       style={{
         ["--sky-top" as string]: paint.top,
         ["--sky-bottom" as string]: paint.bottom,
@@ -213,7 +232,7 @@ export function App() {
         amb={amb}
         glance={glance}
         lit={lit}
-        open={open}
+        open={framed}
         catHappy={happy}
         lowPower={lowPower}
         describe={describe}
@@ -242,6 +261,7 @@ export function App() {
           meaning={state.settings.koreanMeaning}
           koreanAudio={state.settings.koreanCardAudio}
           onKorean={() => openRoom("bedroom")}
+          onHome={openHome}
         />
       )}
 
@@ -256,6 +276,10 @@ export function App() {
           </svg>
           Lifeboard
         </p>
+        <button type="button" className="pts-pill" onClick={openHome} aria-label={`Your flat: ${state.game.points} points`}>
+          <Star size={14} />
+          {state.game.points}
+        </button>
         <p className="stamp">
           <time dateTime={amb.now.toISOString()}>{time}</time>
           {glance.temp && (
@@ -282,6 +306,11 @@ export function App() {
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} place={place} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
           {open === "bedroom" && <KoreanSheet now={amb.now} />}
+        </Sheet>
+      )}
+      {homeOpen && !open && (
+        <Sheet title="Your flat" kicker="Points" onClose={close}>
+          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} />
         </Sheet>
       )}
       {dimmed && <div className="dim" aria-hidden="true" />}

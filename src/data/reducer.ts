@@ -2,11 +2,12 @@ import type { Aisle, AppState, CalEvent, Repeat, RoomId, Settings, ShopHistory, 
 import { dayKey } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
+import { buy, emptyGame, score, unbuy } from "./game";
 
 export const STORAGE_KEY = "lifeboard:v1";
 
 export const initialState: AppState = {
-  version: 2,
+  version: 3,
   tasks: [],
   events: [],
   settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show", koreanCardAudio: false, koreanAutoSay: false },
@@ -15,6 +16,7 @@ export const initialState: AppState = {
   shopHistory: [],
   korean: { marks: {}, box: {} },
   clearDays: [],
+  game: emptyGame(),
 };
 
 /** How many past purchases are remembered for the usuals. */
@@ -44,7 +46,10 @@ export type Action =
   | { type: "settings/set"; patch: Partial<Settings> }
   | { type: "lamp/toggle"; room: RoomId; autoOn: boolean }
   | { type: "lamp/resetAll" }
-  | { type: "state/replace"; state: AppState };
+  | { type: "state/replace"; state: AppState }
+  | { type: "game/buy"; id: string; now: number }
+  /** Undo a purchase within moments of making it. */
+  | { type: "game/unbuy"; ref: string };
 
 /** Ticking a repeating task moves it on to its next day instead of finishing it. */
 function complete(t: Task, now: number): Task {
@@ -80,8 +85,9 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * `now` use that).
  */
 export function reducer(state: AppState, action: Action, at = Date.now()): AppState {
-  const next = step(state, action);
-  return trackClear(state, next, "now" in action && typeof action.now === "number" ? action.now : at);
+  const now = "now" in action && typeof action.now === "number" ? action.now : at;
+  const next = trackClear(state, step(state, action), now);
+  return score(state, next, action as { type: string; id?: string; task?: Task }, now);
 }
 
 function step(state: AppState, action: Action): AppState {
@@ -211,6 +217,10 @@ function step(state: AppState, action: Action): AppState {
     }
     case "lamp/resetAll":
       return { ...state, lamps: {} };
+    case "game/buy":
+      return buy(state, action.id, action.now);
+    case "game/unbuy":
+      return unbuy(state, action.ref);
     case "state/replace":
       return action.state;
   }
@@ -229,11 +239,11 @@ export function load(raw: string | null, today = new Date()): AppState {
   try {
     // version 1 had only tasks, events, settings and lamps; everything since starts empty
     const parsed = JSON.parse(raw) as Partial<Omit<AppState, "version">> & { version?: number };
-    if (parsed.version !== 1 && parsed.version !== 2) return fresh;
+    if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3) return fresh;
     return {
       ...initialState,
       ...parsed,
-      version: 2,
+      version: 3,
       settings: { ...initialState.settings, ...parsed.settings },
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       events: Array.isArray(parsed.events) ? parsed.events : [],
@@ -243,6 +253,8 @@ export function load(raw: string | null, today = new Date()): AppState {
       // words start from the commonest on the day this version first runs
       korean: { marks: parsed.korean?.marks ?? {}, box: parsed.korean?.box ?? {}, start: parsed.korean?.start ?? dayKey(today) },
       clearDays: Array.isArray(parsed.clearDays) ? parsed.clearDays : [],
+      // before version 3 there were no points: the flat starts bare and everything is still to earn
+      game: parsed.game ? { ...emptyGame(), ...parsed.game } : emptyGame(),
     };
   } catch {
     return fresh;

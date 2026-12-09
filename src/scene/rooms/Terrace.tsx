@@ -6,7 +6,9 @@ import { Cushion, Cyl, FloorShadow, Plant, ringPts } from "../furniture";
 import { Bamboo, SnowCover, Texture, rnd } from "../detail";
 import { LEDGE_X, PAL, ROOMS, TERRACE_TOP, TOWER, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
-import { StoneLantern } from "../lamps";
+import { GardenLight, StoneLantern } from "../lamps";
+import { homeOf } from "../../data/catalogue";
+import { Clutter } from "../clutter";
 import { GlassRail } from "../Tower";
 import type { RoomProps } from "../types";
 
@@ -292,6 +294,7 @@ function GravelGarden({ dark }: { dark: number }) {
 }
 
 export function Terrace({ amb, env, lit, glance, cat }: RoomProps) {
+  const home = homeOf(glance.home);
   const x0 = W + 0.05;
   const wet = WET.includes(amb.sky);
   return (
@@ -303,19 +306,34 @@ export function Terrace({ amb, env, lit, glance, cat }: RoomProps) {
         <Thermometer level={glance.tempLevel} temp={glance.temp} />
         <FloorShadow at={[AC_X, Y0 + 0.12, UZ]} size={[1.2, 0.55]} h={0.9} />
         <AirCon />
-        {/* a long planter of bamboo along the back wall */}
-        <FloorShadow at={[W + 2.3, Y0 + 0.05, UZ]} size={[TOWER.x1 - W - 2.4, 0.5]} h={0.5} />
-        <Planter at={[W + 2.3, Y0 + 0.05, UZ]} size={[TOWER.x1 - W - 2.4, 0.5, 0.5]} />
-        <Bamboo at={[12.9, Y0 + 0.3, UZ + 0.5]} h={2.6} seed={11} />
-        <Bamboo at={[14.1, Y0 + 0.3, UZ + 0.5]} h={2.2} seed={13} n={4} />
+        {home.has("bamboo") && (
+          <>
+            {/* a long planter of bamboo along the back wall */}
+            <FloorShadow at={[W + 2.3, Y0 + 0.05, UZ]} size={[TOWER.x1 - W - 2.4, 0.5]} h={0.5} />
+            <Planter at={[W + 2.3, Y0 + 0.05, UZ]} size={[TOWER.x1 - W - 2.4, 0.5, 0.5]} />
+            <Bamboo at={[12.9, Y0 + 0.3, UZ + 0.5]} h={2.6} seed={11} />
+            <Bamboo at={[14.1, Y0 + 0.3, UZ + 0.5]} h={2.2} seed={13} n={4} />
+          </>
+        )}
         <Laundry wet={wet} />
-        <FloorShadow at={[BENCH.x, BENCH.y, UZ + 0.02]} size={[2.0, 0.8]} h={0.9} />
-        <Bench />
+        {home.has("terrace-bench") && (
+          <>
+            <FloorShadow at={[BENCH.x, BENCH.y, UZ + 0.02]} size={[2.0, 0.8]} h={0.9} />
+            <Bench />
+          </>
+        )}
+        <Clutter room="attic" load={glance.load} home={home} />
         {cat}
-        <GravelGarden dark={amb.dark} />
-        <FloorShadow at={[LANTERN_AT[0] - 0.3, LANTERN_AT[1] - 0.3, LANTERN_AT[2] + 0.01]} size={[0.6, 0.6]} h={1.4} />
-        <StoneLantern at={LANTERN_AT} lit={lit} />
-        <WateringCan at={[11.75, -0.55, UZ]} />
+        {home.has("gravel-garden") && <GravelGarden dark={amb.dark} />}
+        {home.has("stone-lantern") ? (
+          <>
+            <FloorShadow at={[LANTERN_AT[0] - 0.3, LANTERN_AT[1] - 0.3, LANTERN_AT[2] + 0.01]} size={[0.6, 0.6]} h={1.4} />
+            <StoneLantern at={LANTERN_AT} lit={lit} />
+          </>
+        ) : (
+          <GardenLight bulb={room.lamp} lit={lit} ground={UZ} />
+        )}
+        {home.has("watering-can") && <WateringCan at={[11.75, -0.55, UZ]} />}
         <GlassRail from={[TOWER.x1, -UD, UZ]} len={UD} axis="y" />
         <GlassRail from={[x0, 0.02, UZ]} len={TOWER.x1 - x0} axis="x" />
       </g>

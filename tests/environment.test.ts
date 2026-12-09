@@ -3,7 +3,7 @@ import { darkness, lampsAuto, phaseAt } from "../src/data/daylight";
 import { ambience, readOverrides } from "../src/data/environment";
 import { localToEpoch, parseForecast, wmoToSky, toUnit, compass } from "../src/data/weather";
 import { catSpot } from "../src/scene/catSpot";
-import { buildGlance } from "../src/scene/glance";
+import { buildGlance, loadLevel } from "../src/scene/glance";
 import { initialState } from "../src/data/reducer";
 
 const H = 60 * 60 * 1000;
@@ -87,6 +87,24 @@ describe("overrides and the cat", () => {
     expect(catSpot(ambience(now, undefined, { time: "03:00", sky: "rain" })).room).toBe("bedroom");
     expect(catSpot(ambience(now, undefined, { time: "13:00", sky: "rain" })).room).toBe("hearth");
     expect(catSpot(ambience(now, undefined, { time: "08:00", sky: "clear" })).room).toBe("kitchen");
+  });
+
+  it("keeps the cat on what the flat has: the mattress before the bed, a cushion before the sofa", () => {
+    const now = new Date(2026, 11, 8, 12);
+    const late = ambience(now, undefined, { time: "23:00", sky: "clear" });
+    const evening = ambience(now, undefined, { time: "20:30", sky: "clear" });
+    expect(catSpot(late, {}).at[2]).toBeLessThan(catSpot(late).at[2]);
+    expect(catSpot(late, {}).room).toBe("bedroom");
+    expect(catSpot(evening, {}).at[2]).toBeLessThan(0.3);
+    expect(catSpot(evening, { sofa: 1 })).toEqual(catSpot(evening));
+    // the dining bench is the dining set's second step
+    const morning = ambience(now, undefined, { time: "08:00", sky: "clear" });
+    expect(catSpot(morning, { dining: 1 }).at[2]).toBeLessThan(0.1);
+    expect(catSpot(morning, { dining: 2 })).toEqual(catSpot(morning));
+  });
+
+  it("turns how much is waiting into clutter levels", () => {
+    expect([0, 1, 2, 3, 5, 6, 9, 10, 30].map(loadLevel)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
   it("builds the glance", () => {

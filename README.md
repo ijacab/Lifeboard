@@ -10,11 +10,23 @@ A two-storey apartment at the top of a city tower that keeps your day. Each room
 | Living room | `4` | Settings: the hallway display and its quiet hours, units, clock, lamps, backups | The clock on the wall |
 | Bedroom | `5` | Korean: today's word with an example, a quick review, the last two weeks | Today's word brushed on the scroll |
 
-The apartment follows the real world. The sky, sun and moon move with your local sunrise and sunset, and the weather outside (rain, snow, fog, storms) is the weather where you are. Lamps come on at dusk and on grey days. Switch one by hand and it stays that way until the light changes. The cat moves around the flat with the time and the weather. Pet it, or finish a task, and it's pleased.
+The apartment follows the real world. The sky, sun and moon move with your local sunrise and sunset, and the weather outside (rain, snow, fog, storms) is the weather where you are. Lamps come on at dusk and on grey days. Switch one by hand and it stays that way until the light changes. The cat moves around the flat with the time and the weather. Pet it, or finish a task, and it's pleased. Things pile up as the list grows, and the flat lights up when it's clear (see below).
 
 On a tablet or anything bigger, a card beside the flat shows the time, today's Korean word, the weather with the UV index first, the next plan, the things most worth doing (overdue first, then today, then by date) and what's on the shopping list. Tap the circle to tick one off; tap again straight away to undo.
 
 Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account. Save a backup from the living room if it matters to you.
+
+### Points and the flat
+
+The flat starts nearly empty: a mattress on the floor, a folding table and two stools, floor cushions, a plain desk and a bare bulb in each room. Everything that makes it work stays from day one (the cork board, the fridge calendar and list, the clocks, the scroll, the thermometer, the washing line).
+
+Getting things done earns points: 10 for a task, 5 more if it's done by its day (or has none), up to 5 more for a repeating task done on time several times in a row, and 20 for the first clear list of the day once at least three things are done. A task ticked within two minutes of adding it earns a single point, and a day earns at most 200. Untick something, or undo the tick, and its points go back.
+
+Spend them in **Your flat** (the ★ on the card or the top bar, or `#home`): about 30 things across the five rooms, from a fern to a sofa, some in steps (the bed, then a knitted throw for it). The level rises with every point ever earned, never falls when you spend, and opens the bigger things: Empty flat, Moving in, Settling, Homely, Cosy, Dream flat. The camera follows the room you're shopping for, and a purchase can be undone from the toast.
+
+The flat also shows how much is waiting. A couple of things is a mug left out; ten or more is boxes, papers and clothes in every room. When everything due is done, it tidies itself, fairy lights come on along the roof and the terrace rail, a pennant flies from the aerial, the plants flower, the cat settles with a heart, and the card shows a gold **All clear** with when it happened and how many days in a row. With reduced motion or on a low-power screen it all simply switches on.
+
+Add `?flat=full` to the address to see the flat with everything in it.
 
 ### UV
 
@@ -87,7 +99,7 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
 - `src/scene`: the apartment. `geometry.ts` lays out the two floors, the upper one set back one room behind and above the lower, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
-- `src/data`: state and its reducer, dates, the calendar source, daylight, and weather.
+- `src/data`: state and its reducer, dates, the calendar source, daylight, and weather. `game.ts` keeps the points inside the reducer, so every device and the hub agree on them; `catalogue.ts` lists what they buy.
 - `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
 - `src/sheets`: the panel each room opens.

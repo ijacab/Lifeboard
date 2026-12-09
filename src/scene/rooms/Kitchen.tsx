@@ -7,7 +7,9 @@ import { Chair, CornerShade, Cyl, FloorShadow, Frustum, Plant, Rug, Table } from
 import { Grain, Texture } from "../detail";
 import { BAY, GD, GH, KITCHEN_X, PAL, ROOMS } from "../geometry";
 import { RoomLight } from "../light";
-import { Pendant } from "../lamps";
+import { Pendant, BareBulb } from "../lamps";
+import { homeOf } from "../../data/catalogue";
+import { Clutter } from "../clutter";
 import { WindowView } from "../WindowView";
 import type { RoomProps } from "../types";
 
@@ -369,6 +371,8 @@ function BayGlass() {
 }
 
 export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
+  const home = homeOf(glance.home);
+  const dining = home.has("dining");
   return (
     <RoomLight env={env} center={[2.6, 2.75, 1.5]}>
       <g className="room" data-room="kitchen">
@@ -385,7 +389,7 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         {/* back wall */}
         <Face fill={PAL.white} points={[[0, 0, 0], [X1, 0, 0], [X1, 0, GH], [0, 0, GH]]} />
         <CornerShade x0={0} x1={X1} y0={0} y1={GD} z={0} h={GH} />
-        <Curtain />
+        {home.has("curtain") && <Curtain />}
         <LetterBoard next={glance.nextEvent} />
         <Counter />
         <Fridge />
@@ -394,25 +398,46 @@ export function Kitchen({ amb, env, lit, glance, cat }: RoomProps) {
         <Tote count={glance.shopping.count} />
 
         {/* a long runner down the galley, between the counter and the table */}
-        <Rug at={[0.55, 1.35, 0]} size={[3.9, 1.25]} color="#C9B79A" stripe={PAL.indigo2} />
-        <FloorShadow at={[0.9, 2.4 + DY, 0]} size={[2.0, 1.2]} h={1.45} />
-        <FloorShadow at={[0.95, 1.5 + DY, 0]} size={[1.9, 0.75]} h={1.0} />
-        <FloorShadow at={[0.9, 3.85 + DY, 0]} size={[2.0, 0.5]} h={0.8} />
-        <Chair at={[1.0, 1.55 + DY, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
-        <Chair at={[2.0, 1.55 + DY, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
-        <Table at={[0.9, 2.4 + DY, 0]} size={[2.0, 1.2]} h={1.45} color={PAL.lightOak} />
-        <Decal plane="z" at={[0.9, 2.4 + DY, 1.451]} size={[2.0, 1.2]}>
-          <Grain w={2.0} h={1.2} color={PAL.lightOak} seed={5} density={0.08} />
-        </Decal>
-        <Cyl at={[1.5, 2.9 + DY, 1.45]} r={0.17} h={0.1} color="#EDE6DA" />
-        <Cyl at={[2.35, 2.95 + DY, 1.45]} r={0.08} h={0.3} color={PAL.charcoal} />
-        <Plant at={[2.35, 2.95 + DY, 1.75]} scale={0.25} leaf={PAL.matcha} />
-        <Bench />
+        {home.has("runner") && <Rug at={[0.55, 1.35, 0]} size={[3.9, 1.25]} color="#C9B79A" stripe={PAL.indigo2} />}
+        {dining ? (
+          <>
+            <FloorShadow at={[0.9, 2.4 + DY, 0]} size={[2.0, 1.2]} h={1.45} />
+            <FloorShadow at={[0.95, 1.5 + DY, 0]} size={[1.9, 0.75]} h={1.0} />
+            {home.tier("dining") >= 2 && <FloorShadow at={[0.9, 3.85 + DY, 0]} size={[2.0, 0.5]} h={0.8} />}
+            <Chair at={[1.0, 1.55 + DY, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
+            <Chair at={[2.0, 1.55 + DY, 0]} back="y0" color={PAL.lightOak} pad={PAL.indigo2} />
+            <Table at={[0.9, 2.4 + DY, 0]} size={[2.0, 1.2]} h={1.45} color={PAL.lightOak} />
+            <Decal plane="z" at={[0.9, 2.4 + DY, 1.451]} size={[2.0, 1.2]}>
+              <Grain w={2.0} h={1.2} color={PAL.lightOak} seed={5} density={0.08} />
+            </Decal>
+          </>
+        ) : (
+          // to begin with: a white folding table and two stools
+          <>
+            <FloorShadow at={[1.1, 2.55 + DY, 0]} size={[1.4, 0.85]} h={1.3} />
+            <Cyl at={[1.45, 2.05 + DY, 0]} r={0.22} h={0.85} color={PAL.ash} />
+            <Cyl at={[2.15, 2.05 + DY, 0]} r={0.22} h={0.85} color={PAL.ash} />
+            <Table at={[1.1, 2.55 + DY, 0]} size={[1.4, 0.85]} h={1.3} color="#E4E0D8" />
+          </>
+        )}
+        {home.has("table-things") && (
+          <>
+            <Cyl at={[1.5, 2.9 + DY, 1.45]} r={0.17} h={0.1} color="#EDE6DA" />
+            <Cyl at={[2.35, 2.95 + DY, 1.45]} r={0.08} h={0.3} color={PAL.charcoal} />
+            <Plant at={[2.35, 2.95 + DY, 1.75]} scale={0.25} leaf={PAL.matcha} />
+          </>
+        )}
+        {home.tier("dining") >= 2 && <Bench />}
+        <Clutter room="kitchen" load={glance.load} home={home} />
         {cat}
 
-        <Pendant bulb={room.lamp} lit={lit} ceiling={GH} color={PAL.washi} r={0.45} />
-        <FloorShadow at={[0.15, BY - 0.75, 0]} size={[0.6, 0.6]} h={1.2} />
-        <Plant at={[0.45, BY - 0.45, 0]} scale={1.05} pot={PAL.terracotta} kind="snake" />
+        {home.has("pendant") ? <Pendant bulb={room.lamp} lit={lit} ceiling={GH} color={PAL.washi} r={0.45} /> : <BareBulb bulb={room.lamp} lit={lit} ceiling={GH} />}
+        {home.has("snake-plant") && (
+          <>
+            <FloorShadow at={[0.15, BY - 0.75, 0]} size={[0.6, 0.6]} h={1.2} />
+            <Plant at={[0.45, BY - 0.45, 0]} scale={1.05} pot={PAL.terracotta} kind="snake" />
+          </>
+        )}
         <BayGlass />
       </g>
     </RoomLight>

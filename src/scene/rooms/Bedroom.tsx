@@ -6,8 +6,12 @@ import { CornerShade, Cushion, Cyl, FloorShadow, Pillow, Plant, Rug } from "../f
 import { iso, type P3 } from "../../iso/projection";
 import { Grain, Planks, Texture } from "../detail";
 import { BED_CEIL, LOFT_X, PAL, ROOMS, UD, UZ } from "../geometry";
+
+const FLOOR = UZ;
 import { RoomLight } from "../light";
-import { TableLamp } from "../lamps";
+import { BareBulb, TableLamp } from "../lamps";
+import { homeOf } from "../../data/catalogue";
+import { Clutter } from "../clutter";
 import { WindowView } from "../WindowView";
 import { Shoji } from "./Living";
 import type { RoomProps } from "../types";
@@ -90,22 +94,31 @@ function Scroll({ y, z, word }: { y: number; z: number; word: string }) {
   );
 }
 
-/** A low platform bed: oak frame on a shadow plinth, a thick mattress, duvet, pillows and a knitted throw. */
-function Bed() {
+/**
+ * A low platform bed: oak frame on a shadow plinth, a thick mattress, duvet, pillows and a knitted
+ * throw. Before the frame is bought, the same mattress and bedding lie straight on the floor.
+ */
+function Bed({ frame, knit }: { frame: boolean; knit: boolean }) {
   const { x0, x1, y0, y1 } = BED;
   const w = x1 - x0;
+  // the frame lifts everything on it this much
+  const UZ = frame ? FLOOR : FLOOR - 0.32;
   const linen = "#EFEAE2";
   const duvet = "#E2D8C8";
   return (
     <g>
-      {/* slatted oak headboard against the wall */}
-      <Box at={[x0 - 0.2, Y0, UZ]} size={[w + 0.4, 0.12, 1.35]} color={PAL.lightOak} />
-      <Texture plane="y" at={[x0 - 0.2, Y0 + 0.121, UZ + 1.35]} size={[w + 0.4, 1.35]} pattern="slats" opacity={0.7} />
-      <Box at={[x0 + 0.15, y0 + 0.15, UZ]} size={[w - 0.3, y1 - y0 - 0.3, 0.12]} color={shade(PAL.charcoal, 0.1)} />
-      <Box at={[x0, y0 + 0.12, UZ + 0.12]} size={[w, y1 - y0 - 0.12, 0.2]} color={PAL.lightOak} />
-      <Decal plane="z" at={[x0, y0 + 0.12, UZ + 0.321]} size={[w, y1 - y0 - 0.12]}>
-        <Grain w={w} h={y1 - y0 - 0.12} color={PAL.lightOak} seed={21} density={0.06} />
-      </Decal>
+      {frame && (
+        <>
+          {/* slatted oak headboard against the wall */}
+          <Box at={[x0 - 0.2, Y0, UZ]} size={[w + 0.4, 0.12, 1.35]} color={PAL.lightOak} />
+          <Texture plane="y" at={[x0 - 0.2, Y0 + 0.121, UZ + 1.35]} size={[w + 0.4, 1.35]} pattern="slats" opacity={0.7} />
+          <Box at={[x0 + 0.15, y0 + 0.15, UZ]} size={[w - 0.3, y1 - y0 - 0.3, 0.12]} color={shade(PAL.charcoal, 0.1)} />
+          <Box at={[x0, y0 + 0.12, UZ + 0.12]} size={[w, y1 - y0 - 0.12, 0.2]} color={PAL.lightOak} />
+          <Decal plane="z" at={[x0, y0 + 0.12, UZ + 0.321]} size={[w, y1 - y0 - 0.12]}>
+            <Grain w={w} h={y1 - y0 - 0.12} color={PAL.lightOak} seed={21} density={0.06} />
+          </Decal>
+        </>
+      )}
       {/* mattress and pillows */}
       <Box at={[x0 + 0.1, y0 + 0.2, UZ + 0.32]} size={[w - 0.2, y1 - y0 - 0.3, 0.3]} color={linen} soft />
       <Cushion at={[x0 + 0.2, y0 + 0.26, UZ + 0.62]} size={[1.0, 0.52, 0.2]} color="#F7F4EF" />
@@ -125,10 +138,14 @@ function Bed() {
           <path d={`M1.5,0.75 q0.3,0.12 0.6,0.02`} style={{ stroke: "#8C7F6C", strokeWidth: 0.02, opacity: 0.25 }} />
         </g>
       </Decal>
-      {/* an indigo knitted throw folded across the foot */}
-      <Box at={[x0 - 0.01, THROW_Y, UZ + 0.5]} size={[w + 0.02, y1 - THROW_Y + 0.03, 0.27]} color={PAL.indigo2} soft />
-      <Texture plane="z" at={[x0 + 0.05, THROW_Y + 0.05, UZ + 0.771]} size={[w - 0.1, 0.36]} pattern="knit" opacity={0.6} />
-      <Texture plane="y" at={[x0 + 0.05, y1 + 0.031, UZ + 0.76]} size={[w - 0.1, 0.24]} pattern="knit" opacity={0.6} />
+      {knit && (
+        <>
+          {/* an indigo knitted throw folded across the foot */}
+          <Box at={[x0 - 0.01, THROW_Y, UZ + 0.5]} size={[w + 0.02, y1 - THROW_Y + 0.03, 0.27]} color={PAL.indigo2} soft />
+          <Texture plane="z" at={[x0 + 0.05, THROW_Y + 0.05, UZ + 0.771]} size={[w - 0.1, 0.36]} pattern="knit" opacity={0.6} />
+          <Texture plane="y" at={[x0 + 0.05, y1 + 0.031, UZ + 0.76]} size={[w - 0.1, 0.24]} pattern="knit" opacity={0.6} />
+        </>
+      )}
     </g>
   );
 }
@@ -225,6 +242,8 @@ function FootBench() {
 }
 
 export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
+  const home = homeOf(glance.home);
+  const stands = home.has("nightstands");
   return (
     <RoomLight env={env} center={[2.3, -2.5, UZ + 1.5]}>
       <g className="room" data-room="bedroom">
@@ -235,27 +254,43 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <CornerShade x0={0} x1={X1} y0={Y0} y1={0} z={UZ} h={H} />
         <Scroll y={-3.95} z={UZ + 3.35} word={glance.korean.ko} />
 
-        <Rug at={[0.55, -4.3, UZ]} size={[3.6, 3.0]} color="#DCD3C4" stripe={PAL.indigo2} plain />
+        {home.has("bedroom-rug") && <Rug at={[0.55, -4.3, UZ]} size={[3.6, 3.0]} color="#DCD3C4" stripe={PAL.indigo2} plain />}
         <SunPatch win={{ plane: "y", at: Y0, from: 0.75 + 1.15, to: 0.75 + 3.3, z0: UZ + 1.7, z1: BED_CEIL - 0.3, panes: 2 }} floor={{ z: UZ, x0: 0, x1: X1, y0: Y0, y1: 0 }} />
-        <FloorShadow at={[0.15, Y0 + 0.1, UZ]} size={[0.75, 0.65]} h={0.55} />
-        <FloorShadow at={[3.7, Y0 + 0.1, UZ]} size={[0.75, 0.65]} h={0.55} />
-        <FloorShadow at={[1.3, -1.7, UZ]} size={[2.0, 0.5]} h={0.45} />
-        <Nightstand x={0.15} />
-        {/* two books under the clock, and a celadon bud vase with a sprig */}
-        <Box at={[0.23, Y0 + 0.22, UZ + 0.55]} size={[0.42, 0.3, 0.05]} color={PAL.indigo2} />
-        <Box at={[0.25, Y0 + 0.24, UZ + 0.6]} size={[0.38, 0.27, 0.04]} color="#E9E2D6" />
-        <BudVase at={[0.7, Y0 + 0.42, UZ + 0.55]} />
-        <BedsideClock {...glance.clock} at={[0.2, Y0 + 0.55, UZ + 0.55]} />
-        <FloorShadow at={[BED.x0, BED.y0, UZ]} size={[BED.x1 - BED.x0, BED.y1 - BED.y0]} h={0.6} />
-        <Bed />
+        {stands ? (
+          <>
+            <FloorShadow at={[0.15, Y0 + 0.1, UZ]} size={[0.75, 0.65]} h={0.55} />
+            <FloorShadow at={[3.7, Y0 + 0.1, UZ]} size={[0.75, 0.65]} h={0.55} />
+            <Nightstand x={0.15} />
+            {/* two books under the clock, and a celadon bud vase with a sprig */}
+            <Box at={[0.23, Y0 + 0.22, UZ + 0.55]} size={[0.42, 0.3, 0.05]} color={PAL.indigo2} />
+            <Box at={[0.25, Y0 + 0.24, UZ + 0.6]} size={[0.38, 0.27, 0.04]} color="#E9E2D6" />
+            {home.has("bud-vase") && <BudVase at={[0.7, Y0 + 0.42, UZ + 0.55]} />}
+            <BedsideClock {...glance.clock} at={[0.2, Y0 + 0.55, UZ + 0.55]} />
+          </>
+        ) : (
+          // no nightstand yet: the clock sits on the floor by the mattress
+          <BedsideClock {...glance.clock} at={[0.35, Y0 + 0.5, UZ]} />
+        )}
+        {home.has("bed") && <FloorShadow at={[1.3, -1.7, UZ]} size={[2.0, 0.5]} h={0.45} />}
+        <FloorShadow at={[BED.x0, BED.y0, UZ]} size={[BED.x1 - BED.x0, BED.y1 - BED.y0]} h={home.has("bed") ? 0.6 : 0.25} />
+        <Bed frame={home.has("bed")} knit={home.tier("bed") >= 2} />
+        <Clutter room="bedroom" load={glance.load} home={home} />
         {cat}
-        <Nightstand x={3.7} />
-        <TableLamp bulb={room.lamp} lit={lit} table={UZ + 0.55} />
-        <FootBench />
-        <FloorShadow at={[0, -1.62, UZ]} size={[0.62, 1.54]} h={2.5} />
-        <Wardrobe />
-        <FloorShadow at={[3.85, -0.75, UZ]} size={[0.6, 0.6]} h={1.0} />
-        <Plant at={[4.15, -0.45, UZ]} scale={0.95} pot={PAL.white} kind="fern" />
+        {stands && <Nightstand x={3.7} />}
+        {home.has("bedside-lamp") ? <TableLamp bulb={room.lamp} lit={lit} table={UZ + 0.55} /> : <BareBulb bulb={room.lamp} lit={lit} ceiling={BED_CEIL} />}
+        {home.has("foot-bench") && <FootBench />}
+        {home.has("wardrobe") && (
+          <>
+            <FloorShadow at={[0, -1.62, UZ]} size={[0.62, 1.54]} h={2.5} />
+            <Wardrobe />
+          </>
+        )}
+        {home.has("fern") && (
+          <>
+            <FloorShadow at={[3.85, -0.75, UZ]} size={[0.6, 0.6]} h={1.0} />
+            <Plant at={[4.15, -0.45, UZ]} scale={0.95} pot={PAL.white} kind="fern" />
+          </>
+        )}
       </g>
     </RoomLight>
   );

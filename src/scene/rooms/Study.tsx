@@ -10,6 +10,8 @@ import { RoomLight } from "../light";
 import { DeskLamp } from "../lamps";
 import { LoungeChair } from "../Tower";
 import type { GlanceTask, RoomProps } from "../types";
+import { homeOf } from "../../data/catalogue";
+import { Clutter } from "../clutter";
 
 const room = ROOMS.find((r) => r.id === "study")!;
 const X0 = LOFT_X;
@@ -278,6 +280,7 @@ function Bookcase() {
 }
 
 export function Study({ amb, env, lit, glance, cat }: RoomProps) {
+  const home = homeOf(glance.home);
   return (
     <RoomLight env={env} center={[7.3, -2.5, UZ + 1.5]}>
       <g className="room" data-room="study">
@@ -287,35 +290,56 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
         <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
         <GlassDoors dark={amb.dark} />
         <Pinboard open={glance.openTasks} tasks={glance.tasks} />
-        <Bookcase />
+        {home.has("bookcase") && <Bookcase />}
 
-        <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />
+        {home.has("study-rug") && <Rug at={[5.2, -3.4, UZ]} size={[3.5, 2.7]} color="#D3C7B3" stripe={PAL.indigo2} plain />}
         <SunPatch win={{ plane: "x", at: X0, from: Y0 + 0.2, to: -0.15, z0: UZ, z1: CEIL - 0.1, panes: 2 }} floor={{ z: UZ, x0: X0, x1: W, y0: Y0, y1: 0 }} />
         <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
-        <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={1.1} />
+        <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={home.has("desk-chair") ? 1.1 : 0.5} />
         <Desk lit={lit} />
-        <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
+        {home.has("desk-chair") ? (
+          <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
+        ) : (
+          // a plain stool until there's a chair
+          <>
+            <Cyl at={[5.85, -3.5, UZ]} r={0.24} h={0.62} color={PAL.ash} />
+            <Cyl at={[5.85, -3.5, UZ + 0.62]} r={0.26} h={0.05} color={shade(PAL.ash, 0.08)} />
+          </>
+        )}
 
-        {/* a floor cushion and a low side table by the glass doors */}
-        <Box at={[5.15, -2.7, UZ + 0.02]} size={[1.25, 1.25, 0.06]} color="#C9BD8E" />
-        <Decal plane="z" at={[5.15, -2.7, UZ + 0.081]} size={[1.25, 1.25]}>
-          <TatamiEdge s={1.25} />
-        </Decal>
-        <Cushion at={[5.35, -2.5, UZ + 0.08]} size={[0.88, 0.88, 0.18]} color={PAL.indigo2} tuft />
-        <FloorShadow at={[6.3, -2.15, UZ]} size={[0.6, 0.6]} h={0.5} />
-        <Cyl at={[6.6, -1.85, UZ]} r={0.3} h={0.5} color={PAL.ash} />
-        <Cyl at={[6.6, -1.85, UZ + 0.5]} r={0.08} h={0.1} color="#E7E1D6" />
+        {home.has("reading-nook") && (
+          <>
+            {/* a floor cushion and a low side table by the glass doors */}
+            <Box at={[5.15, -2.7, UZ + 0.02]} size={[1.25, 1.25, 0.06]} color="#C9BD8E" />
+            <Decal plane="z" at={[5.15, -2.7, UZ + 0.081]} size={[1.25, 1.25]}>
+              <TatamiEdge s={1.25} />
+            </Decal>
+            <Cushion at={[5.35, -2.5, UZ + 0.08]} size={[0.88, 0.88, 0.18]} color={PAL.indigo2} tuft />
+            <FloorShadow at={[6.3, -2.15, UZ]} size={[0.6, 0.6]} h={0.5} />
+            <Cyl at={[6.6, -1.85, UZ]} r={0.3} h={0.5} color={PAL.ash} />
+            <Cyl at={[6.6, -1.85, UZ + 0.5]} r={0.08} h={0.1} color="#E7E1D6" />
+          </>
+        )}
+        <Clutter room="study" load={glance.load} home={home} />
         {cat}
 
         {/* a reading corner on the open side: a big rubber plant, a lounge chair and a stool */}
-        <FloorShadow at={[9.15, -4.95, UZ]} size={[0.75, 0.75]} h={1.8} />
-        <Plant at={[9.5, -4.6, UZ]} scale={1.45} pot={PAL.charcoal} />
-        <FloorShadow at={[8.35, -2.45, UZ]} size={[1.05, 1.05]} h={0.9} />
-        <LoungeChair at={[8.35, -2.45, UZ]} />
-        <FloorShadow at={[9.55, -1.35, UZ]} size={[0.52, 0.52]} h={0.5} />
-        <Frustum at={[9.8, -1.1, UZ]} r0={0.24} r1={0.28} h={0.48} color={PAL.lightOak} />
-        <Box at={[9.6, -1.28, UZ + 0.48]} size={[0.38, 0.28, 0.06]} color={PAL.indigo2} />
-        <Box at={[9.63, -1.25, UZ + 0.54]} size={[0.34, 0.25, 0.05]} color="#E9E2D6" />
+        {home.has("rubber-plant") && (
+          <>
+            <FloorShadow at={[9.15, -4.95, UZ]} size={[0.75, 0.75]} h={1.8} />
+            <Plant at={[9.5, -4.6, UZ]} scale={1.45} pot={PAL.charcoal} />
+          </>
+        )}
+        {home.has("lounge-chair") && (
+          <>
+            <FloorShadow at={[8.35, -2.45, UZ]} size={[1.05, 1.05]} h={0.9} />
+            <LoungeChair at={[8.35, -2.45, UZ]} />
+            <FloorShadow at={[9.55, -1.35, UZ]} size={[0.52, 0.52]} h={0.5} />
+            <Frustum at={[9.8, -1.1, UZ]} r0={0.24} r1={0.28} h={0.48} color={PAL.lightOak} />
+            <Box at={[9.6, -1.28, UZ + 0.48]} size={[0.38, 0.28, 0.06]} color={PAL.indigo2} />
+            <Box at={[9.63, -1.25, UZ + 0.54]} size={[0.34, 0.25, 0.05]} color="#E9E2D6" />
+          </>
+        )}
       </g>
     </RoomLight>
   );

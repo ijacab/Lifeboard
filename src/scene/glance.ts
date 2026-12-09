@@ -5,7 +5,15 @@ import { nextEvent, whenLabel } from "../data/calendarSource";
 import { toUnit } from "../data/weather";
 import { describeRepeat } from "../data/repeat";
 import { wordOfDay } from "../data/korean";
+import { clearStreak, openNow } from "../data/tasks";
+import { formatTime, hhmmOf } from "../data/dates";
+import type { Owned } from "../data/catalogue";
 import type { Glance, GlanceTask } from "./types";
+
+/** Clutter from how much is waiting: a couple of things is a mug left out; ten is boxes everywhere. */
+export function loadLevel(open: number): Glance["load"] {
+  return open === 0 ? 0 : open <= 2 ? 1 : open <= 5 ? 2 : open <= 9 ? 3 : 4;
+}
 
 /** How many tasks the glance panel lists before it says "+N more". */
 export const GLANCE_TASKS = 5;
@@ -33,14 +41,22 @@ export function rankTasks(tasks: Task[], now: Date): GlanceTask[] {
 }
 
 /** Facts for the scene's props: the wall calendar, chalkboard, corkboard, thermometer and clock. */
-export function buildGlance(state: AppState, amb: Ambience): Glance {
+export function buildGlance(state: AppState, amb: Ambience, flat?: Owned): Glance {
   const now = amb.now;
   const today = dayKey(now);
   const { clock, unit } = state.settings;
   const next = nextEvent(state.events, today, now.getHours() * 60 + now.getMinutes());
   const when = next ? whenLabel(next, now, clock) : "";
   const ranked = rankTasks(state.tasks, now);
+  const due = openNow(state.tasks, today).length;
+  const clear = due === 0 && state.clearSince !== undefined;
   return {
+    home: flat ?? state.game.owned,
+    load: loadLevel(due),
+    clear,
+    streak: clearStreak(state.clearDays, state.clearSince, clear, now),
+    clearSince: clear ? formatTime(hhmmOf(new Date(state.clearSince!)), clock) : undefined,
+    points: state.game.points,
     openTasks: ranked.length,
     tasks: ranked,
     todayLabel: {

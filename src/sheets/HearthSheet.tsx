@@ -8,10 +8,10 @@ import { SyncSettings } from "./SyncSettings";
 
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
-  { id: "kitchen", name: "Kitchen pendant" },
-  { id: "attic", name: "Terrace stone lantern" },
-  { id: "hearth", name: "Living room paper lamp" },
-  { id: "bedroom", name: "Bedroom bedside lamp" },
+  { id: "kitchen", name: "Kitchen light" },
+  { id: "attic", name: "Terrace light" },
+  { id: "hearth", name: "Living room light" },
+  { id: "bedroom", name: "Bedroom light" },
 ];
 
 function Choice<T extends string>({ legend, value, options, onChange }: { legend: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
@@ -54,7 +54,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
     let ok = false;
     try {
       const v = (JSON.parse(text) as { version?: number }).version;
-      ok = v === 1 || v === 2;
+      ok = v === 1 || v === 2 || v === 3;
     } catch {
       ok = false;
     }

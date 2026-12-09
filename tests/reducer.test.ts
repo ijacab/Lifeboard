@@ -79,7 +79,8 @@ describe("version 2", () => {
   it("moves a version 1 save forward without losing anything", () => {
     const v1 = JSON.stringify({ version: 1, tasks: [{ id: "a", title: "x", done: false, createdAt: 1 }], events: [], settings: { unit: "f" }, lamps: {} });
     const s = load(v1);
-    expect(s.version).toBe(2);
+    expect(s.version).toBe(3);
+    expect(s.game).toEqual({ points: 0, lifetime: 0, owned: {}, ledger: [] });
     expect(s.tasks).toHaveLength(1);
     expect(s.settings.unit).toBe("f");
     expect(s.settings.voice).toBe(false);
