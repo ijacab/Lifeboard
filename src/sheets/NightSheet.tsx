@@ -1,4 +1,5 @@
 import { useAppState, useDispatch } from "../data/store";
+import { TimeField } from "./TimeField";
 
 /** The bedroom: how the hallway display behaves, and when it goes quiet for the night. */
 export function NightSheet() {
@@ -35,14 +36,8 @@ export function NightSheet() {
             : "Once the hallway display is on, it dims overnight between these times."}
         </p>
         <div className="quiet-hours">
-          <label>
-            Dim from
-            <input type="time" value={settings.dimFrom} onChange={(e) => dispatch({ type: "settings/set", patch: { dimFrom: e.target.value } })} />
-          </label>
-          <label>
-            until
-            <input type="time" value={settings.dimTo} onChange={(e) => dispatch({ type: "settings/set", patch: { dimTo: e.target.value } })} />
-          </label>
+          <TimeField label="Dim from" value={settings.dimFrom} onChange={(v) => dispatch({ type: "settings/set", patch: { dimFrom: v } })} clock={settings.clock} />
+          <TimeField label="until" value={settings.dimTo} onChange={(v) => dispatch({ type: "settings/set", patch: { dimTo: v } })} clock={settings.clock} />
         </div>
       </section>
     </>

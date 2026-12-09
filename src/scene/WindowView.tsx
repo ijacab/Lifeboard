@@ -65,7 +65,11 @@ export function WindowView({ amb, w, h, round, panes = [2, 2], frame = PAL.charc
           ))}
         {!cloudy || amb.sky === "partly" ? (
           night ? (
-            <circle cx={w * 0.7} cy={h * 0.3} r={Math.min(w, h) * 0.13} fill="#F4EBD0" />
+            // a crescent, like the moon in the sky, and clear of the clouds
+            <g>
+              <circle cx={w * 0.58} cy={h * 0.17} r={Math.min(w, h) * 0.1} fill="#F4EBD0" />
+              <circle cx={w * 0.58 + Math.min(w, h) * 0.045} cy={h * 0.17 - Math.min(w, h) * 0.03} r={Math.min(w, h) * 0.085} fill={paint.top} />
+            </g>
           ) : (
             <circle cx={w * 0.3} cy={h * 0.32} r={Math.min(w, h) * 0.15} fill="#FFE3A3" />
           )

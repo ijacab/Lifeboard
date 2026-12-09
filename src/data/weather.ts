@@ -183,3 +183,10 @@ export function compass(deg: number): string {
   const names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
   return names[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 }
+
+/** Whether a moment falls between sunset and sunrise, by the forecast's own sun times. */
+export function isNightAt(w: Weather, at: number): boolean {
+  const day = w.days.find((d) => at >= d.sunrise - 12 * 3600e3 && at < d.sunrise + 12 * 3600e3);
+  if (!day) return false;
+  return at < day.sunrise || at >= day.sunset;
+}

@@ -1,5 +1,5 @@
 import type { CalEvent } from "./types";
-import { minutesOf } from "./dates";
+import { formatTime, minutesOf, relativeDay } from "./dates";
 
 /**
  * Where calendar events come from. Today only the local store feeds the calendar;
@@ -41,4 +41,10 @@ export function nextEvent(events: CalEvent[], todayKey: string, nowMinutes: numb
       return ends > nowMinutes;
     })
     .sort(byTime)[0];
+}
+
+/** When a plan is, one way everywhere: "Today · 19:30", "Fri, Dec 11 · 7:30pm", "Tomorrow". */
+export function whenLabel(e: CalEvent, now: Date, clock: "12" | "24"): string {
+  const day = relativeDay(e.date, now);
+  return e.start ? `${day} · ${formatTime(e.start, clock)}` : day;
 }

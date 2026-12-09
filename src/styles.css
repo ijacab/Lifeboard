@@ -505,6 +505,9 @@ body {
 }
 
 .sheet-head {
+  position: relative;
+  z-index: 1;
+  transition: box-shadow 0.2s, border-color 0.2s;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -1017,6 +1020,92 @@ a {
 
 .next-up .kicker {
   display: block;
+  margin-bottom: 2px;
+}
+
+.next-up strong,
+.next-up .muted {
+  display: block;
+}
+
+.next-up strong {
+  font-weight: 650;
+}
+
+.what.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.what.stacked strong {
+  font-weight: 550;
+}
+
+/* a time as drop-downs that follow the 12/24-hour setting */
+.time-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.quiet-hours .time-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: inherit;
+}
+
+.time-field-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field.invalid .time-field-inputs {
+  border-color: var(--brick);
+}
+
+.time-field-inputs:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgba(224, 138, 44, 0.25);
+}
+
+.time-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.time-field select:hover:not(:disabled) {
+  background: var(--paper-2);
+}
+
+.time-field select:focus-visible {
+  outline: none;
+  background: #fff1d6;
+}
+
+.time-field select:disabled {
+  color: #b5aab3;
+  cursor: default;
 }
 
 .month {
@@ -1951,4 +2040,157 @@ kbd {
   .has-sheet .toast-slot {
     bottom: calc(60% + 64px);
   }
+}
+
+/* a small landscape screen (800×480, 1024×600): a tighter card and room buttons */
+@media (max-height: 640px) and (min-aspect-ratio: 9/10) {
+  .glance {
+    top: 12px;
+    left: 12px;
+    width: clamp(270px, 34vw, 340px);
+    max-height: calc(100% - 24px);
+    padding: 14px 16px 8px;
+    border-radius: 20px;
+  }
+
+  .glance-time {
+    font-size: 2.9rem;
+  }
+
+  .glance-date {
+    margin-top: 4px !important;
+    font-size: 0.98rem;
+  }
+
+  .glance-weather {
+    margin-top: 6px !important;
+    font-size: 0.95rem;
+  }
+
+  .glance-temp {
+    font-size: 1.12rem;
+  }
+
+  .glance-next {
+    margin-top: 10px;
+    padding: 7px 11px 8px;
+    border-radius: 12px;
+  }
+
+  .glance-event-title {
+    font-size: 1rem;
+  }
+
+  .glance-event-when {
+    font-size: 0.88rem;
+  }
+
+  .glance-todo {
+    margin-top: 10px;
+  }
+
+  .glance-tick {
+    min-height: 44px;
+    font-size: 0.97rem;
+    gap: 10px;
+  }
+
+  .tick-ring {
+    width: 24px;
+    height: 24px;
+  }
+
+  .tick-ring::after {
+    left: 7px;
+    top: 2px;
+    width: 6px;
+    height: 12px;
+  }
+
+  .glance-more {
+    min-height: 36px;
+    font-size: 0.9rem;
+  }
+
+  .has-glance .room-nav {
+    bottom: 10px;
+  }
+
+  .has-glance .room-nav kbd {
+    display: none;
+  }
+
+  .has-glance .room-nav button {
+    padding: 7px 10px;
+    font-size: 0.92rem;
+  }
+}
+
+.sheet-head.is-scrolled {
+  border-bottom-color: transparent;
+  box-shadow: 0 6px 14px -8px rgba(46, 34, 48, 0.25);
+}
+
+/* the hallway display after dark: sheets turn to dusk too, so opening one doesn't light up the hall */
+.is-kiosk.is-dark .sheet {
+  --paper: #25223a;
+  --paper-2: #322e4a;
+  --line: #433e5c;
+  --ink: #f1eadf;
+  --ink-soft: #b4abc2;
+  --plum: #f3e6d0;
+  color: var(--ink);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.is-kiosk.is-dark .sheet input[type="text"],
+.is-kiosk.is-dark .sheet input:not([type]),
+.is-kiosk.is-dark .sheet input[type="date"],
+.is-kiosk.is-dark .sheet .time-field-inputs,
+.is-kiosk.is-dark .sheet .due-chip:not([aria-pressed="true"]),
+.is-kiosk.is-dark .sheet .tick {
+  background: #1c1a2e;
+  color: var(--ink);
+}
+
+.is-kiosk.is-dark .sheet .btn {
+  color: #25223a;
+}
+
+.is-kiosk.is-dark .sheet .btn.ghost {
+  color: var(--ink);
+}
+
+.is-kiosk.is-dark .sheet .btn:disabled,
+.is-kiosk.is-dark .sheet .composer .btn.add:disabled {
+  background: #3a3654;
+  color: #8f86a0;
+}
+
+.is-kiosk.is-dark .sheet .chip.warn {
+  background: rgba(232, 128, 112, 0.22);
+  color: #f3b3a8;
+}
+
+.is-kiosk.is-dark .sheet .next-up,
+.is-kiosk.is-dark .sheet .notice {
+  background: #2f3a40;
+}
+
+.is-kiosk.is-dark .sheet .sheet-head.is-scrolled {
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.6);
+}
+
+.is-kiosk.is-dark .room-nav {
+  background: rgba(37, 34, 58, 0.86);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.is-kiosk.is-dark .room-nav button {
+  color: #e6ddd0;
+}
+
+.is-kiosk.is-dark .room-nav button[aria-pressed="true"] {
+  background: #f3e6d0;
+  color: #25223a;
 }

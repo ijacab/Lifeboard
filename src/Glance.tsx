@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, type Sky } from "./data/weather";
@@ -57,13 +57,34 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
     setLeaving((l) => ({ ...l, [id]: t }));
   };
 
+  // as many rows as the card has room for, so "N more" always tells the truth
+  const card = useRef<HTMLElement | null>(null);
+  const [fit, setFit] = useState(GLANCE_TASKS);
+  useEffect(() => {
+    const grow = () => setFit(GLANCE_TASKS);
+    window.addEventListener("resize", grow);
+    return () => window.removeEventListener("resize", grow);
+  }, []);
+  useLayoutEffect(() => setFit(GLANCE_TASKS), [tasks.length]);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (el && fit > 1 && el.scrollHeight > el.clientHeight + 1) setFit(fit - 1);
+  });
   // "1 more" would take the same room as the task itself, so show it instead
-  const shown = tasks.length === GLANCE_TASKS + 1 ? tasks : tasks.slice(0, GLANCE_TASKS);
+  const shown = tasks.length === fit + 1 && fit === GLANCE_TASKS ? tasks : tasks.slice(0, fit);
   const more = tasks.length - shown.length;
   const month = d.month.charAt(0) + d.month.slice(1).toLowerCase();
 
   return (
-    <section ref={ref} className="glance" aria-label="At a glance">
+    <section
+      ref={(el) => {
+        card.current = el;
+        if (typeof ref === "function") ref(el);
+        else if (ref) ref.current = el;
+      }}
+      className="glance"
+      aria-label="At a glance"
+    >
       <div className="glance-head">
         <p className="glance-time">
           <time>{time}</time>

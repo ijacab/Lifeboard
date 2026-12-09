@@ -32,7 +32,7 @@ function roomFromHash(): SheetRoom | null {
 }
 
 /** Tablets and up: big enough to keep the glance panel up beside the flat. */
-const ROOMY = "(min-width: 700px) and (min-height: 600px)";
+const ROOMY = "(min-width: 700px) and (min-height: 440px)";
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);

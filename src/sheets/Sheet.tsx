@@ -1,16 +1,18 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CloseIcon } from "./icons";
 
 /** The panel that slides in beside (or below) a room. It does not trap focus: the apartment stays usable. */
 export function Sheet({ title, kicker, onClose, children }: { title: string; kicker: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  // a soft shadow under the header once the content scrolls beneath it
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [title]);
   return (
     <aside className="sheet" role="dialog" aria-modal="false" aria-labelledby={id}>
-      <header className="sheet-head">
+      <header className={`sheet-head${scrolled ? " is-scrolled" : ""}`}>
         <div>
           <p className="kicker">{kicker}</p>
           <h2 id={id} ref={heading} tabIndex={-1}>
@@ -21,7 +23,9 @@ export function Sheet({ title, kicker, onClose, children }: { title: string; kic
           <CloseIcon />
         </button>
       </header>
-      <div className="sheet-body">{children}</div>
+      <div className="sheet-body" onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)}>
+        {children}
+      </div>
     </aside>
   );
 }

@@ -1,7 +1,7 @@
 import type { Ambience } from "../data/environment";
 import type { AppState, Task } from "../data/types";
-import { dayKey, formatTime, relativeDay } from "../data/dates";
-import { nextEvent } from "../data/calendarSource";
+import { dayKey, relativeDay } from "../data/dates";
+import { nextEvent, whenLabel } from "../data/calendarSource";
 import { toUnit } from "../data/weather";
 import type { Glance, GlanceTask } from "./types";
 
@@ -35,11 +35,7 @@ export function buildGlance(state: AppState, amb: Ambience): Glance {
   const today = dayKey(now);
   const { clock, unit } = state.settings;
   const next = nextEvent(state.events, today, now.getHours() * 60 + now.getMinutes());
-  let when = "";
-  if (next) {
-    const day = relativeDay(next.date, now);
-    when = next.start ? `${day} · ${formatTime(next.start, clock)}` : day;
-  }
+  const when = next ? whenLabel(next, now, clock) : "";
   const ranked = rankTasks(state.tasks, now);
   return {
     openTasks: ranked.length,

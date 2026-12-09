@@ -2,8 +2,10 @@ import { useState, type FormEvent } from "react";
 import { newId, useAppState, useDispatch } from "../data/store";
 import type { CalEvent } from "../data/types";
 import { addDays, dayKey, formatTime, fromDayKey, minutesOf, relativeDay } from "../data/dates";
-import { byTime, eventsOn, localSource, nextEvent } from "../data/calendarSource";
+import { byTime, eventsOn, localSource, nextEvent, whenLabel } from "../data/calendarSource";
 import { ChevronIcon, PencilIcon, TrashIcon } from "./icons";
+import { TimeField } from "./TimeField";
+import { useToast } from "../Toast";
 
 /** Monday-first weeks covering the whole month. */
 export function monthGrid(year: number, month: number): Date[] {
@@ -17,6 +19,7 @@ export function monthGrid(year: number, month: number): Date[] {
 
 function EventForm({ initial, onDone }: { initial: CalEvent; onDone: () => void }) {
   const dispatch = useDispatch();
+  const { settings } = useAppState();
   const isNew = !initial.title;
   const [title, setTitle] = useState(initial.title);
   const [date, setDate] = useState(initial.date);
@@ -55,14 +58,8 @@ function EventForm({ initial, onDone }: { initial: CalEvent; onDone: () => void 
       </div>
       {!allDay && (
         <div className="form-row">
-          <label>
-            <span>From</span>
-            <input type="time" value={start} onChange={(e) => setStart(e.target.value)} required />
-          </label>
-          <label>
-            <span>Until (optional)</span>
-            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} aria-invalid={badEnd} />
-          </label>
+          <TimeField label="From" value={start} onChange={(v) => setStart(v || "09:00")} clock={settings.clock} />
+          <TimeField label="Until" value={end} onChange={setEnd} clock={settings.clock} optional invalid={badEnd} />
         </div>
       )}
       {badEnd && <p className="error">The end time needs to be after the start.</p>}
@@ -81,6 +78,7 @@ function EventForm({ initial, onDone }: { initial: CalEvent; onDone: () => void 
 export function CalendarSheet({ now }: { now: Date }) {
   const { events, settings } = useAppState();
   const dispatch = useDispatch();
+  const toast = useToast();
   const today = dayKey(now);
   const [selected, setSelected] = useState(today);
   const [cursor, setCursor] = useState(() => ({ y: now.getFullYear(), m: now.getMonth() }));
@@ -105,8 +103,9 @@ export function CalendarSheet({ now }: { now: Date }) {
     <>
       {next && (
         <p className="next-up">
-          <span className="kicker">Next up</span> {next.title} · {relativeDay(next.date, now)}
-          {next.start ? `, ${formatTime(next.start, settings.clock)}` : ""}
+          <span className="kicker">Next up</span>
+          <strong>{next.title}</strong>
+          <span className="muted">{whenLabel(next, now, settings.clock)}</span>
         </p>
       )}
       <div className="month">
@@ -183,7 +182,11 @@ export function CalendarSheet({ now }: { now: Date }) {
                 <button type="button" className="icon-btn small" aria-label={`Edit “${e.title}”`} onClick={() => setEditing(e)}>
                   <PencilIcon />
                 </button>
-                <button type="button" className="icon-btn small" aria-label={`Delete “${e.title}”`} onClick={() => dispatch({ type: "event/delete", id: e.id })}>
+                <button type="button" className="icon-btn small" aria-label={`Delete “${e.title}”`} onClick={() => {
+                    dispatch({ type: "event/delete", id: e.id });
+                    toast({ text: `Deleted “${e.title}”`, undo: () => dispatch({ type: "event/add", event: e }) });
+                  }}
+                >
                   <TrashIcon />
                 </button>
               </li>
@@ -208,10 +211,9 @@ export function CalendarSheet({ now }: { now: Date }) {
                     setEditing(null);
                   }}
                 >
-                  <span className="when">{relativeDay(e.date, now)}</span>
-                  <span className="what">
-                    {e.title}
-                    {e.start ? ` · ${formatTime(e.start, settings.clock)}` : ""}
+                  <span className="what stacked">
+                    <strong>{e.title}</strong>
+                    <span className="muted small">{whenLabel(e, now, settings.clock)}</span>
                   </span>
                 </button>
               </li>

@@ -3,7 +3,7 @@ import { useAppState, useDispatch } from "../data/store";
 import type { Place } from "../data/types";
 import type { WeatherStatus } from "../data/environment";
 import { formatTime, fromDayKey, hhmmOf, relativeDay } from "../data/dates";
-import { SKY_WORDS, compass, searchPlaces, toUnit, type Weather } from "../data/weather";
+import { SKY_WORDS, compass, isNightAt, searchPlaces, toUnit, type Weather } from "../data/weather";
 import { SkyIcon } from "./icons";
 
 function PlacePicker({ current, located }: { current?: Place; located: boolean }) {
@@ -80,7 +80,7 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
   return (
     <>
       <div className="now">
-        <SkyIcon sky={w.now.sky} size={64} />
+        <SkyIcon sky={w.now.sky} size={64} night={isNightAt(w, now.getTime())} />
         <div>
           <p className="big-temp">{u(w.now.temp)}</p>
           <p>
@@ -125,7 +125,7 @@ function Forecast({ w, now }: { w: Weather; now: Date }) {
           {w.hours.map((h) => (
             <li key={h.at}>
               <span className="muted">{formatTime(hhmmOf(new Date(h.at)), settings.clock)}</span>
-              <SkyIcon sky={h.sky} />
+              <SkyIcon sky={h.sky} night={isNightAt(w, h.at)} />
               <strong>{u(h.temp)}</strong>
               {h.rainChance >= 20 && <span className="rain-chance">{h.rainChance}%</span>}
             </li>
