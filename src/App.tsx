@@ -19,7 +19,8 @@ import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
-import { flatName, levelName, useNeighbours, usePublish } from "./data/neighbourhood";
+import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
+import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
 import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
@@ -44,6 +45,9 @@ function visitFromHash(): string | null {
   const m = /^#visit\/(.+)$/.exec(window.location.hash);
   return m ? decodeURIComponent(m[1]) : null;
 }
+
+/** `#join=<code>`: someone followed an invite link. */
+const joinCodeFromHash = () => joinFromHash(window.location.hash);
 
 const tabFromHash = (): KitchenTab => (window.location.hash === "#shopping" ? "shopping" : "calendar");
 
@@ -133,6 +137,8 @@ export function App() {
   // looking round a friend's flat: nothing opens or switches, rooms only bring the camera closer
   const [visitId, setVisitId] = useState<string | null>(visitFromHash);
   const [visitRoom, setVisitRoom] = useState<RoomId | null>(null);
+  // an invite being looked at, from a `#join=` link
+  const [joinCode, setJoinCode] = useState<string | null>(joinCodeFromHash);
   const visiting = visitId ? (neighbours.flats.find((f) => f.id === visitId) ?? null) : null;
   const openVoice = useCallback(() => setVoice(true), []);
   const closeVoice = useCallback(() => setVoice(false), []);
@@ -203,6 +209,7 @@ export function App() {
       setKitchenTab(tabFromHash());
       setVisitId(visitFromHash());
       setVisitRoom(null);
+      setJoinCode(joinCodeFromHash());
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -252,6 +259,22 @@ export function App() {
         return `Bedroom: Korean word of the day, ${glance.korean.ko}, ${glance.korean.en}`;
     }
   };
+
+  const endJoin = useCallback(
+    (joined: boolean) => {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      setJoinCode(null);
+      if (joined) neighbours.refresh();
+    },
+    [neighbours.refresh],
+  );
+  /** From the nudge: Your flat, scrolled to Neighbours. */
+  const findNeighbours = useCallback(() => {
+    openHome();
+    window.setTimeout(() => document.getElementById("neighbours")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 400);
+  }, [openHome]);
+  // once, to a flat in no neighbourhood, when nothing else is open
+  const nudge = !!serviceUrl() && !state.neighbourhood.nudged && state.neighbourhood.hoods.length === 0 && !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed;
 
   const paint = skyPaint(amb.phase, amb.sky);
   const time = formatTime(hhmmOf(amb.now), state.settings.clock);
@@ -407,6 +430,8 @@ export function App() {
         </button>
       )}
       {voice && <VoicePanel onClose={closeVoice} weather={w} now={amb.now} />}
+      {nudge && <HoodNudge onOpen={findNeighbours} />}
+      {joinCode && <JoinPrompt code={joinCode} onClose={endJoin} />}
       {dimmed && <div className="dim" aria-hidden="true" />}
     </div>
   );

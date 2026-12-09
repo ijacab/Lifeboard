@@ -44,6 +44,42 @@ export function serviceUrl(): string {
 // remember a `?hood=` address as soon as the page opens, before anything needs it
 if (typeof location !== "undefined") serviceUrl();
 
+/** The app's public address, for invite links: set at build time (the GitHub Pages site). */
+const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? "";
+
+/** Whether a host can't be reached by a friend: this machine, the home network, the tailnet. */
+function privateHost(host: string): boolean {
+  return host === "localhost" || host.endsWith(".local") || host.endsWith(".ts.net") || /^[\d.]+$/.test(host) || host.startsWith("[");
+}
+
+/**
+ * Where a friend opens the app: the build's public address, or this page's own when it's on the
+ * open web. Blank on the hub and in the Android app without one, where only the code is shared.
+ */
+export function publicAppUrl(here: { protocol: string; hostname: string; origin: string; pathname: string } | undefined = typeof location === "undefined" ? undefined : location, built = PUBLIC_URL): string {
+  if (built) return built.endsWith("/") ? built : `${built}/`;
+  if (!here || (here.protocol !== "https:" && here.protocol !== "http:") || privateHost(here.hostname)) return "";
+  return here.origin + here.pathname;
+}
+
+/** An invite code, from a code however it was typed or from a pasted invite link: XXXX-XXXX. */
+export function codeFrom(text: string): string {
+  const m = /#join=([0-9A-Za-z-]+)/.exec(text);
+  const c = (m ? m[1] : text).replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  return c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+}
+
+/** A link that opens the app straight into joining the neighbourhood, or null without a public address. */
+export function inviteLink(code: string, base = publicAppUrl()): string | null {
+  return base ? `${base}#join=${codeFrom(code)}` : null;
+}
+
+/** `#join=<code>` in an address: someone followed an invite. */
+export function joinFromHash(hash: string): string | null {
+  const m = /^#join=([0-9A-Za-z-]{8,9})$/.exec(hash);
+  return m ? codeFrom(m[1]) : null;
+}
+
 /** Everything about this flat that friends see. */
 export interface PublicFlat {
   name: string;

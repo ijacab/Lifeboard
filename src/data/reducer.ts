@@ -55,7 +55,8 @@ export type Action =
   | { type: "hood/identity"; flatId: string; secret: string }
   | { type: "hood/name"; name: string }
   | { type: "hood/joined"; code: string; name: string }
-  | { type: "hood/left"; code: string };
+  | { type: "hood/left"; code: string }
+  | { type: "hood/nudged" };
 
 /** Ticking a repeating task moves it on to its next day instead of finishing it. */
 function complete(t: Task, now: number): Task {
@@ -236,6 +237,8 @@ function step(state: AppState, action: Action): AppState {
       const hoods = state.neighbourhood.hoods.filter((h) => h.code !== action.code);
       return { ...state, neighbourhood: { ...state.neighbourhood, hoods: [...hoods, { code: action.code, name: action.name }] } };
     }
+    case "hood/nudged":
+      return state.neighbourhood.nudged ? state : { ...state, neighbourhood: { ...state.neighbourhood, nudged: true } };
     case "hood/left":
       return { ...state, neighbourhood: { ...state.neighbourhood, hoods: state.neighbourhood.hoods.filter((h) => h.code !== action.code) } };
     case "state/replace":
@@ -286,6 +289,7 @@ function cleanHood(n: Partial<Neighbourhood> | undefined): Neighbourhood {
     ...(n?.flatId && n.secret ? { flatId: n.flatId, secret: n.secret } : {}),
     name: typeof n?.name === "string" ? n.name : "",
     hoods: Array.isArray(n?.hoods) ? n.hoods.filter((h) => h && typeof h.code === "string") : [],
+    ...(n?.nudged === true ? { nudged: true } : {}),
   };
 }
 

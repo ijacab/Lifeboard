@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialState, load, reducer, save } from "../src/data/reducer";
-import { neighbourFlats, newIdentity, publicFlat, type Hood } from "../src/data/neighbourhood";
+import { neighbourFlats, newIdentity, publicFlat, type Hood, codeFrom, inviteLink, joinFromHash, publicAppUrl } from "../src/data/neighbourhood";
 import type { AppState } from "../src/data/types";
 
 const busy: AppState = {
@@ -72,5 +72,40 @@ describe("?hood= for trying a service out", () => {
     expect(testServiceOk("javascript:alert(1)", true)).toBe(false);
     expect(testServiceOk("not a url", true)).toBe(false);
     expect(testServiceOk("https://lifeboard-neighbourhood.you.workers.dev", true)).toBe(true);
+  });
+});
+
+describe("invite links", () => {
+  const web = { protocol: "https:", hostname: "friend.github.io", origin: "https://friend.github.io", pathname: "/Lifeboard/" };
+
+  it("opens the app straight into joining, at the public address", () => {
+    expect(inviteLink("k7qm2xpa", "https://ijacab.github.io/Lifeboard/")).toBe("https://ijacab.github.io/Lifeboard/#join=K7QM-2XPA");
+    expect(publicAppUrl(web, "https://ijacab.github.io/Lifeboard")).toBe("https://ijacab.github.io/Lifeboard/");
+    expect(publicAppUrl(web, "")).toBe("https://friend.github.io/Lifeboard/");
+  });
+
+  it("isn't made for an address a friend can't reach", () => {
+    for (const hostname of ["localhost", "192.168.1.20", "hub.local", "hub.tail1234.ts.net"])
+      expect(publicAppUrl({ ...web, hostname, origin: `https://${hostname}` }, "")).toBe("");
+    expect(publicAppUrl({ ...web, protocol: "capacitor:" }, "")).toBe("");
+    expect(inviteLink("K7QM-2XPA", "")).toBeNull();
+  });
+
+  it("reads the code from a link, a pasted link, or a code however it was typed", () => {
+    expect(joinFromHash("#join=K7QM-2XPA")).toBe("K7QM-2XPA");
+    expect(joinFromHash("#join=k7qm2xpa")).toBe("K7QM-2XPA");
+    expect(joinFromHash("#home")).toBeNull();
+    expect(joinFromHash("#join=<script>")).toBeNull();
+    expect(codeFrom("Join my Lifeboard neighbourhood \"Our street\": https://x.github.io/Lifeboard/#join=K7QM-2XPA")).toBe("K7QM-2XPA");
+    expect(codeFrom(" k7qm 2xpa ")).toBe("K7QM-2XPA");
+  });
+});
+
+describe("the one-time nudge", () => {
+  it("stays put away once seen to, through a reload", () => {
+    const seen = reducer(initialState, { type: "hood/nudged" });
+    expect(seen.neighbourhood.nudged).toBe(true);
+    expect(load(save(seen), new Date()).neighbourhood.nudged).toBe(true);
+    expect(load(save(initialState), new Date()).neighbourhood.nudged).toBeUndefined();
   });
 });

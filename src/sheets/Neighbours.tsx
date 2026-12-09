@@ -1,13 +1,38 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useAppState, useDispatch } from "../data/store";
-import { flatName, hoodApi, levelName, HoodError, newIdentity, publicFlat, serviceUrl, sharedAgain, type Hood, type NeighbourFlat } from "../data/neighbourhood";
+import { codeFrom, flatName, hoodApi, inviteLink, levelName, HoodError, newIdentity, publicFlat, serviceUrl, sharedAgain, type Hood, type NeighbourFlat } from "../data/neighbourhood";
 import { useToast } from "../Toast";
 
-/** XXXX-XXXX, however it was typed. */
-const showCode = (code: string) => {
-  const c = code.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
-  return c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
-};
+/** XXXX-XXXX, however it was typed (or a pasted invite link's code). */
+const showCode = codeFrom;
+/** Whether what was typed or pasted holds a whole code. */
+export const wholeCode = (text: string) => codeFrom(text).replace("-", "").length === 8;
+
+/**
+ * Starting or joining a neighbourhood: makes this flat's id and secret the first time, shares its
+ * snapshot, then goes in. Either way the one-time nudge has done its job.
+ */
+export function useEnterHood(): (how: "create" | "join", what: string) => Promise<Hood> {
+  const state = useAppState();
+  const dispatch = useDispatch();
+  return useCallback(
+    async (how, what) => {
+      const mine = state.neighbourhood;
+      let id = mine.flatId && mine.secret ? { flatId: mine.flatId, secret: mine.secret } : null;
+      if (!id) {
+        id = newIdentity();
+        dispatch({ type: "hood/identity", ...id });
+      }
+      await hoodApi.share(id, publicFlat(state));
+      const hood = how === "create" ? await hoodApi.create(id, what.trim()) : await hoodApi.join(id, codeFrom(what));
+      dispatch({ type: "hood/joined", code: hood.code, name: hood.name });
+      dispatch({ type: "hood/nudged" });
+      sharedAgain();
+      return hood;
+    },
+    [state, dispatch],
+  );
+}
 
 /**
  * "Neighbours", in the "Your flat" sheet: the name friends see, the neighbourhoods this flat is in
@@ -23,14 +48,7 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const online = !!serviceUrl();
-
-  /** This flat's id and secret, made the first time it goes into a neighbourhood. */
-  const me = () => {
-    if (mine.flatId && mine.secret) return { flatId: mine.flatId, secret: mine.secret };
-    const id = newIdentity();
-    dispatch({ type: "hood/identity", ...id });
-    return id;
-  };
+  const enterHood = useEnterHood();
 
   const run = async (what: () => Promise<void>) => {
     setBusy(true);
@@ -46,11 +64,7 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
 
   const enter = (how: "create" | "join") =>
     run(async () => {
-      const id = me();
-      await hoodApi.share(id, publicFlat(state));
-      const hood = how === "create" ? await hoodApi.create(id, newName.trim()) : await hoodApi.join(id, code);
-      dispatch({ type: "hood/joined", code: hood.code, name: hood.name });
-      sharedAgain();
+      const hood = await enterHood(how, how === "create" ? newName : code);
       onChanged();
       if (how === "create") setNewName("");
       else setCode("");
@@ -67,8 +81,10 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
       toast({ text: `Left ${h.name}` });
     });
 
+  /** Send a friend the invite: a link that opens straight into joining, or the code where there's no public address. */
   const share = async (h: { code: string; name: string }) => {
-    const text = `Join my Lifeboard neighbourhood "${h.name}" with the code ${showCode(h.code)}`;
+    const link = inviteLink(h.code);
+    const text = link ? `Join my Lifeboard neighbourhood "${h.name}": ${link}` : `Join my Lifeboard neighbourhood "${h.name}" with the code ${showCode(h.code)}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: "Lifeboard neighbourhood", text });
@@ -78,15 +94,15 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
       if (e instanceof DOMException && e.name === "AbortError") return;
     }
     try {
-      await navigator.clipboard.writeText(showCode(h.code));
-      toast({ text: `Copied ${showCode(h.code)}` });
+      await navigator.clipboard.writeText(link ?? showCode(h.code));
+      toast({ text: link ? "Invite link copied" : `Copied ${showCode(h.code)}` });
     } catch {
       toast({ text: `The code is ${showCode(h.code)}` });
     }
   };
 
   return (
-    <section className="group hood" aria-labelledby="hood-title">
+    <section className="group hood" id="neighbours" aria-labelledby="hood-title">
       <h3 id="hood-title">Neighbours</h3>
       <p className="muted small">Friends in a neighbourhood see your flat behind theirs, and can look round it.</p>
 
@@ -120,7 +136,7 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
                       </span>
                     </div>
                     {others.length === 0 ? (
-                      <p className="muted small">Nobody else yet. Share the code with a friend.</p>
+                      <p className="muted small">Nobody else yet. Send a friend the invite.</p>
                     ) : (
                       <ul className="hood-flats">
                         {others.map((f) => (
@@ -138,7 +154,7 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
                     )}
                     <div className="hood-actions">
                       <button type="button" className="btn small" onClick={() => share(h)}>
-                        Share code
+                        Invite
                       </button>
                       <button type="button" className="btn small ghost" disabled={busy} onClick={() => leave(h)}>
                         Leave
@@ -157,8 +173,8 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
               if (code.trim()) enter("join");
             }}
           >
-            <input type="text" aria-label="Invite code" placeholder="Code, like K7QX-9MZP" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-            <button type="submit" className="btn small" disabled={busy || code.replace(/[^0-9A-Za-z]/g, "").length !== 8}>
+            <input type="text" aria-label="Invite code or link" placeholder="Code or invite link" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+            <button type="submit" className="btn small" disabled={busy || !wholeCode(code)}>
               Join
             </button>
           </form>

@@ -3990,3 +3990,77 @@ kbd {
     display: none;
   }
 }
+
+/* following an invite link: one card over the flat */
+.join-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(30, 20, 40, 0.35);
+}
+
+.join-card {
+  width: min(400px, 100%);
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(20, 14, 40, 0.3);
+}
+
+.join-card h2 {
+  margin: 2px 0 10px;
+  font-size: 1.45rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--plum);
+}
+
+.join-card p {
+  margin: 0 0 10px;
+}
+
+.join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* the one-time "find your neighbours" card, top right, out of the flat's way */
+.hood-nudge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  width: min(300px, calc(100% - 28px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(251, 247, 239, 0.94);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 10px rgba(20, 14, 40, 0.15);
+  color: var(--ink);
+}
+
+.hood-nudge p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.hood-nudge .join-actions {
+  margin-top: 10px;
+}
+
+@media (max-width: 600px) {
+  .hood-nudge {
+    top: 64px;
+    right: 10px;
+    width: calc(100% - 20px);
+  }
+}

@@ -29,6 +29,8 @@ jobs:
         env:
           # where friends' flats are shared (see Neighbourhoods in the README); empty until it's set up
           VITE_NEIGHBOURHOOD_URL: ${{ vars.NEIGHBOURHOOD_URL }}
+          # where an invite link opens: this repository's GitHub Pages site, unless PUBLIC_URL says otherwise
+          VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

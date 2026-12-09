@@ -67,9 +67,11 @@ Words and examples can be read aloud by the device's own Korean voice. Android a
 
 ### Neighbourhoods
 
-Friends can see each other's flats. Start a neighbourhood in **Your flat** (give it a name, like "Our street") and share its invite code, eight letters and numbers like `K7QX-9MZP`. Anyone with the code can join. A flat can be in as many as ten neighbourhoods, and each holds up to fifty flats.
+Friends can see each other's flats. Start a neighbourhood in **Your flat** (give it a name, like "Our street"), then press **Invite** to send a link. A friend who opens it sees "Join Our street?", who's in it, and a box for their flat's name; one tap on **Join** and they're in. There are no accounts or passwords: each device gets its own flat, and a new phone or browser joins again with the same link. The link carries the invite code, eight letters and numbers like `K7QX-9MZP`, which can also be typed or pasted into **Your flat → Neighbours**. Anyone with the code can join. A flat can be in as many as ten neighbourhoods, and each holds up to fifty flats.
 
-Friends' flats stand on towers in the city to the left of yours, as many as there's room for: two on a laptop, one on the hallway screen, none on a phone, where your building fills the width. Tap one, or **Visit** in Your flat, to look round. Tapping a room brings it closer; nothing opens or can be changed. Esc, Back or **← Home** returns.
+A flat that isn't in any neighbourhood gets a small card offering to find neighbours, once. **Not now** puts it away for good; Neighbours stays in Your flat.
+
+Friends' flats stand on towers in the city to the left of yours, as many as there's room for: two on a laptop, one on the hallway screen, none on a phone, where your building fills the width. While your flat is only a room or two the view is close in and they're out of frame, but you can still visit them from Your flat. Tap one, or **Visit** in Your flat, to look round. Tapping a room brings it closer; nothing opens or can be changed. Esc, Back or **← Home** returns.
 
 What friends see is only your flat's name (you choose it), what you've bought for it and your level. Never your tasks, plans, shopping, Korean, points, streak, where you are or your weather. To them it's always tidy, with no clutter or All clear lights, and their own time of day and weather outside. Nothing is sent until you start or join a neighbourhood. Leaving one takes you out of it; leaving the last deletes your flat from the service. The service sees the address you connect from, like any website.
 
@@ -153,6 +155,8 @@ Neighbourhoods need a small service that keeps the shared flats: `neighbourhood/
 4. In this repository on GitHub, **Settings → Secrets and variables → Actions**, add two repository secrets: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
 5. Run **Neighbourhood service** from the **Actions** tab (it also runs on any push that changes `neighbourhood/`). It creates the database, sets up its tables and deploys. Its summary shows the service's address, like `https://lifeboard-neighbourhood.<you>.workers.dev`.
 6. On the same settings page, under **Variables**, add `NEIGHBOURHOOD_URL` with that address. Then run **Deploy to GitHub Pages** again (and **Android app**, for the phone app). Until it's set, Your flat says neighbourhoods aren't switched on.
+
+Invite links point at this repository's GitHub Pages address. If the app lives somewhere else, add a `PUBLIC_URL` variable with its address (ending in `/`). Copies of the app on a private address, like a home hub on `.local`, use that variable too, and share the bare code when it's not set.
 
 To try it on your own machine with no account: `cd neighbourhood && npm install && npm run dev`, then open the app with `?hood=http://localhost:8787` (remembered after that; `?hood=` forgets it).
 

@@ -156,4 +156,6 @@ export interface Neighbourhood {
   name: string;
   /** The neighbourhoods it's in, as their invite codes. */
   hoods: { code: string; name: string }[];
+  /** The one-time "find your neighbours" card has been seen to (acted on or put away). */
+  nudged?: boolean;
 }
