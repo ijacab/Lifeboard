@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { bestMatch, parseCommand } from "../src/data/commands";
+
+// Wednesday 9 December 2026, 10:00
+const now = new Date(2026, 11, 9, 10, 0);
+const p = (t: string) => parseCommand(t, now);
+
+describe("shopping", () => {
+  it("adds one or several things", () => {
+    expect(p("Add milk and eggs")).toEqual({ kind: "shop", items: [{ name: "milk" }, { name: "eggs" }] });
+    expect(p("add 2 litres of milk to the shopping list")).toEqual({ kind: "shop", items: [{ name: "milk", qty: "2 L" }] });
+    expect(p("put bread, bananas and coffee on the list")).toEqual({ kind: "shop", items: [{ name: "bread" }, { name: "bananas" }, { name: "coffee" }] });
+  });
+  it("hears running out", () => {
+    expect(p("We're out of bread")).toEqual({ kind: "shop", items: [{ name: "bread" }] });
+    expect(p("we need some more toilet paper")).toEqual({ kind: "shop", items: [{ name: "toilet paper" }] });
+    expect(p("Buy gochujang")).toEqual({ kind: "shop", items: [{ name: "gochujang" }] });
+  });
+});
+
+describe("tasks", () => {
+  it("keeps a plain task plain", () => {
+    expect(p("Fix the wobbly shelf")).toEqual({ kind: "task", title: "Fix the wobbly shelf" });
+    expect(p("add a task to fix the wobbly shelf")).toEqual({ kind: "task", title: "Fix the wobbly shelf" });
+  });
+  it("gives it a day", () => {
+    expect(p("Remind me to call Mum tomorrow")).toEqual({ kind: "task", title: "Call Mum", due: "2026-12-10" });
+    expect(p("pay the electricity bill on Friday")).toEqual({ kind: "task", title: "Pay the electricity bill", due: "2026-12-11" });
+    expect(p("return library books next monday")).toEqual({ kind: "task", title: "Return library books", due: "2026-12-14" });
+    expect(p("renew the passport by the 20th")).toEqual({ kind: "task", title: "Renew the passport", due: "2026-12-20" });
+    expect(p("book flights on 3 January")).toEqual({ kind: "task", title: "Book flights", due: "2027-01-03" });
+    expect(p("clean the oven in 3 days")).toEqual({ kind: "task", title: "Clean the oven", due: "2026-12-12" });
+    expect(p("water the plants on Wednesday")).toEqual({ kind: "task", title: "Water the plants", due: "2026-12-16" });
+  });
+  it("makes it repeat", () => {
+    expect(p("Put the bins out every Tuesday")).toEqual({ kind: "task", title: "Put the bins out", repeat: { kind: "weekly", every: 1, days: [2] } });
+    expect(p("water the plants every monday and thursday")).toEqual({ kind: "task", title: "Water the plants", repeat: { kind: "weekly", every: 1, days: [1, 4] } });
+    expect(p("take vitamins every day")).toEqual({ kind: "task", title: "Take vitamins", repeat: { kind: "daily", every: 1 } });
+    expect(p("stand-up notes on weekdays")).toEqual({ kind: "task", title: "Stand-up notes", repeat: { kind: "weekly", every: 1, days: [1, 2, 3, 4, 5] } });
+    expect(p("change the sheets fortnightly")).toEqual({ kind: "task", title: "Change the sheets", repeat: { kind: "weekly", every: 2 } });
+    expect(p("pay rent monthly")).toEqual({ kind: "task", title: "Pay rent", repeat: { kind: "monthly", every: 1 } });
+    expect(p("vacuum every 3 days")).toEqual({ kind: "task", title: "Vacuum", repeat: { kind: "daily", every: 3 } });
+    expect(p("yoga every other saturday")).toEqual({ kind: "task", title: "Yoga", repeat: { kind: "weekly", every: 2, days: [6] } });
+  });
+});
+
+describe("plans", () => {
+  it("turns a time into a plan on the calendar", () => {
+    expect(p("Dentist on Friday at 3pm")).toEqual({ kind: "event", title: "Dentist", date: "2026-12-11", start: "15:00" });
+    expect(p("dinner with Priya tonight at 7:30")).toEqual({ kind: "event", title: "Dinner with Priya", date: "2026-12-09", start: "19:30" });
+    expect(p("yoga tomorrow at 8 in the morning")).toMatchObject({ kind: "event", date: "2026-12-10", start: "08:00" });
+    expect(p("team meeting on the 14th from 2 to 3")).toEqual({ kind: "event", title: "Team meeting", date: "2026-12-14", start: "14:00", end: "15:00" });
+    expect(p("coffee with Sam at half past 9")).toMatchObject({ kind: "event", date: "2026-12-10", start: "09:30" });
+    expect(p("lunch at noon")).toEqual({ kind: "event", title: "Lunch", date: "2026-12-09", start: "12:00" });
+    expect(p("call the bank at 3")).toEqual({ kind: "event", title: "Call the bank", date: "2026-12-09", start: "15:00" });
+  });
+  it("needs no time when it says what it is", () => {
+    expect(p("doctor's appointment on Monday")).toEqual({ kind: "event", title: "Doctor's appointment", date: "2026-12-14" });
+    expect(p("add an event Sam's birthday on 18 December")).toEqual({ kind: "event", title: "Sam's birthday", date: "2026-12-18" });
+  });
+});
+
+describe("ticking off", () => {
+  it("names the thing", () => {
+    expect(p("Tick off the dentist")).toEqual({ kind: "tick", what: "dentist" });
+    expect(p("mark pay the bill as done")).toEqual({ kind: "tick", what: "pay the bill" });
+    expect(p("I've done the washing")).toEqual({ kind: "tick", what: "washing" });
+    expect(p("got the milk")).toEqual({ kind: "tick", what: "milk" });
+    expect(p("the laundry is done")).toEqual({ kind: "tick", what: "laundry" });
+  });
+  it("finds the closest task", () => {
+    const tasks = ["Book the dentist", "Pay the electricity bill", "Call Mum about Sunday lunch"];
+    expect(bestMatch("dentist", tasks, (t) => t)).toBe("Book the dentist");
+    expect(bestMatch("electricity", tasks, (t) => t)).toBe("Pay the electricity bill");
+    expect(bestMatch("calling mum", tasks, (t) => t)).toBe("Call Mum about Sunday lunch");
+    expect(bestMatch("walk the dog", tasks, (t) => t)).toBeUndefined();
+  });
+});
+
+describe("questions", () => {
+  it("answers what it can", () => {
+    expect(p("What's on today?")).toEqual({ kind: "ask", about: "today" });
+    expect(p("what do I have tomorrow")).toEqual({ kind: "ask", about: "tomorrow" });
+    expect(p("What's the weather like")).toEqual({ kind: "ask", about: "weather" });
+    expect(p("what's the UV")).toEqual({ kind: "ask", about: "uv" });
+    expect(p("do I need sunscreen")).toEqual({ kind: "ask", about: "uv" });
+    expect(p("what's the word of the day")).toEqual({ kind: "ask", about: "word" });
+    expect(p("how many points do I have")).toEqual({ kind: "ask", about: "points" });
+    expect(p("what do we need")).toEqual({ kind: "ask", about: "shopping" });
+  });
+  it("says so when it doesn't follow", () => {
+    expect(p("what is the meaning of life")).toEqual({ kind: "unknown", heard: "what is the meaning of life" });
+    expect(p("   ")).toMatchObject({ kind: "unknown" });
+  });
+  it("ignores the polite bits", () => {
+    expect(p("Hey Lifeboard, please add milk")).toEqual({ kind: "shop", items: [{ name: "milk" }] });
+    expect(p("can you remind me to call Mum tomorrow please")).toEqual({ kind: "task", title: "Call Mum", due: "2026-12-10" });
+  });
+});

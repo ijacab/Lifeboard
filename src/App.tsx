@@ -19,6 +19,7 @@ import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
+import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
@@ -114,6 +115,9 @@ export function App() {
   // "Your flat", where points buy things; the camera frames the room being shopped for
   const [homeOpen, setHomeOpen] = useState(homeFromHash);
   const [shopRoom, setShopRoom] = useState<RoomId>("bedroom");
+  const [voice, setVoice] = useState(false);
+  const openVoice = useCallback(() => setVoice(true), []);
+  const closeVoice = useCallback(() => setVoice(false), []);
   const framed = open ?? (homeOpen ? shopRoom : null);
   // the glance panel: always on the hallway display, and on any screen roomy enough to keep it beside the flat
   const roomy = useMedia(ROOMY);
@@ -178,6 +182,7 @@ export function App() {
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const room = ROOMS.find((r) => r.key === e.key);
       if (room) openRoom(room.id);
+      else if (e.key === "m" || e.key === "M") setVoice(true);
       else if ((e.key === "l" || e.key === "L") && open) toggleLamp(open);
     };
     window.addEventListener("keydown", onKey);
@@ -262,6 +267,7 @@ export function App() {
           koreanAudio={state.settings.koreanCardAudio}
           onKorean={() => openRoom("bedroom")}
           onHome={openHome}
+          onVoice={openVoice}
         />
       )}
 
@@ -276,6 +282,9 @@ export function App() {
           </svg>
           Lifeboard
         </p>
+        <button type="button" className="mic-pill" onClick={openVoice} aria-label="Voice: say or type a command" title="Voice (M)">
+          <MicIcon size={16} />
+        </button>
         <button type="button" className="pts-pill" onClick={openHome} aria-label={`Your flat: ${state.game.points} points`}>
           <Star size={14} />
           {state.game.points}
@@ -313,6 +322,12 @@ export function App() {
           <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} />
         </Sheet>
       )}
+      {!open && !homeOpen && !voice && (
+        <button type="button" className="voice-fab" onClick={openVoice} aria-label="Voice: say or type a command">
+          <MicIcon size={26} />
+        </button>
+      )}
+      {voice && <VoicePanel onClose={closeVoice} weather={w} now={amb.now} />}
       {dimmed && <div className="dim" aria-hidden="true" />}
     </div>
   );

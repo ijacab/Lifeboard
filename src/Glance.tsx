@@ -7,6 +7,7 @@ import { addDays, dayKey, formatTime, hhmmOf } from "./data/dates";
 import { BagIcon, RepeatIcon, SkyIcon } from "./sheets/icons";
 import { Say, useKoreanVoice } from "./sheets/Say";
 import { Star } from "./sheets/HomeSheet";
+import { MicIcon } from "./voice/VoicePanel";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
 const LEAVE_MS = 900;
@@ -31,13 +32,15 @@ interface Props {
   onKorean: () => void;
   /** Open "Your flat", where the points are spent. */
   onHome: () => void;
+  /** Open the voice panel. */
+  onVoice: () => void;
 }
 
 /**
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, koreanAudio, onKorean, onHome }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, koreanAudio, onKorean, onHome, onVoice }, ref) {
   const voice = useKoreanVoice();
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
@@ -186,7 +189,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
           <div className="glance-foot">
             {more > 0 && (
               <button type="button" className="glance-more" onClick={onMore}>
-                {more} more in the study
+                {more} more<span className="glance-more-where"> in the study</span>
               </button>
             )}
             {facts.shopping.count > 0 && (
@@ -204,6 +207,9 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
                 </span>
               </button>
             )}
+            <button type="button" className="glance-mic" onClick={onVoice} aria-label="Voice: say or type a command">
+              <MicIcon size={18} />
+            </button>
             <PointsPill points={facts.points} onOpen={onHome} />
           </div>
         }

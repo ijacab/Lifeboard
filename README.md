@@ -28,6 +28,20 @@ The flat also shows how much is waiting. A couple of things is a mug left out; t
 
 Add `?flat=full` to the address to see the flat with everything in it.
 
+### Voice
+
+Tap the microphone (on the card, in the top bar, or the big button on a phone), or press `M`, and say what you want:
+
+- **Tasks**: "Remind me to call Mum tomorrow", "Pay the electricity bill on Friday", "Put the bins out every Tuesday", "Water the plants every Monday and Thursday".
+- **Plans**: "Dentist on Friday at 3pm", "Dinner with Priya tonight at 7:30", "Team meeting on the 14th from 2 to 3".
+- **Shopping**: "Add milk and eggs", "We're out of bread", "Put coffee on the list".
+- **Done**: "Tick off the dentist", "I've done the washing", "Got the milk".
+- **Questions**: "What's on today?", "What's the UV?", "What's the weather?", "What's the word of the day?", "How many points do I have?", "What do we need?"
+
+Everything happens at once, reaches every device through the hub, and can be undone from the note that follows. Anything it doesn't follow shows what it heard and some things to try. You can always type instead.
+
+It all stays on the device. The sentences are understood by plain rules, not an AI service. The listening is done by [Moonshine](https://huggingface.co/UsefulSensors/moonshine) tiny, a small speech model, running in the browser. Fetch it once on the hub with `npm run models` (about 30 MB, plus the WebAssembly runtime), then `npm run build`. The browser's own speech recognition isn't used, because Chrome sends the audio to Google. The Android app uses the phone's own recogniser: in Android's settings, download the English offline speech pack so it stays on the phone. A microphone needs a secure page, which `localhost` on the hallway screen and the Tailscale `https://` address both are. On a screen without the model, the voice panel takes typed commands.
+
 ### UV
 
 UV comes first: in a Melbourne summer it's the number most worth acting on. The card shows the day's peak in the Bureau of Meteorology's colours (low, moderate, high, very high, extreme) and SunSmart's sun protection times: from when the UV index first reaches 3 until it falls below 3 again, worked out between the forecast's hourly figures. After dark it shows tomorrow's.
@@ -99,7 +113,8 @@ Pushing to `main` builds the site and publishes it with GitHub Pages (see `.gith
 
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
 - `src/scene`: the apartment. `geometry.ts` lays out the two floors, the upper one set back one room behind and above the lower, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
-- `src/data`: state and its reducer, dates, the calendar source, daylight, and weather. `game.ts` keeps the points inside the reducer, so every device and the hub agree on them; `catalogue.ts` lists what they buy.
+- `src/data`: state and its reducer, dates, the calendar source, daylight, and weather. `commands.ts` understands a spoken or typed sentence. `game.ts` keeps the points inside the reducer, so every device and the hub agree on them; `catalogue.ts` lists what they buy.
 - `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
 - `src/sheets`: the panel each room opens.
+- `src/voice`: the voice panel, what each command does (`outcome.ts`), and listening (`recognize.ts`, with Moonshine in `asr.worker.ts`).

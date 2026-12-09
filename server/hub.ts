@@ -9,7 +9,7 @@
  * six-digit code shown in Settings on that screen.
  */
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { homedir, hostname } from "node:os";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -42,6 +42,7 @@ export interface Hub {
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -145,13 +146,16 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     if (file !== dist && !file.startsWith(dist + sep)) return send(res, 403);
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html");
     const hashed = file.includes(`${sep}assets${sep}`);
+    const model = file.includes(`${sep}models${sep}`);
     res.writeHead(200, {
       "content-type": TYPES[extname(file)] ?? "application/octet-stream",
-      // built assets have a hash in their names and never change; the page itself must be fresh
-      "cache-control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
+      "content-length": statSync(file).size,
+      // built assets have a hash in their names and never change; the speech model rarely does; the page itself must be fresh
+      "cache-control": hashed ? "public, max-age=31536000, immutable" : model ? "public, max-age=604800" : "no-cache",
     });
     if (req.method === "HEAD") return res.end();
-    res.end(readFileSync(file));
+    // the speech runtime and model are tens of megabytes: stream them
+    createReadStream(file).pipe(res);
   };
 
   const server = createServer(async (req, res) => {
