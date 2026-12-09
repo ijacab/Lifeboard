@@ -21,13 +21,16 @@ interface Props {
   onCheer: () => void;
   onMore: () => void;
   onShopping: () => void;
+  /** Today's Korean word: its meaning shown, or kept back until tapped. */
+  meaning: "show" | "tap";
+  onKorean: () => void;
 }
 
 /**
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, onKorean }, ref) {
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
   const timers = useRef(leaving);
@@ -92,9 +95,12 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
       aria-label="At a glance"
     >
       <div className="glance-head">
-        <p className="glance-time">
-          <time>{time}</time>
-        </p>
+        <div className="glance-top">
+          <p className="glance-time">
+            <time>{time}</time>
+          </p>
+          <KoreanWord word={facts.korean} meaning={meaning} onOpen={onKorean} />
+        </div>
         <p className="glance-date">
           {d.weekday}, {d.day} {month}
         </p>
@@ -183,6 +189,36 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
     </section>
   );
 });
+
+/**
+ * Today's Korean word, tucked beside the clock so it costs the card no height (the romanisation
+ * waits on the Korean sheet). Tapping it shows the meaning when that's kept
+ * back; otherwise (or after) it opens the bedroom's Korean sheet.
+ */
+function KoreanWord({ word, meaning, onOpen }: { word: Facts["korean"]; meaning: "show" | "tap"; onOpen: () => void }) {
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const shown = meaning === "show" || revealed === word.ko;
+  const syllables = [...word.ko.replace(/\s/g, "")].length;
+  return (
+    <button
+      type="button"
+      className="glance-ko"
+      title={word.rom}
+      onClick={() => (shown ? onOpen() : setRevealed(word.ko))}
+      aria-label={`Today's Korean word: ${word.ko}, ${word.rom}${shown ? `, ${word.en}` : ". Tap for the meaning"}`}
+    >
+      <span className="glance-ko-label" aria-hidden="true">
+        오늘의 단어
+      </span>
+      <span className={`glance-ko-word${syllables > 4 ? " long" : ""}`} lang="ko" aria-hidden="true">
+        {word.ko}
+      </span>
+      <span className={`glance-ko-en${shown ? "" : " hidden"}`} aria-hidden="true">
+        {shown ? word.en : "tap for meaning"}
+      </span>
+    </button>
+  );
+}
 
 /**
  * The weather, enough to dress by: now and how it feels, today's range, humidity, rain and UV,

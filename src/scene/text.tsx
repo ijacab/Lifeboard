@@ -10,7 +10,8 @@ import type { ReactNode } from "react";
  */
 const K = 100;
 
-export type SceneFont = "ui" | "hand";
+export type SceneFont = "ui" | "hand" | "brush";
+const FAMILY: Record<SceneFont, string> = { ui: "var(--ui)", hand: "var(--hand)", brush: "var(--brush)" };
 
 export function SceneText({
   x,
@@ -47,7 +48,7 @@ export function SceneText({
         textAnchor={anchor}
         fill={fill}
         style={{
-          fontFamily: font === "hand" ? "var(--hand)" : "var(--ui)",
+          fontFamily: FAMILY[font],
           fontWeight: weight,
           letterSpacing: tracking ? `${tracking}em` : undefined,
           textRendering: "geometricPrecision",

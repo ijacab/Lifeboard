@@ -4,6 +4,7 @@ import { dayKey, relativeDay } from "../data/dates";
 import { nextEvent, whenLabel } from "../data/calendarSource";
 import { toUnit } from "../data/weather";
 import { describeRepeat } from "../data/repeat";
+import { wordOfDay } from "../data/korean";
 import type { Glance, GlanceTask } from "./types";
 
 /** How many tasks the glance panel lists before it says "+N more". */
@@ -54,6 +55,10 @@ export function buildGlance(state: AppState, amb: Ambience): Glance {
     shopping: (() => {
       const left = state.shopping.filter((i) => !i.got).sort((a, b) => a.addedAt - b.addedAt);
       return { count: left.length, names: left.map((i) => i.name) };
+    })(),
+    korean: (() => {
+      const w = wordOfDay(now, state.korean.marks);
+      return { ko: w.ko, rom: w.rom, en: w.en };
     })(),
   };
 }

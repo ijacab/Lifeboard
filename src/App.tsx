@@ -15,7 +15,7 @@ import { TasksSheet } from "./sheets/TasksSheet";
 import { KitchenSheet, type KitchenTab } from "./sheets/KitchenSheet";
 import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
-import { NightSheet } from "./sheets/NightSheet";
+import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance } from "./Glance";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
@@ -24,7 +24,7 @@ import type { Reserve } from "./scene/camera";
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
 /** Each sheet is titled by what it holds; the room it opens from is its kicker. */
-const SHEET_TITLE: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Settings", bedroom: "Hallway display" };
+const SHEET_TITLE: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Settings", bedroom: "Korean" };
 
 function roomFromHash(): SheetRoom | null {
   const h = window.location.hash.slice(1);
@@ -176,11 +176,11 @@ export function App() {
       case "attic":
         return `Terrace: weather${glance.temp ? `, ${glance.temp} and ${SKY_WORDS[amb.sky].toLowerCase()}` : ""}`;
       case "hearth":
-        return "Living room: settings and lamps";
-      case "bedroom":
         return state.settings.kiosk
-          ? `Bedroom: hallway display on, dims ${state.settings.dimFrom}–${state.settings.dimTo}`
-          : "Bedroom: hallway display and quiet hours";
+          ? `Living room: settings; hallway display on, dims ${state.settings.dimFrom}–${state.settings.dimTo}`
+          : "Living room: settings, lamps and the hallway display";
+      case "bedroom":
+        return `Bedroom: Korean word of the day, ${glance.korean.ko}, ${glance.korean.en}`;
     }
   };
 
@@ -239,6 +239,8 @@ export function App() {
           onCheer={cheer}
           onMore={() => openRoom("study")}
           onShopping={() => openRoom("kitchen", "shopping")}
+          meaning={state.settings.koreanMeaning}
+          onKorean={() => openRoom("bedroom")}
         />
       )}
 
@@ -278,7 +280,7 @@ export function App() {
           {open === "kitchen" && <KitchenSheet now={amb.now} tab={kitchenTab} onTab={switchKitchen} />}
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} place={place} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
-          {open === "bedroom" && <NightSheet />}
+          {open === "bedroom" && <KoreanSheet now={amb.now} />}
         </Sheet>
       )}
       {dimmed && <div className="dim" aria-hidden="true" />}

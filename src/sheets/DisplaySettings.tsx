@@ -1,14 +1,14 @@
 import { useAppState, useDispatch } from "../data/store";
 import { TimeField } from "./TimeField";
 
-/** The bedroom: how the hallway display behaves, and when it goes quiet for the night. */
-export function NightSheet() {
+/** Part of Settings: how the hallway display behaves, and when it goes quiet for the night. */
+export function DisplaySettings() {
   const { settings } = useAppState();
   const dispatch = useDispatch();
   return (
     <>
       <section className="group">
-        <h3>This screen</h3>
+        <h3>Hallway display</h3>
         <p className="muted small">
           For a screen you mostly glance at: big time, plans and weather; the buttons fade when nobody touches it; the picture moves a few pixels now and then so nothing burns in; and it dims during quiet hours.
         </p>

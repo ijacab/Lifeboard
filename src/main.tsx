@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/figtree";
 import "@fontsource/kalam/400.css";
 import "@fontsource/kalam/700.css";
+// Korean: both faces come in small slices by character, so only the glyphs a word needs are fetched
+import "@fontsource/noto-sans-kr/400.css";
+import "@fontsource/noto-sans-kr/700.css";
+import "@fontsource/gowun-batang/700.css";
 import "./styles.css";
 import { App } from "./App";
 import { StoreProvider } from "./data/store";

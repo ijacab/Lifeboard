@@ -3,6 +3,7 @@ import { useAppState, useDispatch } from "../data/store";
 import type { RoomId } from "../data/types";
 import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
+import { DisplaySettings } from "./DisplaySettings";
 
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
@@ -88,6 +89,8 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
         />
       </section>
 
+      <DisplaySettings />
+
       <section className="group">
         <h3>Lamps</h3>
         <p className="muted small">Lamps come on at dusk and on grey days. One you switch by hand stays that way until the light changes.</p>
@@ -144,6 +147,12 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
               <kbd>1</kbd>–<kbd>5</kbd>
             </dt>
             <dd>Study, Kitchen, Terrace, Living room, Bedroom</dd>
+          </div>
+          <div>
+            <dt>
+              <kbd>←</kbd> <kbd>→</kbd>
+            </dt>
+            <dd>Calendar and Shopping, in the kitchen</dd>
           </div>
           <div>
             <dt>

@@ -1,4 +1,4 @@
-import { SevenSeg, sevenSegWidth } from "../text";
+import { SceneText, SevenSeg, sevenSegWidth } from "../text";
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
@@ -53,11 +53,19 @@ function SideWall() {
   );
 }
 
-/** A hanging scroll: an ink-wash mountain on cream paper, oak rollers and a cord. */
-function Scroll({ y, z }: { y: number; z: number }) {
+/**
+ * A hanging scroll with today's Korean word brushed down it, one syllable under the next, over a
+ * faint ink-wash ridge, with a red seal. Long phrases get smaller lettering to fit.
+ */
+function Scroll({ y, z, word }: { y: number; z: number; word: string }) {
   const tint = useTint();
   const w = 0.62;
   const h = 1.55;
+  const chars = [...word.replace(/\s+/g, "")];
+  // the writing column runs from just under the top roller to above the ridge
+  const top = 0.46;
+  const room = 0.86;
+  const size = Math.min(0.24, room / Math.max(1, chars.length));
   return (
     <g>
       <Decal plane="x" at={[0.012, y + w, z]} size={[w, h + 0.3]}>
@@ -65,11 +73,16 @@ function Scroll({ y, z }: { y: number; z: number }) {
         <path d={`M0.08,0.24 L${w / 2},0.02 L${w - 0.08},0.24`} fill="none" stroke={tint("#5E4A3A")} strokeWidth={0.012} />
         <rect x={0.02} y={0.24} width={w - 0.04} height={h} fill={tint("#EFE6D2")} />
         <rect x={0.07} y={0.36} width={w - 0.14} height={h - 0.3} fill={tint("#F7F1E3")} />
-        {/* the painting: two ridges in grey wash, a red seal */}
-        <path d={`M0.1,1.05 L0.22,0.82 L0.3,0.9 L0.4,0.68 L0.52,0.95 L0.52,1.1 L0.1,1.1 Z`} fill={tint("#9A979E")} opacity={0.75} />
-        <path d={`M0.1,1.2 L0.18,1.06 L0.3,1.14 L0.42,1.0 L0.52,1.12 L0.52,1.28 L0.1,1.28 Z`} fill={tint("#5E5B66")} opacity={0.8} />
-        <circle cx={0.42} cy={0.56} r={0.05} fill={tint("#D8D0BE")} opacity={0.9} />
-        <rect x={0.13} y={1.42} width={0.05} height={0.05} fill={tint(PAL.terracotta)} />
+        {/* a low ridge in grey wash along the bottom */}
+        <path d={`M0.1,1.4 L0.2,1.3 L0.28,1.35 L0.4,1.24 L0.52,1.36 L0.52,1.46 L0.1,1.46 Z`} fill={tint("#9A979E")} opacity={0.5} />
+        <g className="scroll-word">
+          {chars.map((c, i) => (
+            <SceneText key={i} x={w / 2} y={top + size * (i + 0.85)} size={size * 0.92} font="brush" weight={700} anchor="middle" fill={tint("#2A2230")}>
+              {c}
+            </SceneText>
+          ))}
+        </g>
+        <rect x={0.42} y={1.47} width={0.05} height={0.05} fill={tint(PAL.terracotta)} />
         <rect x={0} y={0.2} width={w} height={0.05} rx={0.02} fill={tint(PAL.walnut)} />
         <rect x={-0.02} y={h + 0.22} width={w + 0.04} height={0.06} rx={0.03} fill={tint(PAL.walnut)} />
       </Decal>
@@ -220,7 +233,7 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <BackWall amb={amb} />
         <SideWall />
         <CornerShade x0={0} x1={X1} y0={Y0} y1={0} z={UZ} h={H} />
-        <Scroll y={-3.95} z={UZ + 3.35} />
+        <Scroll y={-3.95} z={UZ + 3.35} word={glance.korean.ko} />
 
         <Rug at={[0.55, -4.3, UZ]} size={[3.6, 3.0]} color="#DCD3C4" stripe={PAL.indigo2} plain />
         <SunPatch win={{ plane: "y", at: Y0, from: 0.75 + 1.15, to: 0.75 + 3.3, z0: UZ + 1.7, z1: BED_CEIL - 0.3, panes: 2 }} floor={{ z: UZ, x0: 0, x1: X1, y0: Y0, y1: 0 }} />

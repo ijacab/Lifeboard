@@ -26,6 +26,8 @@ export interface Glance {
   clock: { h: number; m: number };
   /** Still to buy: how many, and their names in the order they were added. */
   shopping: { count: number; names: string[] };
+  /** Today's Korean word. */
+  korean: { ko: string; rom: string; en: string };
 }
 
 export interface RoomProps {
