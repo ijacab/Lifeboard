@@ -67,6 +67,24 @@ describe("specialsIn", () => {
     ]);
   });
 
+  it("needs something to show for a special, not just Coles's flag", () => {
+    const row = (over: object) => ({ product_id: "1", title: "Rokeby Protein Smoothie Dutch Chocolate", price: 5, promotion_type: "special", ...over });
+    const got = specialsIn({
+      data: {
+        results: [
+          row({ product_id: "bare" }),
+          row({ product_id: "multi", multi_buy: { min_quantity: 2, unit_price: 4 } }),
+          row({ product_id: "dearer", multi_buy: { min_quantity: 2, unit_price: 5 } }),
+          row({ product_id: "said", multi_buy_offer: "3 for $12" }),
+        ],
+      },
+    });
+    expect(got.map((s) => [s.id, s.offer, s.save])).toEqual([
+      ["multi", "2 for $8.00", 1],
+      ["said", "3 for $12", 1],
+    ]);
+  });
+
   it("won't pass on links that aren't Coles's", () => {
     const got = specialsIn({ data: { results: [{ product_id: "1", title: "T", price: 1, half_price: true, url: "https://evil.example/x" }] } });
     expect(got[0].url).toBeNull();

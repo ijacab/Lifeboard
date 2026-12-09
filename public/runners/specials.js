@@ -10,6 +10,7 @@
  */
 
 var FILLER = ["and", "the", "of", "with", "in", "a", "an", "pack", "packs", "x", "coles"];
+var KIND = ["ice", "cream", "creams", "icecream", "protein", "drink", "drinks", "snack", "snacks", "bar", "bars", "tub", "tubs", "bottle", "bottles", "flavour", "flavoured"];
 
 function words(text) {
   return String(text)
@@ -30,16 +31,20 @@ function alike(a, b) {
 }
 
 function isMatch(term, product) {
-  var want = words(term);
+  var all = words(term);
+  if (!all.length) return false;
+  var core = all.filter(function (w) {
+    return KIND.indexOf(w) < 0;
+  });
+  var want = core.length ? core : all;
   var have = words(product);
-  if (!want.length) return false;
   var found = want.filter(function (w) {
     return have.some(function (h) {
       return alike(w, h);
     });
   }).length;
-  if (want.length === 1) return found === 1;
-  return found >= 2 && found * 3 >= want.length * 2;
+  if (want.length <= 2) return found === want.length;
+  return found * 3 >= want.length * 2;
 }
 
 /** The new finds in an answer: [{ key, item }], each product once. */

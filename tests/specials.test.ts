@@ -22,6 +22,23 @@ describe("isMatch", () => {
     expect(isMatch("gym bod choc dip stick ice creams", "Peters Drumstick Choc 4 Pack")).toBe(false);
   });
 
+  it("tells this week's real Coles products apart", () => {
+    // what Coles's search gave for the two watched things on 9 December 2026
+    const sticks = "gym bod choc dip stick ice creams";
+    expect(isMatch(sticks, "Gym Bod Caramel Protein Choc Dipped Sticks 4 Pack")).toBe(true);
+    expect(isMatch(sticks, "Gym Bod Pistachio Choc Top Protein Ice Cream Tub")).toBe(false);
+    expect(isMatch(sticks, "Gym Bod Cookies & Cream Choc Top Protein Ice Cream")).toBe(false);
+    expect(isMatch(sticks, "Gym Bod Protein Powder Choc Pudding")).toBe(false);
+    const smoothies = "rokeby protein smoothies";
+    for (const flavour of ["Dutch Chocolate", "Double Espresso", "Strawberry", "Vanilla Wafer", "Banana Honey Cinnamon", "Choc Honeycomb"])
+      expect(isMatch(smoothies, `Rokeby Protein Smoothie ${flavour}`)).toBe(true);
+  });
+
+  it("doesn't need the words for what kind of thing it is", () => {
+    expect(isMatch("ice cream", "Peters Original Vanilla Ice Cream")).toBe(true);
+    expect(isMatch("magnum ice creams", "Magnum Classic 4 Pack")).toBe(true);
+  });
+
   it("takes a single word on its own", () => {
     expect(isMatch("tim tams", "Arnott's Tim Tam Original")).toBe(true);
     expect(isMatch("lindt", "Lindt Excellence 70% Cocoa")).toBe(true);
@@ -158,6 +175,9 @@ describe("the background runner", () => {
       ["gym bod choc dip stick ice creams", "Gym Bod Choc Dipped Sticks 4 Pack"],
       ["gym bod choc dip stick ice creams", "Peters Drumstick Choc 4 Pack"],
       ["tim tams", "Arnott's Tim Tam Original"],
+      ["gym bod choc dip stick ice creams", "Gym Bod Caramel Protein Choc Dipped Sticks 4 Pack"],
+      ["gym bod choc dip stick ice creams", "Gym Bod Pistachio Choc Top Protein Ice Cream Tub"],
+      ["ice cream", "Peters Original Vanilla Ice Cream"],
       ["lindt", "Cadbury Dairy Milk"],
       ["crème brûlée", "Creme Brulee Dessert 2 Pack"],
     ];

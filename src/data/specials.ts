@@ -13,6 +13,12 @@ export type { Special };
 /** Words that say nothing about which product it is. */
 const FILLER = new Set(["and", "the", "of", "with", "in", "a", "an", "pack", "packs", "x", "coles"]);
 
+/**
+ * What kind of thing it is, which a product's name often leaves out: "Gym Bod Choc Dipped
+ * Sticks" never says "ice cream". These count when they're there but aren't needed.
+ */
+const KIND = new Set(["ice", "cream", "creams", "icecream", "protein", "drink", "drinks", "snack", "snacks", "bar", "bars", "tub", "tubs", "bottle", "bottles", "flavour", "flavoured"]);
+
 /** "Gym Bod Choc-Dipped Sticks 4 Pack 360mL" → ["gym", "bod", "choc", "dipped", "sticks"]. */
 export function words(text: string): string[] {
   return text
@@ -31,16 +37,20 @@ function alike(a: string, b: string): boolean {
 }
 
 /**
- * Whether a product is the thing being watched for: most of its words are in the product's
- * name (two thirds, and at least two of them; the one word, if it's one word).
+ * Whether a product is the thing being watched for. Words for what kind of thing it is ("ice
+ * cream", "protein") are set aside; of the rest, two or fewer must all be in the product's name,
+ * and of more, two thirds. So "gym bod choc dip stick ice creams" is the dipped sticks, not the
+ * Choc Top tubs.
  */
 export function isMatch(term: string, product: string): boolean {
-  const want = words(term);
+  const all = words(term);
+  if (!all.length) return false;
+  const core = all.filter((w) => !KIND.has(w));
+  const want = core.length ? core : all;
   const have = words(product);
-  if (!want.length) return false;
   const found = want.filter((w) => have.some((h) => alike(w, h))).length;
-  if (want.length === 1) return found === 1;
-  return found >= 2 && found * 3 >= want.length * 2;
+  if (want.length <= 2) return found === want.length;
+  return found * 3 >= want.length * 2;
 }
 
 /** What the service says, per word, as sent. */

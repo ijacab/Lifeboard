@@ -71,6 +71,18 @@ export function cleanTerm(raw: unknown): string {
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : null);
 
+/** "2 for $8.00": a multi-buy deal, when the product has one that's cheaper than buying one. */
+function multiBuy(r: Record<string, unknown>, price: number): { text: string; each: number } | null {
+  const said = str(r.multi_buy_offer);
+  const mb = r.multi_buy && typeof r.multi_buy === "object" ? (r.multi_buy as Record<string, unknown>) : null;
+  const q = mb ? num(mb.min_quantity) : null;
+  const each = mb ? num(mb.unit_price) : null;
+  if (q !== null && q > 1 && each !== null && each > 0 && each < price) return { text: said ?? `${q} for $${(q * each).toFixed(2)}`, each };
+  const m = said?.match(/^(\d+)\s*for\s*\$(\d+(?:\.\d+)?)/i);
+  if (m && +m[1] > 1 && +m[2] / +m[1] < price) return { text: said!, each: +m[2] / +m[1] };
+  return null;
+}
+
 /** The products on special in a ReefAPI search answer. */
 export function specialsIn(answer: unknown): Special[] {
   const results = (answer as { data?: { results?: unknown } } | null)?.data?.results;
@@ -82,17 +94,22 @@ export function specialsIn(answer: unknown): Special[] {
     const id = str(r.product_id);
     const name = str(r.title) ?? str(r.name);
     if (price === null || !id || !name) continue;
-    const onSpecial = r.promotion_type === "special" || num(r.original_price) !== null || r.half_price === true || !!r.multi_buy_offer;
-    if (!onSpecial) continue;
+    // on special only with something to show for it: a was-price, half price, a multi-buy, or
+    // Coles's own words for the deal (a bare "special" flag alone is often the usual price)
+    const was = num(r.original_price);
+    const half = r.half_price === true;
+    const described = str(r.price_description);
+    const multi = multiBuy(r, price);
+    if (was === null && !half && !multi && !described) continue;
     const url = str(r.url);
     out.push({
       id,
       name,
       size: str(r.size),
       price,
-      was: num(r.original_price),
-      save: num(r.save_amount),
-      offer: str(r.price_description) ?? (r.half_price === true ? "1/2 Price" : null),
+      was,
+      save: num(r.save_amount) ?? (multi ? Math.round((price - multi.each) * 100) / 100 : null),
+      offer: described ?? (half ? "1/2 Price" : multi ? multi.text : null),
       url: url && url.startsWith("https://www.coles.com.au/") ? url : null,
     });
   }

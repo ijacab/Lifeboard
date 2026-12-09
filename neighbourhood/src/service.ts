@@ -174,7 +174,8 @@ async function specials(url: URL, store: Store, deps: Deps, ip: string, now: num
   // searched side by side: each fresh one takes a few seconds
   const out = await Promise.all(
     terms.map(async (term): Promise<{ term: string; items: Special[]; stale?: true; error?: string }> => {
-      const key = await sha256(`${postcode}|${term}`);
+      // "v2": answers kept before a special needed something to show for it are searched again
+      const key = await sha256(`v2|${postcode}|${term}`);
       const kept = await store.getSearch(key);
       if (kept && kept.slot === slot) return { term, items: kept.items };
       try {
