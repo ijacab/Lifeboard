@@ -1,5 +1,6 @@
 /**
- * The neighbourhood service: where friends' flats are shared, and nothing else.
+ * The neighbourhood service: where friends' flats are shared. It also looks up Coles specials
+ * for the app's watch list (see specials.ts), told only the words and a postcode.
  *
  * It holds, for each flat, a name its owner chose, which upgrades it has, and its level. Never
  * tasks, plans, shopping, places or anything else from the app. A neighbourhood is a name and an
@@ -9,6 +10,7 @@
  * to what it's a member of, needs that secret. Leaving the last neighbourhood deletes the flat.
  */
 import { CATALOGUE, LEVELS } from "../../src/data/catalogue";
+import { checkSlot, cleanTerm, searchSpecials, type Special } from "./specials";
 
 export interface FlatRow {
   id: string;
@@ -41,6 +43,16 @@ export interface Store {
   leave(code: string, flat: string): Promise<void>;
   /** Counts one more under `key` in the current window; false once past `limit`. */
   hit(key: string, windowMs: number, limit: number, now: number): Promise<boolean>;
+  /** A kept specials search, and the check it was made in. */
+  getSearch(key: string): Promise<{ slot: string; items: Special[] } | null>;
+  putSearch(key: string, slot: string, items: Special[]): Promise<void>;
+}
+
+/** What the service is given besides its store. */
+export interface Deps {
+  /** ReefAPI's key; without it there are no specials. */
+  reefKey?: string;
+  fetch?: typeof fetch;
 }
 
 export const LIMITS = {
@@ -52,6 +64,11 @@ export const LIMITS = {
   requests: 300,
   /** Wrong invite codes from one address per hour. */
   misses: 20,
+  /** Words in one specials request. */
+  terms: 10,
+  /** Fresh Coles searches (which cost credits) a day: from one address, and in all. */
+  searchesPerAddress: 20,
+  searchesPerDay: 60,
 };
 
 const CODE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -141,7 +158,42 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   }
 }
 
-export async function handle(req: Request, store: Store, now = Date.now()): Promise<Response> {
+/**
+ * GET /specials?postcode=3000&q=rokeby+protein+smoothies&q=…: for each word, what's on special
+ * at Coles this week. A word already searched in this check is answered from the store; a fresh
+ * search that fails falls back to the last answer, marked stale.
+ */
+async function specials(url: URL, store: Store, deps: Deps, ip: string, now: number): Promise<Response> {
+  if (!deps.reefKey) return fail(503, "Specials aren't switched on for this service.");
+  const postcode = url.searchParams.get("postcode") ?? "";
+  if (!/^\d{4}$/.test(postcode)) return fail(400, "A postcode is four numbers.");
+  const terms = [...new Set(url.searchParams.getAll("q").map(cleanTerm).filter(Boolean))];
+  if (terms.length === 0) return fail(400, "Say what to look for.");
+  if (terms.length > LIMITS.terms) return fail(400, `${LIMITS.terms} things at most.`);
+  const { week, slot } = checkSlot(now);
+  // searched side by side: each fresh one takes a few seconds
+  const out = await Promise.all(
+    terms.map(async (term): Promise<{ term: string; items: Special[]; stale?: true; error?: string }> => {
+      const key = await sha256(`${postcode}|${term}`);
+      const kept = await store.getSearch(key);
+      if (kept && kept.slot === slot) return { term, items: kept.items };
+      try {
+        const allowed =
+          (await store.hit(`search:${ip}`, 86_400_000, LIMITS.searchesPerAddress, now)) && (await store.hit("search:all", 86_400_000, LIMITS.searchesPerDay, now));
+        if (!allowed) throw new Error("too many searches today");
+        const items = await searchSpecials(term, postcode, deps.reefKey!, deps.fetch);
+        await store.putSearch(key, slot, items);
+        return { term, items };
+      } catch (e) {
+        console.error(`specials: ${e instanceof Error ? e.message : e}`);
+        return kept ? { term, items: kept.items, stale: true } : { term, items: [], error: "Coles couldn't be checked just now." };
+      }
+    }),
+  );
+  return json(200, { week, checked: slot, postcode, terms: out });
+}
+
+export async function handle(req: Request, store: Store, now = Date.now(), deps: Deps = {}): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -168,6 +220,8 @@ export async function handle(req: Request, store: Store, now = Date.now()): Prom
     if (!(await store.hit(`miss:${ip}`, 60 * 60_000, LIMITS.misses, now))) return fail(429, "Too many wrong codes. Try again in an hour.");
     return fail(404, "No neighbourhood has that code. Check it with whoever sent it.");
   };
+
+  if (path === "/specials" && req.method === "GET") return specials(url, store, deps, ip, now);
 
   let m: RegExpMatchArray | null;
 

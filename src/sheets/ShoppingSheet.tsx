@@ -4,6 +4,7 @@ import type { Aisle, ShopItem } from "../data/types";
 import { AISLES, aisleFor, splitItems } from "../data/aisles";
 import { PencilIcon, PlusIcon, TrashIcon } from "./icons";
 import { useToast } from "../Toast";
+import { SpecialsFound, WatchList, type SpecialsView } from "./Specials";
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -87,8 +88,11 @@ function ItemRow({ item }: { item: ShopItem }) {
   );
 }
 
-/** Kitchen → Shopping: a quick-add line, the things you usually buy, the list by aisle, and the trolley. */
-export function ShoppingSheet() {
+/**
+ * Kitchen → Shopping: anything watched for that's on special, a quick-add line, the things you
+ * usually buy, the list by aisle, the trolley, and what's being watched for.
+ */
+export function ShoppingSheet({ specials }: { specials: SpecialsView }) {
   const { shopping, shopHistory } = useAppState();
   const dispatch = useDispatch();
   const toast = useToast();
@@ -119,6 +123,7 @@ export function ShoppingSheet() {
 
   return (
     <>
+      <SpecialsFound view={specials} />
       <form className="add-form composer" onSubmit={submit}>
         <div className="composer-line">
           <label className="sr-only" htmlFor="new-item">
@@ -175,6 +180,7 @@ export function ShoppingSheet() {
           </ul>
         </section>
       )}
+      <WatchList view={specials} />
     </>
   );
 }

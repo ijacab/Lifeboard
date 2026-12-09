@@ -1,4 +1,5 @@
 import type { FlatRow, HoodRow, Store } from "./service";
+import type { Special } from "./specials";
 
 /** The store in memory, for the tests. */
 export class MemoryStore implements Store {
@@ -6,6 +7,7 @@ export class MemoryStore implements Store {
   hoods = new Map<string, HoodRow>();
   links = new Set<string>();
   counts = new Map<string, { start: number; n: number }>();
+  searches = new Map<string, { slot: string; items: Special[] }>();
 
   private key = (code: string, flat: string) => `${code}|${flat}`;
 
@@ -49,5 +51,11 @@ export class MemoryStore implements Store {
     }
     c.n++;
     return c.n <= limit;
+  }
+  async getSearch(key: string) {
+    return this.searches.get(key) ?? null;
+  }
+  async putSearch(key: string, slot: string, items: Special[]) {
+    this.searches.set(key, { slot, items });
   }
 }

@@ -46,6 +46,16 @@ export function RepeatIcon({ size = 14 }: { size?: number }) {
 }
 
 /** A shopping tote. */
+/** A price tag, for specials. */
+export function TagIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...common} width={size} height={size}>
+      <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </svg>
+  );
+}
+
 export function BagIcon({ size = 18 }: { size?: number }) {
   return (
     <svg {...common} width={size} height={size}>

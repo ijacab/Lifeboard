@@ -11,6 +11,18 @@ const config: CapacitorConfig = {
   webDir: "dist",
   server: { androidScheme: "http" },
   android: { backgroundColor: "#1f2240" },
+  plugins: {
+    // Coles specials for the watch list, checked every six hours or so while the app is closed
+    // (Android decides exactly when). The runner is public/runners/specials.js; see src/notify.ts.
+    BackgroundRunner: {
+      label: "app.lifeboard.specials",
+      src: "runners/specials.js",
+      event: "checkSpecials",
+      repeat: true,
+      interval: 360,
+      autoStart: true,
+    },
+  },
 };
 
 export default config;

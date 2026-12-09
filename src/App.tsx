@@ -21,6 +21,9 @@ import { Glance } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
 import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
+import { TagIcon } from "./sheets/icons";
+import { useSpecials } from "./data/specials";
+import { useSpecialAlerts } from "./notify";
 import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
@@ -111,6 +114,10 @@ export function App() {
   // friends' flats, and keeping ours up to date for them (only once it's in a neighbourhood)
   const neighbours = useNeighbours(state);
   usePublish(state);
+  // Coles specials for the watch list, and a phone notification for each new one
+  const specials = useSpecials(state);
+  useSpecialAlerts(specials, state.watch, state.settings.colesPostcode);
+  const onSale = specials.found.flatMap((f) => f.items.map((i) => i.name));
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
   const autoFor = useCallback((room: RoomId) => (room === "attic" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
   const lit = Object.fromEntries(ROOM_IDS.map((r) => [r, lampOn(state, r, autoFor(r))])) as Record<RoomId, boolean>;
@@ -337,6 +344,7 @@ export function App() {
           onCheer={cheer}
           onMore={() => openRoom("study")}
           onShopping={() => openRoom("kitchen", "shopping")}
+          onSale={onSale}
           meaning={state.settings.koreanMeaning}
           koreanAudio={state.settings.koreanCardAudio}
           onKorean={() => openRoom("bedroom")}
@@ -368,6 +376,12 @@ export function App() {
             </svg>
             Lifeboard
           </p>
+          {onSale.length > 0 && (
+            <button type="button" className="sale-pill" onClick={() => openRoom("kitchen", "shopping")} aria-label={`On special at Coles: ${onSale.join(", ")}`}>
+              <TagIcon size={14} />
+              {onSale.length}
+            </button>
+          )}
           <button type="button" className="mic-pill" onClick={openVoice} aria-label="Voice: say or type a command" title="Voice (M)">
             <MicIcon size={16} />
           </button>
@@ -413,7 +427,7 @@ export function App() {
       {open && (
         <Sheet title={open === "kitchen" && kitchenTab === "shopping" ? "Shopping" : SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
           {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} />}
-          {open === "kitchen" && <KitchenSheet now={amb.now} tab={kitchenTab} onTab={switchKitchen} />}
+          {open === "kitchen" && <KitchenSheet now={amb.now} tab={kitchenTab} onTab={switchKitchen} specials={specials} />}
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} place={place} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
           {open === "bedroom" && <KoreanSheet now={amb.now} />}

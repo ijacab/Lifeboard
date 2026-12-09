@@ -1,8 +1,9 @@
-import type { Aisle, AppState, CalEvent, Neighbourhood, Repeat, RoomId, Settings, ShopHistory, ShopItem, Task } from "./types";
+import type { Aisle, AppState, CalEvent, Neighbourhood, Repeat, RoomId, Settings, ShopHistory, ShopItem, Task, WatchItem } from "./types";
 import { dayKey } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
 import { buy, emptyGame, score, startOver, unbuy } from "./game";
+import { cleanTerm } from "../../neighbourhood/src/specials";
 
 export const STORAGE_KEY = "lifeboard:v1";
 
@@ -10,7 +11,7 @@ export const initialState: AppState = {
   version: 3,
   tasks: [],
   events: [],
-  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show", koreanCardAudio: false, koreanAutoSay: false },
+  settings: { unit: "c", clock: "24", kiosk: false, dimFrom: "23:00", dimTo: "06:30", voice: false, koreanMeaning: "show", koreanCardAudio: false, koreanAutoSay: false, colesPostcode: "3000" },
   lamps: {},
   shopping: [],
   shopHistory: [],
@@ -18,7 +19,11 @@ export const initialState: AppState = {
   clearDays: [],
   game: emptyGame(),
   neighbourhood: { name: "", hoods: [] },
+  watch: [],
 };
+
+/** Most things watched for at once (the specials service takes ten). */
+export const WATCH_CAP = 10;
 
 /** How many past purchases are remembered for the usuals. */
 const HISTORY_CAP = 60;
@@ -56,7 +61,13 @@ export type Action =
   | { type: "hood/name"; name: string }
   | { type: "hood/joined"; code: string; name: string }
   | { type: "hood/left"; code: string }
-  | { type: "hood/nudged" };
+  | { type: "hood/nudged" }
+  | { type: "watch/add"; id: string; term: string; now: number }
+  | { type: "watch/remove"; id: string }
+  /** Put a watched thing back exactly as it was (undo). */
+  | { type: "watch/restore"; item: WatchItem }
+  /** A product that turned up for a watched thing but isn't it. */
+  | { type: "watch/not"; id: string; product: string };
 
 /** Ticking a repeating task moves it on to its next day instead of finishing it. */
 function complete(t: Task, now: number): Task {
@@ -241,6 +252,20 @@ function step(state: AppState, action: Action): AppState {
       return state.neighbourhood.nudged ? state : { ...state, neighbourhood: { ...state.neighbourhood, nudged: true } };
     case "hood/left":
       return { ...state, neighbourhood: { ...state.neighbourhood, hoods: state.neighbourhood.hoods.filter((h) => h.code !== action.code) } };
+    case "watch/add": {
+      const term = action.term.replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!cleanTerm(term) || state.watch.length >= WATCH_CAP || state.watch.some((w) => cleanTerm(w.term) === cleanTerm(term))) return state;
+      return { ...state, watch: [...state.watch, { id: action.id, term, addedAt: action.now }] };
+    }
+    case "watch/remove":
+      return { ...state, watch: state.watch.filter((w) => w.id !== action.id) };
+    case "watch/restore":
+      return state.watch.some((w) => w.id === action.item.id) ? state : { ...state, watch: [...state.watch, action.item].sort((a, b) => a.addedAt - b.addedAt) };
+    case "watch/not":
+      return {
+        ...state,
+        watch: state.watch.map((w) => (w.id === action.id && !w.not?.includes(action.product) ? { ...w, not: [...(w.not ?? []), action.product].slice(-50) } : w)),
+      };
     case "state/replace":
       return action.state;
   }
@@ -278,6 +303,7 @@ export function load(raw: string | null, today = new Date()): AppState {
       game: parsed.game ? startOver({ ...emptyGame(today.getTime()), ...parsed.game, start: parsed.game.start }, today.getTime()) : emptyGame(today.getTime()),
       // added without a new version, so older apps on the same hub keep everything else
       neighbourhood: cleanHood(parsed.neighbourhood),
+      watch: Array.isArray(parsed.watch) ? parsed.watch.filter((w) => w && typeof w.id === "string" && typeof w.term === "string") : [],
     };
   } catch {
     return fresh;

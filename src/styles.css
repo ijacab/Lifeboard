@@ -2850,6 +2850,7 @@ kbd {
 .is-kiosk.is-dark .sheet input[type="date"],
 .is-kiosk.is-dark .sheet .time-field-inputs,
 .is-kiosk.is-dark .sheet .due-chip:not([aria-pressed="true"]),
+.is-kiosk.is-dark .sheet .watch-chip:not(.on),
 .is-kiosk.is-dark .sheet .repeat-panel,
 .is-kiosk.is-dark .sheet .shop-aisle select,
 .is-kiosk.is-dark .sheet .tick {
@@ -4063,4 +4064,254 @@ kbd {
     right: 10px;
     width: calc(100% - 20px);
   }
+}
+
+/* ---------- Coles specials (Shopping, and the hallway card) ---------- */
+
+.specials {
+  margin-top: 0;
+  margin-bottom: 22px;
+}
+
+.specials-until {
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.specials-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.special {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--honey) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--honey);
+}
+
+.special-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.special-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.special-name a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+.special-size {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.special-deal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.special-off {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--brick);
+}
+
+.special .btn {
+  flex: none;
+}
+
+.watch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 0 4px 0 13px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.watch-chip.on {
+  background: color-mix(in srgb, var(--honey) 35%, #fff);
+  box-shadow: inset 0 0 0 1.5px var(--honey);
+}
+
+.watch-chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.watch-chip button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.watch-chip button:hover {
+  color: var(--ink);
+}
+
+.watch-chip button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 0;
+}
+
+.watch-note {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.row-form.watch-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row-form.watch-add > input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.row-form.watch-add .btn {
+  flex: none;
+}
+
+.watch-where {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.watch-postcode {
+  width: 4.6em;
+  min-height: 30px;
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-sale {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 38px;
+  margin-left: auto;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--honey);
+  color: #3a2638;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.glance-sale-count {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.glance-sale:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.glance-foot .glance-sale + .glance-shop,
+.glance-foot .glance-sale + .glance-mic {
+  margin-left: 0;
+}
+
+@media (max-width: 600px) {
+  .glance-sale {
+    padding: 0 10px 0 9px;
+  }
+
+  .glance-sale-word {
+    display: none;
+  }
+
+  .special {
+    flex-wrap: wrap;
+  }
+
+  .special-text {
+    flex-basis: calc(100% - 44px);
+  }
+
+  .special .btn {
+    order: 3;
+    margin-left: 0;
+  }
+}
+
+.is-kiosk.is-dark .sheet .watch-chip.on {
+  background: color-mix(in srgb, var(--honey) 28%, var(--paper-2));
+}
+
+.is-kiosk.is-dark .sheet .special-off {
+  color: var(--honey);
+}
+
+/* the phone's top bar: what's on special, beside the mic */
+.sale-pill {
+  pointer-events: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--honey);
+  color: #3a2638;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.sale-pill:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }

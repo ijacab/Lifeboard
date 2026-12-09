@@ -4,7 +4,7 @@ import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
 import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvWord } from "./data/outlook";
 import { addDays, dayKey, formatTime, hhmmOf } from "./data/dates";
-import { BagIcon, RepeatIcon, SkyIcon } from "./sheets/icons";
+import { BagIcon, RepeatIcon, SkyIcon, TagIcon } from "./sheets/icons";
 import { Say, useKoreanVoice } from "./sheets/Say";
 import { Star } from "./sheets/HomeSheet";
 import { MicIcon } from "./voice/VoicePanel";
@@ -25,6 +25,8 @@ interface Props {
   onCheer: () => void;
   onMore: () => void;
   onShopping: () => void;
+  /** Watched-for things on special at Coles this week, by name. */
+  onSale?: string[];
   /** Today's Korean word: its meaning shown, or kept back until tapped. */
   meaning: "show" | "tap";
   /** A speaker button beside the word (only where the device has a Korean voice). */
@@ -40,7 +42,7 @@ interface Props {
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, meaning, koreanAudio, onKorean, onHome, onVoice }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, onSale = [], meaning, koreanAudio, onKorean, onHome, onVoice }, ref) {
   const voice = useKoreanVoice();
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
@@ -195,7 +197,14 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
                 </span>
               </button>
             )}
-            {facts.shopping.count > 0 && <ShopPill names={facts.shopping.names} beside={more} onOpen={onShopping} />}
+            {onSale.length > 0 && (
+              <button type="button" className="glance-sale" onClick={onShopping} aria-label={`On special at Coles: ${onSale.join(", ")}`}>
+                <TagIcon />
+                <span className="glance-sale-count">{onSale.length}</span>
+                <span className="glance-sale-word"> on special</span>
+              </button>
+            )}
+            {facts.shopping.count > 0 && <ShopPill names={facts.shopping.names} beside={more + onSale.length} onOpen={onShopping} />}
             <button type="button" className="glance-mic" onClick={onVoice} aria-label="Voice: say or type a command">
               <MicIcon size={18} />
             </button>

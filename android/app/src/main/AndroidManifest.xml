@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -41,6 +42,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- voice commands, heard by the phone's own recogniser -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Coles specials: the background runner checks every few hours and posts a notification -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the runner's plugin asks for location too; Lifeboard never uses it -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
 
     <queries>
         <intent>

@@ -1,4 +1,5 @@
 import type { FlatRow, HoodRow, Store } from "./service";
+import type { Special } from "./specials";
 
 /** As much of Cloudflare's D1 as this uses. */
 export interface D1Database {
@@ -82,5 +83,15 @@ export class D1Store implements Store {
       .bind(key, start)
       .first<{ n: number }>();
     return (r?.n ?? 1) <= limit;
+  }
+  async getSearch(key: string) {
+    const r = await this.db.prepare("SELECT slot, items_json FROM searches WHERE key = ?").bind(key).first<{ slot: string; items_json: string }>();
+    return r ? { slot: r.slot, items: JSON.parse(r.items_json) as Special[] } : null;
+  }
+  async putSearch(key: string, slot: string, items: Special[]) {
+    await this.db
+      .prepare("INSERT INTO searches (key, slot, items_json) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET slot = excluded.slot, items_json = excluded.items_json")
+      .bind(key, slot, JSON.stringify(items))
+      .run();
   }
 }

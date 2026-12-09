@@ -119,6 +119,8 @@ export interface Settings {
   koreanCardAudio: boolean;
   /** Read today's word aloud when the Korean sheet opens. */
   koreanAutoSay: boolean;
+  /** Where Coles specials are looked up: the nearest Coles to this postcode. */
+  colesPostcode: string;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */
@@ -143,6 +145,17 @@ export interface AppState {
   game: Game;
   /** Sharing the flat (never anything else) with friends' neighbourhoods. */
   neighbourhood: Neighbourhood;
+  /** Things to look out for in Coles's specials. */
+  watch: WatchItem[];
+}
+
+/** Something to look out for on special, as it was typed: "rokeby protein smoothies". */
+export interface WatchItem {
+  id: string;
+  term: string;
+  addedAt: number;
+  /** Coles products that turned up for it but aren't it ("Not this"). */
+  not?: string[];
 }
 
 /**

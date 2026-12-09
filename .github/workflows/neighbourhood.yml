@@ -2,7 +2,8 @@ name: Neighbourhood service
 
 # Deploys the neighbourhood service (neighbourhood/) to Cloudflare Workers, with its D1 database.
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see the README).
-# Until they're set it does nothing, so it doesn't fail.
+# Until they're set it does nothing, so it doesn't fail. A third, REEF_API_KEY, switches on Coles
+# specials for the watch list; without it the service says specials are off.
 
 on:
   push:
@@ -26,6 +27,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      REEF_API_KEY: ${{ secrets.REEF_API_KEY }}
     steps:
       - name: Check for Cloudflare secrets
         id: ready
@@ -70,3 +72,6 @@ jobs:
             echo
             echo "If the repository variable **NEIGHBOURHOOD_URL** isn't set to this yet, set it (Settings → Secrets and variables → Actions → Variables), then run **Deploy to GitHub Pages** again so the app knows where it is."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Give the service ReefAPI's key
+        if: steps.ready.outputs.go == 'true' && env.REEF_API_KEY != ''
+        run: printf '%s' "$REEF_API_KEY" | npx wrangler secret put REEF_KEY

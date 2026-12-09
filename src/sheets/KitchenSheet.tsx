@@ -2,11 +2,12 @@ import { useRef, type KeyboardEvent } from "react";
 import { useAppState } from "../data/store";
 import { CalendarSheet } from "./CalendarSheet";
 import { ShoppingSheet } from "./ShoppingSheet";
+import type { SpecialsView } from "./Specials";
 
 export type KitchenTab = "calendar" | "shopping";
 
 /** The kitchen holds the calendar and the shopping list, a tab each. */
-export function KitchenSheet({ now, tab, onTab }: { now: Date; tab: KitchenTab; onTab: (t: KitchenTab) => void }) {
+export function KitchenSheet({ now, tab, onTab, specials }: { now: Date; tab: KitchenTab; onTab: (t: KitchenTab) => void; specials: SpecialsView }) {
   const { shopping } = useAppState();
   const left = shopping.filter((i) => !i.got).length;
   const refs = useRef<Record<KitchenTab, HTMLButtonElement | null>>({ calendar: null, shopping: null });
@@ -44,7 +45,7 @@ export function KitchenSheet({ now, tab, onTab }: { now: Date; tab: KitchenTab; 
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "calendar" ? <CalendarSheet now={now} /> : <ShoppingSheet />}
+        {tab === "calendar" ? <CalendarSheet now={now} /> : <ShoppingSheet specials={specials} />}
       </div>
     </>
   );

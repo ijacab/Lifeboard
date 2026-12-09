@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
+    "@capacitor/background-runner": "^3.0.0",
     "@capacitor/core": "^8.6.3",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/gowun-batang": "^5.3.1",

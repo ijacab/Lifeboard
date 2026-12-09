@@ -14,7 +14,7 @@ The apartment follows the real world. The sky, sun and moon move with your local
 
 On a tablet or anything bigger, a card beside the flat shows the time, today's Korean word, the weather with the UV index first, the next plan, the things most worth doing (overdue first, then today, then by date) and what's on the shopping list. Tap the circle to tick one off; tap again straight away to undo.
 
-Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account, and, only once you join a neighbourhood, your flat's name, what you've bought for it and your level (see Neighbourhoods). Save a backup from the living room if it matters to you.
+Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account, and, only once you join a neighbourhood, your flat's name, what you've bought for it and your level (see Neighbourhoods). If you watch for Coles specials, the words you're watching for and the postcode go to the neighbourhood service, which looks them up on Coles through ReefAPI (see Coles specials). Save a backup from the living room if it matters to you.
 
 ### Points and the flat
 
@@ -40,6 +40,16 @@ Spend them in **Your flat** (the ★ on the card or the top bar, or `#home`): th
 The flat also shows how much is waiting. A couple of things is a mug left out; ten or more is boxes, papers and clothes in every room. When everything due is done, it tidies itself, fairy lights come on along the roof and the terrace rail, a pennant flies from the aerial, the plants flower, the cat settles with a heart, and the card shows a gold **All clear** with when it happened and how many days in a row. With reduced motion or on a low-power screen it all simply switches on.
 
 Add `?flat=full` to the address to see the flat with everything in it.
+
+### Coles specials
+
+At the bottom of **Shopping**, type what you want to know about under **Watching for specials**, as you'd search for it: "rokeby protein smoothies", "gym bod choc dip stick ice creams". When any of them is on special at Coles that week, it shows at the top of Shopping with its price and saving (or "1/2 Price", "2 for $9"), a tag on the hallway card or the top bar says how many, and the Android app sends a notification. **Add to list** puts it on the shopping list; **×** says it isn't what you meant, and it won't come up for that again. Up to ten things at once.
+
+A product counts if most of your words are in its name (two thirds of them, and at least two), so "dip" finds "Dipped" and "choc" finds "Chocolate", but "Rokeby Farms Whole Milk" isn't "rokeby protein smoothies". Prices are for the Coles nearest the postcode under the list (3000, Melbourne's CBD, to start with).
+
+New specials start each Wednesday. Each thing is looked up then and again on Saturday morning, and the answer is shared by every device that asks, so a long watch list stays cheap. The Android app checks every few hours in the background, even when it's closed (Android decides exactly when; a phone that saves battery hard may check less), and tells you about each product once a week. It doesn't tell you about what you've already seen in the app.
+
+Coles has no public API, so the service looks up specials through [ReefAPI](https://reefapi.com/docs/coles), a paid service that reads Coles's website. The service sends ReefAPI only the words and the postcode, never who's asking. Its free 1,000 credits last a long time (a search costs 2): two things, checked twice a week, use about 8 credits a week. See Setting up neighbourhoods for the key.
 
 ### Voice
 
@@ -158,6 +168,8 @@ Neighbourhoods need a small service that keeps the shared flats: `neighbourhood/
 
 Invite links point at this repository's GitHub Pages address. If the app lives somewhere else, add a `PUBLIC_URL` variable with its address (ending in `/`). Copies of the app on a private address, like a home hub on `.local`, use that variable too, and share the bare code when it's not set.
 
+Coles specials need a ReefAPI key as well. Make a free account at [reefapi.com](https://reefapi.com/), copy the key from its dashboard, add it as a repository secret named `REEF_API_KEY`, and run **Neighbourhood service** again. Until then, Shopping says specials aren't switched on. The service never spends more than 60 searches a day, or 20 for one address.
+
 To try it on your own machine with no account: `cd neighbourhood && npm install && npm run dev`, then open the app with `?hood=http://localhost:8787` (remembered after that; `?hood=` forgets it).
 
 ## How it's built
@@ -168,6 +180,6 @@ To try it on your own machine with no account: `cd neighbourhood && npm install 
 - `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
 - `android`: the Android app, a Capacitor shell around the same build, with a small plugin (`LocalSpeechPlugin.java`) for on-device speech.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
-- `neighbourhood`: the neighbourhood service. `service.ts` handles requests against a small store, kept in D1 (`d1.ts`) when deployed and in memory (`memory.ts`) for the tests. Each flat's secret is kept only as a hash, and only names, bought things and levels are accepted. `src/data/neighbourhood.ts` is the app's side; `src/scene/Neighbours.tsx` places friends' flats in the city.
+- `neighbourhood`: the neighbourhood service. `service.ts` handles requests against a small store, kept in D1 (`d1.ts`) when deployed and in memory (`memory.ts`) for the tests. Each flat's secret is kept only as a hash, and only names, bought things and levels are accepted. `src/data/neighbourhood.ts` is the app's side; `src/scene/Neighbours.tsx` places friends' flats in the city. `specials.ts` looks up Coles specials through ReefAPI and keeps each answer until the next check, under a hash of the words and postcode; `src/data/specials.ts` decides which products are what you meant, and `public/runners/specials.js` is the Android app's background check (`src/notify.ts` keeps it told what to look for).
 - `src/sheets`: the panel each room opens.
 - `src/voice`: the voice panel, what each command does (`outcome.ts`), and listening (`recognize.ts`, with Moonshine in `asr.worker.ts`).
