@@ -97,3 +97,29 @@ describe("questions", () => {
     expect(p("can you remind me to call Mum tomorrow please")).toEqual({ kind: "task", title: "Call Mum", due: "2026-12-10" });
   });
 });
+
+describe("as speech-to-text writes it", () => {
+  it("reads times written out or spaced", () => {
+    const dentist = { kind: "event", title: "Dentist", date: "2026-12-11", start: "15:00" };
+    expect(p("Dentist on Friday at three p M..")).toEqual(dentist);
+    expect(p("Dentist on Friday at 3 p.m.")).toEqual(dentist);
+    expect(p("call at 4 p m")).toMatchObject({ kind: "event", start: "16:00" });
+    expect(p("lunch at one")).toMatchObject({ kind: "event", start: "13:00" });
+  });
+
+  it("joins words it split", () => {
+    expect(p("Remind me to call Mum to-morrow")).toEqual({ kind: "task", title: "Call Mum", due: "2026-12-10" });
+    expect(p("What's the U V")).toEqual({ kind: "ask", about: "uv" });
+  });
+
+  it("takes things off as well as ticking them off", () => {
+    expect(p("Take off the dentist,")).toEqual({ kind: "tick", what: "dentist" });
+    expect(p("take the milk off the list")).toEqual({ kind: "tick", what: "milk" });
+  });
+
+  it("leaves ordinary sentences alone", () => {
+    expect(p("take the washing off the line")).toEqual({ kind: "task", title: "Take the washing off the line" });
+    expect(p("meet at one of the cafes")).toEqual({ kind: "task", title: "Meet at one of the cafes" });
+    expect(p("go to the night market")).toEqual({ kind: "task", title: "Go to the night market" });
+  });
+});

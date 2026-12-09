@@ -37,15 +37,36 @@ const monthIndex = (w: string) => MONTHS.findIndex((m) => m.startsWith(w.slice(0
 const num = (w: string) => (/^\d+$/.test(w) ? Number(w) : NUM[w]);
 
 /** Lower case, words only, without the polite bits around a request. */
+const HOURS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const HOUR_RE = `(${HOURS.join("|")})`;
+
+/** Undo the ways speech-to-text writes things the rules below don't expect. */
+function asHeard(text: string): string {
+  return (
+    text
+      // "to-morrow", "to morrow", "to-day", "to-night"
+      .replace(/\bto(?:-| (?=morrow\b))(morrow|day|night)\b/g, "to$1")
+      // "3 p m", "3 p.m", "three p m" → "3pm"
+      .replace(new RegExp(`\\b(\\d{1,2}(?::\\d\\d)?|${HOUR_RE.slice(1, -1)}) ?([ap])\\.? ?m\\b`, "g"), "$1$2m")
+      // "three pm", "at three", "three o'clock" → digits
+      .replace(new RegExp(`\\b${HOUR_RE}(?=[ap]m\\b| o'clock\\b)`, "g"), (w) => String(HOURS.indexOf(w) + 1))
+      .replace(new RegExp(`\\bat ${HOUR_RE}\\b(?! (?:of|days?|weeks?|months?|hours?|minutes?)\\b)`, "g"), (_, w: string) => `at ${HOURS.indexOf(w) + 1}`)
+      // "u v", "u.v"
+      .replace(/\bu\.? ?v\b/g, "uv")
+  );
+}
+
 function tidy(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[’']/g, "'")
-    .replace(/[^a-z0-9:'/ ,.-]+/g, " ")
-    .replace(/[.!?]+(\s|$)/g, " ")
-    .replace(/\s*,\s*/g, ", ")
-    .replace(/\s+/g, " ")
-    .trim()
+  return asHeard(
+    text
+      .toLowerCase()
+      .replace(/[’']/g, "'")
+      .replace(/[^a-z0-9:'/ ,.-]+/g, " ")
+      .replace(/[.!?]+(\s|$)/g, " ")
+      .replace(/\s*,\s*/g, ", ")
+      .replace(/\s+/g, " ")
+      .replace(/^[ ,]+|[ ,]+$/g, ""),
+  )
     .replace(/^(?:(?:hey |ok |okay )?lifeboard,? )/, "")
     .replace(/^(?:please |can you |could you |would you |will you )+/, "")
     .replace(/ please$/, "")
@@ -212,6 +233,9 @@ export function parseCommand(said: string, now: Date): Command {
   m =
     text.match(/^(?:tick|check|cross|mark) off (?:the )?(.+)$/) ??
     text.match(/^(?:tick|check|cross) (?:the )?(.+?) off$/) ??
+    // "take off" is how "tick off" is often misheard, and a fair way to say it anyway
+    text.match(/^take off (?:the )?(.+)$/) ??
+    text.match(/^take (?:the )?(.+?) off(?: (?:the|my|our) (?:shopping )?list)?$/) ??
     text.match(/^mark (?:the )?(.+?) (?:as )?(?:done|finished|complete(?:d)?)$/) ??
     text.match(/^(?:i(?:'ve| have)? )?(?:done|did|finished|completed) (?:the )?(.+)$/) ??
     text.match(/^(?:the )?(.+?) is (?:done|finished|sorted)$/) ??

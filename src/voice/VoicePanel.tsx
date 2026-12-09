@@ -82,6 +82,8 @@ export function VoicePanel({ onClose, weather, now }: { onClose: () => void; wea
         else setError("Didn't hear anything. Try again, a little closer.");
       })
       .catch((e: unknown) => {
+        // the panel says something plain; the console keeps the detail for whoever's debugging
+        console.warn("Voice:", e);
         listening.current = null;
         setPhase("idle");
         setLevel(0);

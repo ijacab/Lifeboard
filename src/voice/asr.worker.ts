@@ -15,7 +15,9 @@ function load(base: string): Promise<Asr> {
   if (!asr) {
     env.allowRemoteModels = false;
     env.allowLocalModels = true;
-    env.localModelPath = base;
+    // a path, not a full URL: transformers.js only checks for local files (preprocessor_config.json
+    // among them) when given a path, and without that file there's no feature extractor
+    env.localModelPath = new URL(base).pathname;
     env.useBrowserCache = false;
     const wasm = env.backends.onnx.wasm;
     // the runtime comes from beside the model, not from a CDN
