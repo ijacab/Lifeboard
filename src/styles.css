@@ -970,6 +970,105 @@ a {
   color: var(--paper);
 }
 
+.due-group {
+  display: contents;
+}
+
+.repeat-panel {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.repeat-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 0 100%;
+}
+
+.repeat-option {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.repeat-option[aria-checked="true"] {
+  background: var(--plum);
+  color: var(--paper);
+}
+
+.repeat-option[aria-checked="true"] .muted {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.repeat-days {
+  display: flex;
+  gap: 4px;
+}
+
+.repeat-day {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.repeat-day[aria-pressed="true"] {
+  background: var(--sage);
+  color: #1f2f22;
+}
+
+.repeat-option:focus-visible,
+.repeat-day:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.repeat-done {
+  margin-left: auto;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip.repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.glance-repeat {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-left: 6px;
+  color: var(--card-soft);
+}
+
 .due-other {
   position: relative;
 }
@@ -2282,6 +2381,7 @@ kbd {
 .is-kiosk.is-dark .sheet input[type="date"],
 .is-kiosk.is-dark .sheet .time-field-inputs,
 .is-kiosk.is-dark .sheet .due-chip:not([aria-pressed="true"]),
+.is-kiosk.is-dark .sheet .repeat-panel,
 .is-kiosk.is-dark .sheet .tick {
   background: #1c1a2e;
   color: var(--ink);

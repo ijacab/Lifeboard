@@ -3,7 +3,7 @@ import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
 import { dayAhead, outlook, partLabel, uvWord } from "./data/outlook";
-import { SkyIcon } from "./sheets/icons";
+import { RepeatIcon, SkyIcon } from "./sheets/icons";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
 const LEAVE_MS = 900;
@@ -138,7 +138,15 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
                 <li key={t.id} className={gone ? "is-leaving" : undefined}>
                   <button type="button" className="glance-tick" role="checkbox" aria-checked={gone} onClick={() => tick(t.id)}>
                     <span className="tick-ring" aria-hidden="true" />
-                    <span className="glance-task-title">{t.title}</span>
+                    <span className="glance-task-title">
+                      {t.title}
+                      {t.repeat && (
+                        <span className="glance-repeat" title={t.repeat}>
+                          <RepeatIcon />
+                          <span className="sr-only">, repeats {t.repeat.toLowerCase()}</span>
+                        </span>
+                      )}
+                    </span>
                   </button>
                   {t.due && <span className={`glance-due ${t.tone}`}>{t.due}</span>}
                 </li>

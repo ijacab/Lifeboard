@@ -3,6 +3,7 @@ import type { AppState, Task } from "../data/types";
 import { dayKey, relativeDay } from "../data/dates";
 import { nextEvent, whenLabel } from "../data/calendarSource";
 import { toUnit } from "../data/weather";
+import { describeRepeat } from "../data/repeat";
 import type { Glance, GlanceTask } from "./types";
 
 /** How many tasks the glance panel lists before it says "+N more". */
@@ -25,6 +26,7 @@ export function rankTasks(tasks: Task[], now: Date): GlanceTask[] {
         title: t.title,
         due: t.due ? (r === 0 ? "Overdue" : relativeDay(t.due, now)) : undefined,
         tone: (["overdue", "today", "soon", "none"] as const)[r],
+        ...(t.repeat ? { repeat: describeRepeat(t.repeat, t.due) } : {}),
       };
     });
 }

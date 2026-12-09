@@ -1,12 +1,25 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { newId, useAppState, useDispatch } from "../data/store";
-import type { Task } from "../data/types";
-import { addDays, dayKey, relativeDay } from "../data/dates";
-import { CalendarIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import type { Repeat, Task } from "../data/types";
+import { addDays, dayKey, fromDayKey, relativeDay } from "../data/dates";
+import { describeRepeat, ordinal } from "../data/repeat";
+import { CalendarIcon, PencilIcon, PlusIcon, RepeatIcon, TrashIcon } from "./icons";
 import { useTaskActions } from "../useTaskActions";
 
 /** Quick due-date chips: Today, Tomorrow, or any day from the date picker. Tapping the chosen chip clears it. */
-function DuePicker({ value, onChange, today, idPrefix }: { value: string; onChange: (v: string) => void; today: Date; idPrefix: string }) {
+function DuePicker({
+  value,
+  onChange,
+  today,
+  idPrefix,
+  children,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  today: Date;
+  idPrefix: string;
+  children?: ReactNode;
+}) {
   const picker = useRef<HTMLInputElement>(null);
   const t = dayKey(today);
   const tm = dayKey(addDays(today, 1));
@@ -27,7 +40,8 @@ function DuePicker({ value, onChange, today, idPrefix }: { value: string; onChan
     }
   };
   return (
-    <div className="due-picker" role="group" aria-label="Due">
+    <div className="due-picker">
+      <span className="due-group" role="group" aria-label="Due">
       {chip(t, "Today")}
       {chip(tm, "Tomorrow")}
       <span className="due-other">
@@ -46,7 +60,105 @@ function DuePicker({ value, onChange, today, idPrefix }: { value: string; onChan
           onChange={(e) => onChange(e.target.value)}
         />
       </span>
+      </span>
+      {children}
     </div>
+  );
+}
+
+type Preset = "never" | "daily" | "weekdays" | "weekly" | "fortnightly" | "monthly";
+const PRESETS: { id: Preset; label: string }[] = [
+  { id: "never", label: "Doesn’t repeat" },
+  { id: "daily", label: "Every day" },
+  { id: "weekdays", label: "Weekdays" },
+  { id: "weekly", label: "Every week" },
+  { id: "fortnightly", label: "Every 2 weeks" },
+  { id: "monthly", label: "Every month" },
+];
+// Monday first, as the week is lived
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const DAY_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
+const DAY_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function presetOf(r: Repeat | undefined): Preset {
+  if (!r) return "never";
+  if (r.kind === "daily") return "daily";
+  if (r.kind === "monthly") return "monthly";
+  const days = r.days ?? [];
+  if (r.every >= 2) return "fortnightly";
+  return days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d)) ? "weekdays" : "weekly";
+}
+
+/**
+ * A "Repeat" chip beside the due chips. It opens a small panel: a handful of everyday rules, and
+ * for weekly ones the days of the week. `anchor` is the day the rule counts from (the due date, or
+ * today), so "Every week" starts on its weekday and "Every month" on its date.
+ */
+function RepeatPicker({ value, onChange, anchor }: { value: Repeat | undefined; onChange: (r: Repeat | undefined) => void; anchor: string }) {
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  const preset = presetOf(value);
+  const anchorDay = fromDayKey(anchor).getDay();
+  const days = value?.kind === "weekly" && value.days?.length ? value.days : [anchorDay];
+
+  const choose = (p: Preset) => {
+    const keep = presetOf(value) === "weekly" || presetOf(value) === "fortnightly" ? days : [anchorDay];
+    const next: Record<Preset, Repeat | undefined> = {
+      never: undefined,
+      daily: { kind: "daily", every: 1 },
+      weekdays: { kind: "weekly", every: 1, days: [1, 2, 3, 4, 5] },
+      weekly: { kind: "weekly", every: 1, days: keep.length === 5 && presetOf(value) === "weekdays" ? [anchorDay] : keep },
+      fortnightly: { kind: "weekly", every: 2, days: keep.length > 1 ? [anchorDay] : keep },
+      monthly: { kind: "monthly", every: 1 },
+    };
+    onChange(next[p]);
+    if (p === "never" || p === "daily" || p === "weekdays" || p === "monthly") setOpen(false);
+  };
+  const toggleDay = (d: number) => {
+    if (value?.kind !== "weekly") return;
+    const has = days.includes(d);
+    if (has && days.length === 1) return; // a weekly rule needs a day
+    onChange({ ...value, days: has ? days.filter((x) => x !== d) : [...days, d].sort() });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="due-chip repeat-chip"
+        aria-pressed={!!value}
+        aria-expanded={open}
+        aria-controls={panel}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <RepeatIcon />
+        {value ? describeRepeat(value, anchor) : "Repeat"}
+      </button>
+      {open && (
+        <div className="repeat-panel" id={panel}>
+          <div className="repeat-options" role="radiogroup" aria-label="Repeat">
+            {PRESETS.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} className="repeat-option" onClick={() => choose(p.id)}>
+                {p.label}
+                {p.id === "monthly" && <span className="muted"> on the {ordinal(fromDayKey(anchor).getDate())}</span>}
+              </button>
+            ))}
+          </div>
+          {(preset === "weekly" || preset === "fortnightly") && (
+            <div className="repeat-days" role="group" aria-label="On these days">
+              {WEEK.map((d) => (
+                <button key={d} type="button" className="repeat-day" aria-pressed={days.includes(d)} aria-label={DAY_NAME[d]} onClick={() => toggleDay(d)}>
+                  {DAY_LETTER[d]}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" className="btn small ghost repeat-done" onClick={() => setOpen(false)}>
+            Done
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -56,11 +168,12 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState(task.due ?? "");
+  const [repeat, setRepeat] = useState<Repeat | undefined>(task.repeat);
   const overdue = !task.done && task.due !== undefined && task.due < dayKey(today);
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    dispatch({ type: "task/edit", id: task.id, title, due: due || null });
+    dispatch({ type: "task/edit", id: task.id, title, due: due || null, repeat: repeat ?? null });
     setEditing(false);
   };
 
@@ -70,7 +183,9 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
         <form onSubmit={save} className="row-form">
           <input aria-label="Task" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setEditing(false))} />
           <div className="row-form-foot">
-            <DuePicker value={due} onChange={setDue} today={today} idPrefix={`edit-${task.id}`} />
+            <DuePicker value={due} onChange={setDue} today={today} idPrefix={`edit-${task.id}`}>
+              <RepeatPicker value={repeat} onChange={setRepeat} anchor={due || dayKey(today)} />
+            </DuePicker>
             <span className="push" />
             <button type="button" className="btn small ghost" onClick={() => setEditing(false)}>
               Cancel
@@ -99,7 +214,17 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
         <span className="task-text">
           <span className="task-title">{task.title}</span>
           {/* under "Today" the heading already says when */}
-          {task.due && !task.done && task.due !== dayKey(today) && <span className={`chip${overdue ? " warn" : ""}`}>{relativeDay(task.due, today)}</span>}
+          {!task.done && ((task.due && task.due !== dayKey(today)) || task.repeat) && (
+            <span className="task-meta">
+              {task.due && task.due !== dayKey(today) && <span className={`chip${overdue ? " warn" : ""}`}>{relativeDay(task.due, today)}</span>}
+              {task.repeat && (
+                <span className="chip repeat">
+                  <RepeatIcon size={12} />
+                  {describeRepeat(task.repeat, task.due)}
+                </span>
+              )}
+            </span>
+          )}
         </span>
       </label>
       <button
@@ -109,6 +234,7 @@ function TaskRow({ task, today, onCompleted }: { task: Task; today: Date; onComp
         onClick={() => {
           setTitle(task.title);
           setDue(task.due ?? "");
+          setRepeat(task.repeat);
           setEditing(true);
         }}
       >
@@ -142,6 +268,7 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
   const dispatch = useDispatch();
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
+  const [repeat, setRepeat] = useState<Repeat | undefined>();
   const today = dayKey(now);
 
   const open = tasks.filter((t) => !t.done);
@@ -155,9 +282,10 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    dispatch({ type: "task/add", title, due: due || undefined, now: Date.now(), id: newId() });
+    dispatch({ type: "task/add", title, due: due || undefined, repeat, now: Date.now(), id: newId() });
     setTitle("");
     setDue("");
+    setRepeat(undefined);
   };
 
   return (
@@ -173,7 +301,9 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
             Add
           </button>
         </div>
-        <DuePicker value={due} onChange={setDue} today={now} idPrefix="new-task" />
+        <DuePicker value={due} onChange={setDue} today={now} idPrefix="new-task">
+          <RepeatPicker value={repeat} onChange={setRepeat} anchor={due || today} />
+        </DuePicker>
       </form>
 
       {open.length === 0 && (

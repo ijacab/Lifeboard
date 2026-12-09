@@ -10,6 +10,8 @@ export interface GlanceTask {
   /** "Today", "Tomorrow", "Thu 12 Dec"…; missing when it has no date. */
   due?: string;
   tone: "overdue" | "today" | "soon" | "none";
+  /** "Every Monday", "Weekdays"…; missing when it doesn't repeat. */
+  repeat?: string;
 }
 
 export interface Glance {

@@ -39,3 +39,18 @@ describe("rankTasks", () => {
     expect(ranked.map((t) => t.id)).toEqual(["a", "b", "c"]);
   });
 });
+
+describe("rankTasks, repeating", () => {
+  it("says how a task repeats, and only when it does", () => {
+    const now = new Date(2026, 11, 9, 9);
+    const [bins, milk] = rankTasks(
+      [
+        { id: "b", title: "Bins", done: false, createdAt: 1, due: "2026-12-09", repeat: { kind: "weekly", every: 1, days: [3] } },
+        { id: "m", title: "Milk", done: false, createdAt: 2 },
+      ],
+      now,
+    );
+    expect(bins.repeat).toBe("Every Wednesday");
+    expect(milk.repeat).toBeUndefined();
+  });
+});
