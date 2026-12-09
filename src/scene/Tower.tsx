@@ -5,7 +5,7 @@ import { mix, shade } from "../data/color";
 import { Box, Decal, Face, useTint } from "../iso/primitives";
 import { iso, planeMatrix, type P3 } from "../iso/projection";
 import { Cushion, Cyl, FloorShadow, Frustum, Pillow, Plant, Table } from "./furniture";
-import { Bamboo, Planks, Texture } from "./detail";
+import { Bamboo, Planks, SnowCover, Texture } from "./detail";
 import { seeded } from "./seeded";
 import { CEIL, GD, GH, KITCHEN_X, LOFT_X, PAL, SLAB, TCEIL, TOWER, TY, TZ, UD, UZ, W, WALL } from "./geometry";
 
@@ -20,7 +20,8 @@ const STOREY = GH + SLAB;
 
 /** Sky arc in screen space: rises low on the left, tops out in the open sky left of the tower at midday, and sets behind the city before it reaches the building. */
 function arc(p: number): [number, number] {
-  return [-14 + p * 10.5, -5.2 - Math.sin(Math.PI * p) * 10.8];
+  const lift = Math.sin(Math.PI * p);
+  return [-14 + p * 10.5 + lift * 1.3, -5.2 - lift * 10.8];
 }
 
 const f2 = (v: number) => v.toFixed(2);
@@ -312,9 +313,17 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
   // clouds: heavier skies get more, flatter, greyer ones
   const heavy = HEAVY.includes(amb.sky);
   const cloudCount = { clear: 2, partly: 5, cloudy: 8, fog: 5, drizzle: 8, rain: 9, snow: 8, storm: 10 }[amb.sky];
-  const base = amb.sky === "storm" ? mix("#7A7F96", "#262A44", dark) : heavy ? mix("#F1F3F7", "#434A6E", dark * 1.05) : mix("#FFFFFF", "#434A6E", dark * 1.05);
+  const wet = amb.sky === "rain" || amb.sky === "drizzle";
+  const base =
+    amb.sky === "storm"
+      ? mix("#7A7F96", "#262A44", dark)
+      : wet
+        ? mix("#CDD1DB", "#3A4064", dark * 1.05)
+        : heavy
+          ? mix("#EEF0F5", "#434A6E", dark * 1.05)
+          : mix("#FFFFFF", "#434A6E", dark * 1.05);
   const cloudLit = warm ? mix(base, "#FFE0BC", 0.45) : base;
-  const cloudBelly = mix(base, warm ? "#B98AA6" : mix("#8E9AC2", "#1E2342", dark), heavy ? 0.3 : 0.24);
+  const cloudBelly = mix(base, warm ? "#B98AA6" : mix(wet ? "#7D86A6" : "#8E9AC2", "#1E2342", dark), wet ? 0.42 : heavy ? 0.3 : 0.24);
 
   // mountains: the far range hazed towards the sky, the near one darker; left faces catch the sun
   const sunLight = warm ? "#FFCB94" : "#FFF6E6";
@@ -384,7 +393,18 @@ export const Backdrop = memo(function Backdrop({ amb }: { amb: Ambience }) {
       <rect x={-60} y={H - 1.2} width={120} height={5} fill="url(#city-haze)" />
       <CityLayer p={MID_P} color={midColor} alt={mix(midColor, "#B9A99A", 0.16 * day)} side={shade(midColor, -sideK * 0.8)} lights={paint.lights * 0.9} pattern="city-lit-mid" glass="city-glass-s" beacons={MID.filter((m) => m.mast)} />
       <CityLayer p={NEAR_P} color={paint.cityNear} alt={mix(paint.cityNear, "#9C8F86", 0.22 * day)} side={shade(paint.cityNear, -sideK)} lights={paint.lights} pattern="city-lit-near" glass="city-glass" sheen beacons={NEAR.filter((m) => m.mast)} />
-      {amb.sky === "fog" && <rect x={-60} y={H - 6} width={120} height={70} fill={mix("#DCDDE6", "#4A5072", dark)} opacity={0.55} />}
+      {amb.sky === "fog" && (
+        <>
+          <defs>
+            <linearGradient id="fog-band" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={mix("#DCDDE6", "#4A5072", dark)} stopOpacity={0} />
+              <stop offset="0.12" stopColor={mix("#DCDDE6", "#4A5072", dark)} stopOpacity={0.55} />
+              <stop offset="1" stopColor={mix("#DCDDE6", "#4A5072", dark)} stopOpacity={0.6} />
+            </linearGradient>
+          </defs>
+          <rect x={-60} y={H - 10} width={120} height={74} fill="url(#fog-band)" />
+        </>
+      )}
     </g>
   );
 });
@@ -451,7 +471,7 @@ export function TowerBody({ amb }: { amb: Ambience }) {
           <stop offset="1" stopColor={paint.cityFar} stopOpacity={0.95} />
         </linearGradient>
       </defs>
-      <LowerTerrace />
+      <LowerTerrace snow={amb.sky === "snow"} />
     </g>
   );
 }
@@ -515,7 +535,7 @@ function LoungeChair({ at: [x, y, z] }: { at: P3 }) {
 }
 
 /** The terrace beside the living room, one storey down from the sky terrace. */
-function LowerTerrace() {
+function LowerTerrace({ snow }: { snow: boolean }) {
   const { x1 } = TOWER;
   const z = 0.02;
   return (
@@ -524,6 +544,7 @@ function LowerTerrace() {
       <Decal plane="z" at={[W, 0, z]} size={[x1 - W, GD]}>
         <DeckLines w={x1 - W} d={GD} />
       </Decal>
+      {snow && <SnowCover x0={W} x1={x1} y0={0} y1={GD} z={z + 0.004} seed={7} />}
       <Box at={[W + 0.3, 0.2, z]} size={[3.6, 0.7, 0.55]} color={PAL.concrete} />
       <Bamboo at={[W + 0.9, 0.55, z + 0.55]} h={2.6} seed={3} />
       <Bamboo at={[W + 2.5, 0.55, z + 0.55]} h={3.1} seed={5} />
@@ -595,9 +616,10 @@ export function RoofDeck({ amb }: { amb: Ambience }) {
     <g>
       <Face fill="#BDB8B1" points={[[W, y0, z], [x1, y0, z], [x1, -UD, z], [W, -UD, z]]} />
       <Texture plane="z" at={[W, y0, z + 0.003]} size={[x1 - W, -UD - y0]} pattern="gravel" opacity={0.4} />
+      {amb.sky === "snow" && <SnowCover x0={W} x1={x1} y0={y0} y1={-UD} z={z + 0.004} seed={5} />}
       {/* the lift's plant room: a louvred vent and a steel door */}
       <Box at={[room.x, room.y, z]} size={[room.w, room.d, room.h]} color={shade(conc, 0.02)} top={shade(conc, 0.14)} />
-      <Box at={[room.x - 0.05, room.y - 0.05, z + room.h]} size={[room.w + 0.1, room.d + 0.1, 0.08]} color={shade(conc, 0.08)} top={shade(conc, 0.16)} />
+      <Box at={[room.x - 0.05, room.y - 0.05, z + room.h]} size={[room.w + 0.1, room.d + 0.1, 0.08]} color={shade(conc, 0.08)} top={amb.sky === "snow" ? "#E9EDF2" : shade(conc, 0.16)} />
       <Decal plane="y" at={[11.95, front + 0.001, z + 1.4]} size={[1.05, 0.95]}>
         <g className="decal-shape">
           <rect width={1.05} height={0.95} fill={shade(conc, -0.25)} />
@@ -646,6 +668,7 @@ export function RoofDeck({ amb }: { amb: Ambience }) {
       {/* the deck, raised a little off the roof */}
       <Box at={[W + 0.2, -7.95, z]} size={[2.95, 2.8, 0.1]} color={shade(deck, -0.12)} top={deck} />
       <Planks x0={W + 0.2} x1={W + 3.15} y0={-7.95} y1={-5.15} z={dz + 0.001} color={deck} width={0.3} />
+      {amb.sky === "snow" && <SnowCover x0={W + 0.2} x1={W + 3.15} y0={-7.95} y1={-5.15} z={dz + 0.003} seed={9} amount={0.74} />}
       {lit && (
         <g className="soft" transform={planeMatrix("z", [W + 0.2, -7.95, dz + 0.004])}>
           <ellipse cx={1.9} cy={1.3} rx={2.4} ry={1.9} fill="url(#candle-glow)" opacity={0.7} />

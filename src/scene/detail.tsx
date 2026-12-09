@@ -1,5 +1,5 @@
 import { Decal, useLight, useTint } from "../iso/primitives";
-import { hull, iso, type P2, type P3 } from "../iso/projection";
+import { hull, iso, pts, type P2, type P3 } from "../iso/projection";
 import { shade } from "../data/color";
 import { PAL } from "./geometry";
 
@@ -10,6 +10,41 @@ export function rnd(seed: number): () => number {
     s = (s * 9301 + 49297) % 233280;
     return s / 233280;
   };
+}
+
+/**
+ * Snow lying on an open floor: a soft sheet with a ragged edge that stops short of the walls, and
+ * a few deeper drifts. Drawn over the floor and under whatever stands on it.
+ */
+export function SnowCover({ x0, x1, y0, y1, z, seed = 1, amount = 0.78 }: { x0: number; x1: number; y0: number; y1: number; z: number; seed?: number; amount?: number }) {
+  const tint = useTint();
+  const r = rnd(seed);
+  const ring: P3[] = [];
+  const side = (ax: number, ay: number, bx: number, by: number, nx: number, ny: number) => {
+    const n = Math.max(3, Math.round(Math.hypot(bx - ax, by - ay) / 0.3));
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      const j = 0.06 + r() * 0.16;
+      ring.push([ax + (bx - ax) * t + nx * j, ay + (by - ay) * t + ny * j, z]);
+    }
+  };
+  side(x0, y0, x1, y0, 0, 1);
+  side(x1, y0, x1, y1, -1, 0);
+  side(x1, y1, x0, y1, 0, -1);
+  side(x0, y1, x0, y0, 1, 0);
+  const drifts = Array.from({ length: Math.max(2, Math.round(((x1 - x0) * (y1 - y0)) / 3)) }, () => {
+    const [cx, cy] = iso([x0 + 0.3 + r() * (x1 - x0 - 0.6), y0 + 0.3 + r() * (y1 - y0 - 0.6), z]);
+    return { cx, cy, rx: 0.25 + r() * 0.35 };
+  });
+  const snow = tint("#F4F6FA");
+  return (
+    <g className="soft">
+      <polygon points={pts(...ring)} fill={snow} opacity={amount} />
+      {drifts.map((d, i) => (
+        <ellipse key={i} cx={d.cx} cy={d.cy} rx={d.rx} ry={d.rx * 0.5} fill={snow} opacity={0.6} />
+      ))}
+    </g>
+  );
 }
 
 /** Wood grain: gentle wavy lines along a board's length, in decal units. */

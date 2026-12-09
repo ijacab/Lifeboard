@@ -2,7 +2,7 @@ import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
 import { Cyl, FloorShadow, Plant } from "../furniture";
-import { Bamboo, Texture } from "../detail";
+import { Bamboo, SnowCover, Texture } from "../detail";
 import { CEIL, LOFT_X, PAL, ROOMS, UD, UZ } from "../geometry";
 import { RoomLight } from "../light";
 import { Andon } from "../lamps";
@@ -234,6 +234,7 @@ export function Balcony({ amb, env, lit, glance, cat }: RoomProps) {
         {/* grey porcelain pavers */}
         <Face fill={wet ? "#8F949A" : "#B5B2AD"} points={[[0, Y0, UZ], [X1, Y0, UZ], [X1, 0, UZ], [0, 0, UZ]]} />
         <Texture plane="z" at={[0, Y0, UZ + 0.003]} size={[X1, UD]} pattern="pavers" />
+        {amb.sky === "snow" && <SnowCover x0={0} x1={X1} y0={Y0} y1={0} z={UZ + 0.004} seed={3} />}
         <GlassRail from={[-0.25, Y0 + 0.2, UZ]} len={UD - 0.2} axis="y" />
         <Thermometer level={glance.tempLevel} temp={glance.temp} />
         <AirCon />

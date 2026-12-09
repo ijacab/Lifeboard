@@ -2,7 +2,7 @@ import { Box, Face, useLight } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { hull, iso, type P2, type P3 } from "../../iso/projection";
 import { Cushion, FloorShadow, Plant, ringPts } from "../furniture";
-import { Bamboo, Texture, rnd } from "../detail";
+import { Bamboo, SnowCover, Texture, rnd } from "../detail";
 import { LEDGE_X, PAL, TOWER, UD, UZ, W } from "../geometry";
 import { RoomLight } from "../light";
 import { StoneLantern } from "../lamps";
@@ -82,13 +82,14 @@ function GravelGarden() {
   );
 }
 
-export function Nook({ env, lit, cat }: Omit<RoomProps, "glance">) {
+export function Nook({ amb, env, lit, cat }: Omit<RoomProps, "glance">) {
   const x0 = W + 0.05;
   return (
     <RoomLight env={env} center={[12, -2.5, UZ + 1]}>
       <g className="room" data-room="nook">
         <Face fill={shade(PAL.concrete, 0.08)} points={[[x0, -UD, UZ + 0.01], [TOWER.x1, -UD, UZ + 0.01], [TOWER.x1, 0, UZ + 0.01], [x0, 0, UZ + 0.01]]} />
         <Texture plane="z" at={[x0, -UD, UZ + 0.012]} size={[TOWER.x1 - x0, UD]} pattern="pavers" />
+        {amb.sky === "snow" && <SnowCover x0={x0} x1={TOWER.x1} y0={-UD + 0.55} y1={0} z={UZ + 0.014} seed={11} />}
         <Box at={[x0, -UD, UZ]} size={[TOWER.x1 - x0 - 0.1, 0.55, 0.55]} color={PAL.concrete} />
         <Bamboo at={[12.2, -UD + 0.28, UZ + 0.55]} h={2.6} seed={11} />
         <Bamboo at={[13.6, -UD + 0.28, UZ + 0.55]} h={2.2} seed={13} n={4} />
