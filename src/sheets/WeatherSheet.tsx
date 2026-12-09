@@ -6,7 +6,7 @@ import { formatTime, hhmmOf, relativeDay } from "../data/dates";
 import { SKY_WORDS, compass, searchPlaces, toUnit, type Weather } from "../data/weather";
 import { SkyIcon } from "./icons";
 
-function PlacePicker({ current }: { current?: Place }) {
+function PlacePicker({ current, located }: { current?: Place; located: boolean }) {
   const dispatch = useDispatch();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
@@ -30,7 +30,7 @@ function PlacePicker({ current }: { current?: Place }) {
   return (
     <section className="group">
       <h3>Place</h3>
-      <p className="muted">{current ? `Showing ${current.name}${current.detail ? `, ${current.detail}` : ""}.` : "Following your location."}</p>
+      <p className="muted">{current ? `Showing ${current.name}${current.detail ? `, ${current.detail}` : ""}.` : located ? "Following your location." : "No town chosen yet."}</p>
       <form className="add-form" onSubmit={search}>
         <label className="sr-only" htmlFor="place-q">
           Town or city
@@ -161,7 +161,7 @@ export function WeatherSheet({ status, now }: { status: WeatherStatus; now: Date
       {status.kind === "error" && <p className="notice">Couldn’t reach the weather service ({status.message}).{w ? " Showing the last forecast." : ""}</p>}
       {status.kind === "ready" && status.stale && <p className="muted small">Updating…</p>}
       {w && <Forecast w={w} now={now} />}
-      <PlacePicker current={settings.place} />
+      <PlacePicker current={settings.place} located={status.kind !== "no-place"} />
       <p className="muted small">
         Weather from <a href="https://open-meteo.com/">Open-Meteo</a>.
       </p>

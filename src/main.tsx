@@ -1,16 +1,29 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/shantell-sans";
-import "@fontsource/atkinson-hyperlegible-next/400.css";
-import "@fontsource/atkinson-hyperlegible-next/700.css";
+import "@fontsource-variable/figtree";
+import "@fontsource/kalam/400.css";
+import "@fontsource/kalam/700.css";
 import "./styles.css";
 import { App } from "./App";
 import { StoreProvider } from "./data/store";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
-  </StrictMode>,
+/**
+ * Fonts load only when something uses them, so the scene's lettering would first appear in a
+ * fallback face and then jump. Ask for them up front and wait a moment for them (never long:
+ * the hallway display must come up even offline).
+ */
+function fontsReady(): Promise<unknown> {
+  if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
+  const faces = ['400 16px "Figtree Variable"', '700 16px "Figtree Variable"', "400 16px Kalam", "700 16px Kalam"];
+  return Promise.race([Promise.all(faces.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1200))]);
+}
+
+fontsReady().finally(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <StoreProvider>
+        <App />
+      </StoreProvider>
+    </StrictMode>,
+  ),
 );

@@ -1,3 +1,4 @@
+import { SceneText } from "../text";
 import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { hull, iso, type P2, type P3 } from "../../iso/projection";
@@ -26,7 +27,7 @@ const WET = ["drizzle", "rain", "storm", "snow"];
 /** An outdoor thermometer on the terrace wall. Its mercury follows the real temperature. */
 function Thermometer({ level, temp }: { level: number; temp?: string }) {
   const tint = useTint();
-  const top = 0.2;
+  const top = 0.42;
   const bottom = 1.55;
   const fill = bottom - (bottom - top) * level;
   return (
@@ -35,16 +36,16 @@ function Thermometer({ level, temp }: { level: number; temp?: string }) {
     <Decal plane="y" at={[THERMO_X, -UD + 0.071, UZ + 3.05]} size={[0.5, 1.9]}>
       <rect width={0.5} height={1.85} rx={0.04} fill={tint("#F4F1EA")} />
       <rect className="decal-shape" x={0.03} y={0.03} width={0.44} height={1.79} rx={0.03} fill="none" stroke={tint("#D8D2C6")} strokeWidth={0.015} />
-      {[0.35, 0.6, 0.85, 1.1, 1.35].map((y) => (
+      {[0.55, 0.77, 0.99, 1.21, 1.43].map((y) => (
         <line key={y} x1={0.08} y1={y} x2={0.16} y2={y} stroke={tint(PAL.charcoal)} strokeWidth={0.018} />
       ))}
       <rect x={0.22} y={top} width={0.07} height={bottom - top} rx={0.035} fill={tint("#E3E0DA")} />
       <rect className="mercury" x={0.22} y={fill} width={0.07} height={bottom - fill + 0.05} fill={tint(PAL.terracotta)} />
       <circle cx={0.255} cy={1.62} r={0.09} fill={tint(PAL.terracotta)} />
       {temp && (
-        <text className="chalk" x={0.25} y={-0.1} fontSize={0.22} textAnchor="middle" fill={tint("#F4F1EA")}>
+        <SceneText x={0.255} y={0.31} size={0.17} weight={750} tracking={-0.02} anchor="middle" fill={tint(PAL.charcoal)}>
           {temp}
-        </text>
+        </SceneText>
       )}
     </Decal>
     </g>

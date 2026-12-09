@@ -13,8 +13,9 @@
   --ink: #2e2230;
   --ink-soft: #6b5d6a;
   --focus: #e08a2c;
-  --hand: "Shantell Sans Variable", "Comic Sans MS", cursive;
-  --body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  /* one calm sans for everything you read in the interface; handwriting only for what's written by hand in the scene */
+  --ui: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --hand: "Kalam", "Segoe Print", cursive;
   color-scheme: light;
 }
 
@@ -31,10 +32,15 @@ body,
 }
 
 body {
-  font-family: var(--body);
+  font-family: var(--ui);
+  font-size: 15px;
+  line-height: 1.45;
   color: var(--ink);
   background: var(--indigo);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
 }
 
 .sr-only {
@@ -114,10 +120,6 @@ body {
 .scene .backdrop,
 .scene .window {
   pointer-events: none;
-}
-
-.chalk {
-  font-family: var(--hand);
 }
 
 /* glare right around a lit bulb, as a camera sees it */
@@ -396,14 +398,24 @@ body {
 }
 
 .brand {
-  font-family: var(--hand);
-  font-weight: 700;
-  font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 750;
+  font-size: 1.08rem;
+  letter-spacing: -0.015em;
   color: var(--plum);
+}
+
+.brand .mark {
+  width: 19px;
+  height: 19px;
+  flex: none;
 }
 
 .stamp {
   color: var(--ink-soft);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -446,7 +458,7 @@ body {
   background: none;
   box-shadow: none;
   padding: 0;
-  font-family: var(--body);
+  font-family: var(--ui);
   font-size: 0.75em;
   opacity: 0.6;
   margin-right: 2px;
@@ -489,17 +501,20 @@ body {
 }
 
 .sheet-head h2 {
-  margin: 0;
-  font-family: var(--hand);
-  font-size: 1.75rem;
+  margin: 2px 0 0;
+  font-size: 1.65rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   color: var(--plum);
   outline: none;
 }
 
 .kicker {
   margin: 0;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
@@ -589,7 +604,6 @@ h3 {
 
 .empty {
   color: var(--ink-soft);
-  font-family: var(--hand);
   margin: 18px 0;
 }
 
@@ -636,7 +650,7 @@ input:focus-visible {
   background: var(--plum);
   color: var(--paper);
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .btn:hover {
@@ -831,8 +845,9 @@ a {
 
 .month-head h3 {
   margin: 0;
-  font-family: var(--hand);
-  font-size: 1.1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .month-grid {
@@ -947,9 +962,9 @@ a {
 }
 
 .big-temp {
-  font-family: var(--hand);
   font-size: 3rem;
-  font-weight: 700;
+  font-weight: 650;
+  letter-spacing: -0.03em;
   line-height: 1;
   color: var(--plum);
 }

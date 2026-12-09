@@ -1,3 +1,4 @@
+import { SevenSeg, sevenSegWidth } from "../text";
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
@@ -143,9 +144,7 @@ function BedsideClock({ h, m, at: [x, y, z] }: { h: number; m: number; at: reado
       <Box at={[x, y, z]} size={[0.36, 0.16, 0.2]} color="#E9E4DC" />
       <Decal plane="y" at={[x + 0.03, y + 0.161, z + 0.17]} size={[0.3, 0.14]}>
         <rect width={0.3} height={0.14} rx={0.02} fill={tint("#2B2A31")} />
-        <text x={0.15} y={0.105} fontSize={0.1} textAnchor="middle" fill="#F6C97E" fontFamily="var(--mono, monospace)">
-          {t}
-        </text>
+        <SevenSeg text={t} x={0.15 - (sevenSegWidth(t) * 0.075) / 2} y={0.032} h={0.075} on="#F6C97E" off={tint("#3A3840")} />
       </Decal>
     </g>
   );

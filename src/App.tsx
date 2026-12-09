@@ -21,7 +21,8 @@ import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from ".
 
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
-const KICKER: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Home", bedroom: "Night" };
+/** Each sheet is titled by what it holds; the room it opens from is its kicker. */
+const SHEET_TITLE: Record<SheetRoom, string> = { study: "To do", kitchen: "Calendar", attic: "Weather", hearth: "Settings", bedroom: "Hallway display" };
 
 function roomFromHash(): SheetRoom | null {
   const h = window.location.hash.slice(1) as SheetRoom;
@@ -159,7 +160,16 @@ export function App() {
       {kiosk && !open && <Glance time={time} facts={glance} sky={SKY_WORDS[amb.sky]} />}
 
       <header className="topbar">
-        <p className="brand">Lifeboard</p>
+        <p className="brand">
+          <svg className="mark" viewBox="0 0 20 20" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="17" height="17" rx="5" fill="currentColor" />
+            <rect x="5.5" y="5.5" width="3.6" height="3.6" rx="1" fill="#FFC86B" />
+            <rect x="10.9" y="5.5" width="3.6" height="3.6" rx="1" fill="#FBF7EF" opacity="0.35" />
+            <rect x="5.5" y="10.9" width="3.6" height="3.6" rx="1" fill="#FBF7EF" opacity="0.35" />
+            <rect x="10.9" y="10.9" width="3.6" height="3.6" rx="1" fill="#FFC86B" />
+          </svg>
+          Lifeboard
+        </p>
         <p className="stamp">
           <time dateTime={amb.now.toISOString()}>{time}</time>
           {glance.temp && (
@@ -180,7 +190,7 @@ export function App() {
       </nav>
 
       {open && (
-        <Sheet title={ROOM_LABEL[open]} kicker={KICKER[open]} onClose={close}>
+        <Sheet title={SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
           {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} />}
           {open === "kitchen" && <CalendarSheet now={amb.now} />}
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} />}

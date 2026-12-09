@@ -7,13 +7,13 @@ export function NightSheet() {
   return (
     <>
       <section className="group">
-        <h3>Hallway display</h3>
+        <h3>This screen</h3>
         <p className="muted small">
           For a screen you mostly glance at: big time, plans and weather; the buttons fade when nobody touches it; the picture moves a few pixels now and then so nothing burns in; and it dims during quiet hours.
         </p>
         <ul className="switches">
           <li>
-            <span>Hallway display</span>
+            <span>Use as a hallway display</span>
             <button
               type="button"
               role="switch"
@@ -21,7 +21,7 @@ export function NightSheet() {
               className="switch"
               onClick={() => dispatch({ type: "settings/set", patch: { kiosk: !settings.kiosk } })}
             >
-              <span className="sr-only">Hallway display</span>
+              <span className="sr-only">Use as a hallway display</span>
             </button>
           </li>
         </ul>

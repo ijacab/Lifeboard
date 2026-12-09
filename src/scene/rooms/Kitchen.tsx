@@ -1,3 +1,4 @@
+import { SceneText, wrapText } from "../text";
 import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { iso, type P3 } from "../../iso/projection";
@@ -93,7 +94,8 @@ function Utensils({ at: [x, y, z] }: { at: P3 }) {
 
 function LetterBoard({ next }: { next?: { when: string; title: string } }) {
   const tint = useTint();
-  const title = next ? (next.title.length > 14 ? next.title.slice(0, 13) + "…" : next.title) : "";
+  const lines = next ? wrapText(next.title, 15, 2) : [];
+  const ink = tint("#F4F1EA");
   return (
     <Decal plane="y" at={[0.25, 0.02, 3.55]} size={[1.85, 1.05]}>
       <rect x={-0.02} y={0.02} width={1.99} height={1.17} rx={0.04} fill="#1E1428" opacity={0.14} className="decal-shape" />
@@ -105,22 +107,28 @@ function LetterBoard({ next }: { next?: { when: string; title: string } }) {
           <line key={y} x1={0} y1={y} x2={1.85} y2={y} />
         ))}
       </g>
-      <g className="chalk letters" fill={tint("#F4F1EA")}>
-        {next ? (
-          <>
-            <text x={0.13} y={0.36} fontSize={0.2} opacity={0.75}>
-              {next.when}
-            </text>
-            <text x={0.13} y={0.72} fontSize={0.22}>
-              {title}
-            </text>
-          </>
-        ) : (
-          <text x={0.13} y={0.6} fontSize={0.19}>
+      {/* white plastic letters pressed into the felt's grooves */}
+      {next ? (
+        <>
+          <SceneText x={0.925} y={0.27} size={0.11} weight={700} tracking={0.14} anchor="middle" fill={ink} opacity={0.7}>
+            {next.when.toUpperCase()}
+          </SceneText>
+          {lines.map((l, i) => (
+            <SceneText key={i} x={0.925} y={(lines.length === 1 ? 0.64 : 0.55) + i * 0.27} size={0.19} weight={650} anchor="middle" fill={ink}>
+              {l}
+            </SceneText>
+          ))}
+        </>
+      ) : (
+        <>
+          <SceneText x={0.925} y={0.5} size={0.18} weight={650} anchor="middle" fill={ink}>
             Nothing planned
-          </text>
-        )}
-      </g>
+          </SceneText>
+          <SceneText x={0.925} y={0.75} size={0.1} weight={600} tracking={0.14} anchor="middle" fill={ink} opacity={0.6}>
+            ENJOY THE QUIET
+          </SceneText>
+        </>
+      )}
     </Decal>
   );
 }
@@ -132,15 +140,15 @@ function FridgeCalendar({ month, day, weekday }: { month: string; day: string; w
     <Decal plane="y" at={[3.78, 0.86, 3.0]} size={[0.78, 1.0]}>
       <rect width={0.78} height={1.0} fill={tint("#FBF8F2")} />
       <rect width={0.78} height={0.24} fill={tint(PAL.terracotta)} />
-      <text className="chalk" x={0.39} y={0.18} fontSize={0.15} textAnchor="middle" fill={tint("#FFFFFF")}>
+      <SceneText x={0.39} y={0.165} size={0.12} weight={750} tracking={0.16} anchor="middle" fill={tint("#FFFFFF")}>
         {month}
-      </text>
-      <text className="chalk" x={0.39} y={0.74} fontSize={0.44} fontWeight={600} textAnchor="middle" fill={tint(PAL.charcoal)}>
+      </SceneText>
+      <SceneText x={0.39} y={0.69} size={0.42} weight={700} tracking={-0.03} anchor="middle" fill={tint(PAL.charcoal)}>
         {day}
-      </text>
-      <text className="chalk" x={0.39} y={0.92} fontSize={0.11} textAnchor="middle" fill={tint(PAL.charcoal)} opacity={0.7}>
+      </SceneText>
+      <SceneText x={0.39} y={0.88} size={0.095} weight={600} anchor="middle" fill={tint(PAL.charcoal)} opacity={0.65}>
         {weekday}
-      </text>
+      </SceneText>
       <circle cx={0.39} cy={-0.03} r={0.05} fill={tint(PAL.indigo2)} />
     </Decal>
   );

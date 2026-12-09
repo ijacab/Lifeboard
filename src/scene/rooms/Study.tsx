@@ -1,3 +1,4 @@
+import { SceneText } from "../text";
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
 import { shade } from "../../data/color";
@@ -51,20 +52,20 @@ function Pinboard({ open }: { open: number }) {
       })}
       <rect x={1.55} y={0.3} width={0.7} height={0.84} fill={tint("#FBF7EF")} transform="rotate(3 1.9 0.72)" />
       <circle cx={1.9} cy={0.36} r={0.035} fill={tint(PAL.indigo2)} />
-      <g className="chalk" fill={tint(PAL.charcoal)} textAnchor="middle">
+      <g transform="rotate(3 1.9 0.72)">
         {open > 0 ? (
           <>
-            <text x={1.9} y={0.84} fontSize={0.4} fontWeight={600}>
+            <SceneText x={1.9} y={0.86} size={0.42} font="hand" weight={700} anchor="middle" fill={tint(PAL.charcoal)}>
               {open}
-            </text>
-            <text x={1.9} y={1.03} fontSize={0.12}>
+            </SceneText>
+            <SceneText x={1.9} y={1.03} size={0.13} font="hand" anchor="middle" fill={tint(PAL.charcoal)}>
               to do
-            </text>
+            </SceneText>
           </>
         ) : (
-          <text x={1.9} y={0.8} fontSize={0.14}>
+          <SceneText x={1.9} y={0.8} size={0.15} font="hand" weight={700} anchor="middle" fill={tint(PAL.charcoal)}>
             all done!
-          </text>
+          </SceneText>
         )}
       </g>
     </Decal>
@@ -146,10 +147,11 @@ function BackWall() {
         <g className="decal-shape" fill={tint(PAL.charcoal)}>
           <path d={`M0,${vOf(x0)} L${w},${vOf(x1)} L${w},${vOf(x1) + 0.06} L0,${vOf(x0) + 0.06} Z`} />
           <rect x={0} y={top - z0 - 0.06} width={w} height={0.06} />
-          <rect x={0} y={vOf(x0)} width={0.06} height={top - z0 - vOf(x0)} />
-          <rect x={w - 0.06} y={vOf(x1)} width={0.06} height={top - z0 - vOf(x1)} />
+          {/* posts start inside the sloping head, so none pokes out above it */}
+          <rect x={0} y={vOf(x0) + 0.03} width={0.06} height={top - z0 - vOf(x0) - 0.03} />
+          <rect x={w - 0.06} y={vOf(x1 - 0.06) + 0.03} width={0.06} height={top - z0 - vOf(x1 - 0.06) - 0.03} />
           {mullions.map((x) => (
-            <rect key={x} x={x - x0 - 0.025} y={vOf(x)} width={0.05} height={top - z0 - vOf(x)} />
+            <rect key={x} x={x - x0 - 0.025} y={vOf(x - 0.025) + 0.03} width={0.05} height={top - z0 - vOf(x - 0.025) - 0.03} />
           ))}
         </g>
       </Decal>

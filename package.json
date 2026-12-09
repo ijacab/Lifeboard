@@ -11,8 +11,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "@fontsource-variable/shantell-sans": "^5.3.1",
-    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/kalam": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
