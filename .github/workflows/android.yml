@@ -64,6 +64,8 @@ jobs:
           export LIFEBOARD_VERSION_CODE=$(( ($(date -u +%s) - 1577836800) / 60 ))
           export LIFEBOARD_VERSION_NAME=$(date -u +%Y.%m.%d.%H%M)
           echo "$LIFEBOARD_VERSION_NAME" > ../lifeboard-version.txt
+          # the app's own code this APK carries, so the website offers it only to apps it would update
+          node ../scripts/native-hash.mjs > ../lifeboard-native.txt
           ./gradlew assembleRelease --no-daemon --stacktrace
       - name: Check the signature
         run: |
@@ -81,4 +83,5 @@ jobs:
             lifeboard.apk
             lifeboard-version.txt
             lifeboard-cert.txt
+            lifeboard-native.txt
           if-no-files-found: error

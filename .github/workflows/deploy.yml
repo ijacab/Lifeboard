@@ -40,8 +40,6 @@ jobs:
           VITE_NEIGHBOURHOOD_URL: ${{ vars.NEIGHBOURHOOD_URL }}
           # where an invite link opens: this repository's GitHub Pages site, unless PUBLIC_URL says otherwise
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
-      # the list of the site's files and their hashes, which the Android app updates itself from
-      - run: node scripts/web-release.mjs dist
       - name: Fetch the Android app
         id: apk
         continue-on-error: true
@@ -57,8 +55,12 @@ jobs:
           size=$(stat -c %s dist/download/lifeboard.apk)
           version=$(cat apk/lifeboard-version.txt 2>/dev/null || echo "")
           cert=$(cat apk/lifeboard-cert.txt 2>/dev/null || echo "")
-          printf '{"version":"%s","bytes":%s,"built":"%s","cert":"%s"}\n' "$version" "$size" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$cert" > dist/download/apk.json
+          native=$(cat apk/lifeboard-native.txt 2>/dev/null || echo "")
+          printf '{"version":"%s","bytes":%s,"built":"%s","cert":"%s","nativeHash":"%s"}\n' "$version" "$size" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$cert" "$native" > dist/download/apk.json
           cat dist/download/apk.json
+      # the list of the site's files and their hashes, which the Android app updates itself from, and
+      # which app is on the site beside it (none, if it didn't build this time)
+      - run: node scripts/web-release.mjs dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

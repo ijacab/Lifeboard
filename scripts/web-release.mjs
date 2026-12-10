@@ -6,7 +6,7 @@
  *   node scripts/web-release.mjs [dist]
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { nativeHash, webVersion } from "./native-hash.mjs";
 
@@ -24,7 +24,19 @@ export function release(dist) {
     }
   };
   walk(dist);
-  return { version: webVersion(), nativeHash: nativeHash(), built: new Date().toISOString(), files };
+  return { version: webVersion(), nativeHash: nativeHash(), built: new Date().toISOString(), apk: publishedApk(dist), files };
+}
+
+/** The APK on the site beside this build (download/apk.json, written by deploy.yml), or null if there isn't one. */
+function publishedApk(dist) {
+  const file = join(dist, "download", "apk.json");
+  if (!existsSync(file) || !existsSync(join(dist, "download", "lifeboard.apk"))) return null;
+  try {
+    const a = JSON.parse(readFileSync(file, "utf8"));
+    return a.nativeHash ? { version: a.version ?? "", nativeHash: a.nativeHash } : null;
+  } catch {
+    return null;
+  }
 }
 
 if (process.argv[1]?.endsWith("web-release.mjs")) {

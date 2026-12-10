@@ -10,6 +10,7 @@ import { release } from "../scripts/web-release.mjs";
 const web = (over: Partial<WebRelease> = {}): WebRelease => ({
   version: "bbb",
   nativeHash: "n1",
+  apk: { version: "2026.12.10.0100", nativeHash: over.nativeHash ?? "n1" },
   files: [{ file_name: "index.html", file_hash: "00" }],
   ...over,
 });
@@ -25,6 +26,12 @@ describe("decideUpdate", () => {
     expect(decideUpdate(web({ nativeHash: "n2" }), { webVersion: "aaa", nativeHash: "n1" })).toEqual({ kind: "app" });
     // even if the website part is already current
     expect(decideUpdate(web({ version: "aaa", nativeHash: "n2" }), { webVersion: "aaa", nativeHash: "n1" })).toEqual({ kind: "app" });
+  });
+  it("only asks for the new app once it's on the site, and meanwhile takes nothing", () => {
+    // the app didn't build this time: the APK there is the last one
+    expect(decideUpdate(web({ nativeHash: "n2", apk: { version: "old", nativeHash: "n1" } }), { webVersion: "aaa", nativeHash: "n1" })).toEqual({ kind: "none" });
+    expect(decideUpdate(web({ nativeHash: "n2", apk: null }), { webVersion: "aaa", nativeHash: "n1" })).toEqual({ kind: "none" });
+    expect(decideUpdate(web({ nativeHash: "n2", apk: undefined }), { webVersion: "aaa", nativeHash: "n1" })).toEqual({ kind: "none" });
   });
   it("doesn't guess when the app doesn't know its own code", () => {
     expect(decideUpdate(web({ nativeHash: "n2" }), { webVersion: "aaa", nativeHash: undefined })).toEqual({ kind: "web", version: "bbb" });
@@ -86,8 +93,13 @@ describe("web release", () => {
     writeFileSync(join(dist, "models", "speech.bin"), "model");
     writeFileSync(join(dist, "sw.js"), "sw");
     writeFileSync(join(dist, "workbox-123.js"), "wb");
-    const r = release(dist);
+    let r = release(dist);
     expect(r.files.map((f) => f.file_name)).toEqual(["assets/app.js", "index.html"]);
+    expect(r.apk).toBeNull();
+    // with the APK beside it, which app code it carries
+    writeFileSync(join(dist, "download", "apk.json"), JSON.stringify({ version: "2026.12.10.0100", nativeHash: "abc123" }));
+    r = release(dist);
+    expect(r.apk).toEqual({ version: "2026.12.10.0100", nativeHash: "abc123" });
     expect(r.files[0].file_hash).toBe("16cedf80ade01c62bdd1ae931d0492330c0b62bf294c08c095ce2fab21a9298d");
   });
 });
