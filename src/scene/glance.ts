@@ -41,7 +41,8 @@ export function rankTasks(tasks: Task[], now: Date): GlanceTask[] {
 }
 
 /** Facts for the scene's props: the wall calendar, chalkboard, corkboard, thermometer and clock. */
-export function buildGlance(state: AppState, amb: Ambience, flat?: Owned): Glance {
+/** `korean`: whether to give today's word (it's the admin's alone). */
+export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean = true): Glance {
   const now = amb.now;
   const today = dayKey(now);
   const { clock, unit } = state.settings;
@@ -72,7 +73,9 @@ export function buildGlance(state: AppState, amb: Ambience, flat?: Owned): Glanc
       const left = state.shopping.filter((i) => !i.got).sort((a, b) => a.addedAt - b.addedAt);
       return { count: left.length, names: left.map((i) => i.name) };
     })(),
-    korean: (() => {
+    korean: !korean
+      ? null
+      : (() => {
       const w = wordOfDay(now, state.korean.marks, state.korean.start);
       return { ko: w.ko, rom: w.rom, en: w.en };
     })(),
@@ -98,6 +101,6 @@ export function publicGlance(owned: Owned, viewer: Glance): Glance {
     tempLevel: viewer.tempLevel,
     clock: viewer.clock,
     shopping: { count: 0, names: [] },
-    korean: { ko: "집", rom: "jip", en: "home" },
+    korean: viewer.korean && { ko: "집", rom: "jip", en: "home" },
   };
 }

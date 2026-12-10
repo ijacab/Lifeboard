@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { handle, LIMITS } from "../neighbourhood/src/service";
 import { MemoryStore } from "../neighbourhood/src/memory";
+import { b64, random } from "../neighbourhood/src/seal";
 import { checkSlot, cleanTerm, REEF_SEARCH, specialsIn } from "../neighbourhood/src/specials";
 
 // a real answer from ReefAPI's Coles search for "milk", trimmed of fields this doesn't read
@@ -106,16 +107,39 @@ describe("GET /specials", () => {
     return answer();
   }) as unknown as typeof fetch;
 
-  const get = async (query: string, deps: { reefKey?: string } = { reefKey: "k-123" }, ip = "1.2.3.4") => {
-    const res = await handle(new Request(`https://hood.test/specials?${query}`, { headers: { "cf-connecting-ip": ip } }), store, now, { ...deps, fetch: fakeFetch });
+  // specials are the admin's: asked for with the admin's sign-in
+  const DATA_KEY = b64(random(32));
+  const accounts = { dataKey: DATA_KEY, adminEmails: ["Boss@Example.com"], homes: { fetch: async () => new Response(null, { status: 204 }) } };
+  let admin: string;
+  const signUp = async (email: string) => {
+    const res = await handle(new Request("https://hood.test/cloud/signup", { method: "POST", body: JSON.stringify({ email, key: b64(random(32)) }) }), store, now, accounts);
+    return ((await res.json()) as { token: string; admin: boolean });
+  };
+
+  const get = async (query: string, deps: { reefKey?: string } = { reefKey: "k-123" }, ip = "1.2.3.4", token: string | null = admin) => {
+    const headers: Record<string, string> = { "cf-connecting-ip": ip, ...(token ? { authorization: `Bearer ${token}` } : {}) };
+    const res = await handle(new Request(`https://hood.test/specials?${query}`, { headers }), store, now, { ...accounts, ...deps, fetch: fakeFetch });
     return { status: res.status, body: (await res.json()) as any, headers: res.headers };
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     store = new MemoryStore();
     now = mel(2026, 12, 9, 12);
     sent = [];
     answer = () => new Response(JSON.stringify(MILK), { status: 200 });
+    const boss = await signUp("boss@example.com");
+    expect(boss.admin).toBe(true);
+    admin = boss.token;
+  });
+
+  it("is only for the admin, signed in", async () => {
+    expect((await get("postcode=3000&q=milk", undefined, "1.2.3.4", null)).status).toBe(403);
+    const other = await signUp("friend@example.com");
+    expect(other.admin).toBe(false);
+    expect((await get("postcode=3000&q=milk", undefined, "1.2.3.4", other.token)).status).toBe(403);
+    expect((await get("postcode=3000&q=milk", undefined, "1.2.3.4", b64(random(32)))).status).toBe(403);
+    expect(sent).toHaveLength(0);
+    expect((await get("postcode=3000&q=milk")).status).toBe(200);
   });
 
   it("is off without a ReefAPI key", async () => {

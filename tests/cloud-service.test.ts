@@ -112,6 +112,7 @@ let homes: FakeHomes;
 let now: number;
 let ip: string;
 let vapid: Vapid | undefined;
+let adminEmails: string[] | undefined;
 
 const call = async (path: string, opts: { method?: string; token?: string; body?: unknown; headers?: Record<string, string> } = {}) => {
   const res = await handle(
@@ -122,7 +123,7 @@ const call = async (path: string, opts: { method?: string; token?: string; body?
     }),
     store,
     now,
-    { dataKey: DATA_KEY, homes, vapid },
+    { dataKey: DATA_KEY, homes, vapid, adminEmails },
   );
   return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> & { error?: string } };
 };
@@ -139,6 +140,7 @@ beforeEach(() => {
   now = T0;
   ip = "203.0.113.7";
   vapid = undefined;
+  adminEmails = undefined;
 });
 
 describe("accounts", () => {
@@ -465,6 +467,7 @@ describe("phone alerts", () => {
 
   it("keeps a signed-in device's subscription in its home, encrypted, and alerts it once per new special", async () => {
     vapid = makeVapid();
+    adminEmails = ["sam@example.com"];
     expect((await call("/cloud/push/key")).body).toEqual({ key: vapid.publicKey });
     const looked: { terms: string[]; postcode: string }[] = [];
     let items = [special("1", "Rokeby Farms Protein Smoothie Chocolate")];
@@ -523,6 +526,7 @@ describe("phone alerts", () => {
 
   it("stops alerting a device when it switches them off or signs out", async () => {
     vapid = makeVapid();
+    adminEmails = ["kim@example.com"];
     homes.tools = { now: () => now };
     const me = await signUp("kim@example.com");
     const h = homes.get(me.home);
@@ -541,5 +545,29 @@ describe("phone alerts", () => {
     const me = await signUp("lee@example.com");
     expect((await call("/cloud/push/key")).status).toBe(503);
     expect((await call("/cloud/push", { token: me.token, body: { subscription: await browserSub() } })).status).toBe(503);
+  });
+});
+
+describe("the admin", () => {
+  it("is the account whose email is ADMIN_EMAIL, and only that one", async () => {
+    adminEmails = [" Sam@Example.com "];
+    const sam = await signUp("sam@example.com");
+    const kim = await signUp("kim@example.com");
+    expect((sam as unknown as { admin: boolean }).admin).toBe(true);
+    expect((kim as unknown as { admin: boolean }).admin).toBe(false);
+    expect((await call("/cloud/me", { token: sam.token })).body.admin).toBe(true);
+    expect((await call("/cloud/me", { token: kim.token })).body.admin).toBe(false);
+    const again = await call("/cloud/signin", { body: { email: "SAM@example.com", key: sam.key } });
+    expect(again.body.admin).toBe(true);
+    // nobody is, until it's set
+    adminEmails = undefined;
+    expect((await call("/cloud/me", { token: sam.token })).body.admin).toBe(false);
+  });
+
+  it("is the only one who can have alerts", async () => {
+    vapid = makeVapid();
+    adminEmails = ["sam@example.com"];
+    const kim = await signUp("kim@example.com");
+    expect((await call("/cloud/push", { token: kim.token, body: { subscription: await browserSub() } })).status).toBe(403);
   });
 });

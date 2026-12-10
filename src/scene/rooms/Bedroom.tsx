@@ -252,7 +252,7 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <BackWall amb={amb} />
         <SideWall />
         <CornerShade x0={0} x1={X1} y0={Y0} y1={0} z={UZ} h={H} />
-        <Scroll y={-3.95} z={UZ + 3.35} word={glance.korean.ko} />
+        {glance.korean && <Scroll y={-3.95} z={UZ + 3.35} word={glance.korean.ko} />}
 
         {home.has("bedroom-rug") && <Rug at={[0.55, -4.3, UZ]} size={[3.6, 3.0]} color="#DCD3C4" stripe={PAL.indigo2} plain />}
         <SunPatch win={{ plane: "y", at: Y0, from: 0.75 + 1.15, to: 0.75 + 3.3, z0: UZ + 1.7, z1: BED_CEIL - 0.3, panes: 2 }} floor={{ z: UZ, x0: 0, x1: X1, y0: Y0, y1: 0 }} />

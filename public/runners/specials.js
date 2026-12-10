@@ -100,7 +100,7 @@ function remember(told, keys) {
 if (typeof addEventListener === "function") {
   addEventListener("setWatch", function (resolve, reject, args) {
     try {
-      CapacitorKV.set("lifeboard.watch", JSON.stringify({ url: args.url, query: args.query, watch: args.watch }));
+      CapacitorKV.set("lifeboard.watch", JSON.stringify({ url: args.url, token: args.token, query: args.query, watch: args.watch }));
       remember(read("lifeboard.told", []), args.seen || []);
       resolve();
     } catch (e) {
@@ -110,8 +110,9 @@ if (typeof addEventListener === "function") {
 
   addEventListener("checkSpecials", function (resolve, reject) {
     var cfg = read("lifeboard.watch", null);
-    if (!cfg || !cfg.url || !cfg.query || !cfg.watch || !cfg.watch.length) return resolve();
-    fetch(cfg.url + "/specials?" + cfg.query)
+    if (!cfg || !cfg.url || !cfg.token || !cfg.query || !cfg.watch || !cfg.watch.length) return resolve();
+    // specials are the admin's: asked for with their sign-in
+    fetch(cfg.url + "/specials?" + cfg.query, { headers: { Authorization: "Bearer " + cfg.token } })
       .then(function (res) {
         if (!res.ok) throw new Error("specials: " + res.status);
         return res.json();

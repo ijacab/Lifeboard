@@ -26,6 +26,8 @@ export interface CloudSession {
   home: string;
   /** This device's session, to pick it out of the list. */
   session: string;
+  /** The admin's account (ADMIN_EMAIL on the service): Coles specials and the Korean word. */
+  admin?: boolean;
 }
 
 export interface CloudDevice {
@@ -42,6 +44,7 @@ export interface CloudMe {
   /** How many accounts share the home. */
   people: number;
   sessions: CloudDevice[];
+  admin?: boolean;
 }
 
 export const cleanEmail = (raw: string) => raw.trim().toLowerCase();

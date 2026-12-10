@@ -11,6 +11,8 @@ interface Env {
   DATA_KEY?: string;
   /** The service's key for phone alerts (push.ts). Without it, there are none. */
   VAPID_KEY?: string;
+  /** The admin's email address (or several, comma-separated): who gets Coles specials and the Korean word. */
+  ADMIN_EMAIL?: string;
   /** The app's address: who the alerts say they're from (wrangler.toml). */
   PUBLIC_URL?: string;
   HOME?: { idFromName(name: string): unknown; get(id: unknown): { fetch(req: Request): Promise<Response> } };
@@ -34,7 +36,7 @@ export default {
   fetch(req: Request, env: Env): Promise<Response> {
     const ns = env.HOME;
     const homes: Homes | undefined = ns && { fetch: (home, r) => ns.get(ns.idFromName(home)).fetch(r) };
-    return handle(req, new D1Store(env.DB), Date.now(), { reefKey: env.REEF_KEY, dataKey: env.DATA_KEY, homes, vapid: vapidOf(env) }).catch((e: unknown) => {
+    return handle(req, new D1Store(env.DB), Date.now(), { reefKey: env.REEF_KEY, dataKey: env.DATA_KEY, homes, vapid: vapidOf(env), adminEmails: env.ADMIN_EMAIL?.split(",").filter((e) => e.trim()) }).catch((e: unknown) => {
       console.error(e);
       return new Response(JSON.stringify({ error: "Something went wrong here. Try again soon." }), {
         status: 500,

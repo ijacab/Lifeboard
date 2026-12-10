@@ -141,6 +141,7 @@ describe("the background runner", () => {
     const kv = new Map<string, string>();
     const shown: { title: string; body: string }[][] = [];
     const asked: string[] = [];
+    const auth: string[] = [];
     const api = new Function(
       "addEventListener",
       "CapacitorKV",
@@ -151,13 +152,14 @@ describe("the background runner", () => {
       (name: string, h: Handler) => (handlers[name] = h),
       { get: (k: string) => ({ value: kv.get(k) ?? "" }), set: (k: string, v: string) => kv.set(k, v) },
       { schedule: (n: { title: string; body: string }[]) => shown.push(n) },
-      async (url: string) => {
+      async (url: string, init?: { headers?: Record<string, string> }) => {
         asked.push(url);
+        auth.push(init?.headers?.Authorization ?? "");
         return { ok: true, json: async () => answer };
       },
     ) as { isMatch: (a: string, b: string) => boolean };
     const fire = (name: string, args?: unknown) => new Promise<void>((resolve, reject) => handlers[name](resolve, reject, args));
-    return { api, fire, shown, asked };
+    return { api, fire, shown, asked, auth };
   }
 
   const answer: SpecialsAnswer = {
@@ -189,9 +191,14 @@ describe("the background runner", () => {
     await r.fire("checkSpecials");
     expect(r.asked).toEqual([]);
     const watch = [watched("Rokeby protein smoothies")];
+    // without the admin's sign-in there's nothing to ask
     await r.fire("setWatch", runnerWatch(watch, "3000", "https://hood.test", null, []));
     await r.fire("checkSpecials");
+    expect(r.asked).toEqual([]);
+    await r.fire("setWatch", runnerWatch(watch, "3000", "https://hood.test", null, [], "tok"));
+    await r.fire("checkSpecials");
     expect(r.asked).toEqual(["https://hood.test/specials?postcode=3000&q=rokeby+protein+smoothies"]);
+    expect(r.auth).toEqual(["Bearer tok"]);
     expect(r.shown).toHaveLength(1);
     expect(r.shown[0][0].title).toBe("On special at Coles");
     expect(r.shown[0][0].body).toBe("Rokeby Farms Protein Smoothie Chocolate 425mL: $3.50, save $1.25");
@@ -199,7 +206,7 @@ describe("the background runner", () => {
     expect(r.shown).toHaveLength(1);
 
     const seen = runner(answer);
-    await seen.fire("setWatch", runnerWatch(watch, "3000", "https://hood.test", answer, foundIn(watch, answer)));
+    await seen.fire("setWatch", runnerWatch(watch, "3000", "https://hood.test", answer, foundIn(watch, answer), "tok"));
     await seen.fire("checkSpecials");
     expect(seen.shown).toHaveLength(0);
   });

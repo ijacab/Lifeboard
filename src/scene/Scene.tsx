@@ -51,6 +51,8 @@ interface Props {
   label?: string;
   /** Whether a room opens a sheet beside it, so the camera leaves room for one. */
   sheets?: boolean;
+  /** Rooms with nothing to open: drawn, but not buttons. */
+  closed?: RoomId[];
   /** Frame a room that isn't built yet (its bare roof), as Your flat does when shopping for it. */
   frameUnbuilt?: boolean;
 }
@@ -104,7 +106,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const size = useSize(wrap);
@@ -366,7 +368,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         {frameUnbuilt && open && !built[open] && <polygon className="planned-room" points={pts2(roomHull(ROOMS.find((r) => r.id === open)!))} aria-hidden="true" />}
         {/* hit areas */}
         <g className="hits">
-          {ROOMS.filter((r) => built[r.id]).map((r) => (
+          {ROOMS.filter((r) => built[r.id] && !closed?.includes(r.id)).map((r) => (
             <polygon
               key={r.id}
               className={`hit${open === r.id ? " is-open" : ""}`}

@@ -28,6 +28,8 @@ export interface Context {
   now: Date;
   weather?: Weather;
   newId: () => string;
+  /** Signed in as the admin: the Korean word is theirs alone. */
+  admin?: boolean;
 }
 
 const quote = (t: string) => `“${t}”`;
@@ -132,6 +134,7 @@ export function outcome(cmd: Command, ctx: Context): Outcome {
         return `UV ${Math.round(sun.peak)}, ${uvWord(sun.peak).toLowerCase()}.${window ? ` ${window}.` : ""}`;
       }
       case "word": {
+        if (!ctx.admin) return "I don't know that one.";
         const word = wordOfDay(now, state.korean.marks, state.korean.start);
         return `Today's word is ${word.ko}, ${word.rom}: ${word.en}.`;
       }

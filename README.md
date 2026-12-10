@@ -43,6 +43,8 @@ Add `?flat=full` to the address to see the flat with everything in it.
 
 ### Coles specials
 
+*The admin's alone (see The admin, below), since each search costs ReefAPI credits.*
+
 At the bottom of **Shopping**, type what you want to know about under **Watching for specials**, as you'd search for it: "rokeby protein smoothies", "gym bod choc dip stick ice creams". When any of them is on special at Coles that week, it shows at the top of Shopping with its price and saving (or "1/2 Price", "2 for $9"), a tag on the hallway card or the top bar says how many, and the Android app sends a notification. On an iPhone (from the Home Screen) or a computer, switch on **Alert this device** under the watch list for the same, once you're signed in. **Add to list** puts it on the shopping list; **×** says it isn't what you meant, and it won't come up for that again. Up to ten things at once.
 
 A product counts if your words are in its name: all of them if there are one or two, two thirds if more. "dip" finds "Dipped" and "choc" finds "Chocolate". Words for what kind of thing it is ("ice cream", "protein", "drink", "tub") aren't needed, since names often leave them out. So "gym bod choc dip stick ice creams" finds Gym Bod's Choc Dipped Sticks but not its Choc Top tubs, and "Rokeby Farms Whole Milk" isn't "rokeby protein smoothies". A product only counts as on special with something to show for it: a was-price, half price, a multi-buy like "2 for $8", or Coles's own words for the deal. Prices are for the Coles nearest the postcode under the list (3000, Melbourne's CBD, to start with).
@@ -72,6 +74,8 @@ It all stays on the device. The sentences are understood by plain rules, not an 
 UV comes first: in a Melbourne summer it's the number most worth acting on. The card shows the day's peak in the Bureau of Meteorology's colours (low, moderate, high, very high, extreme) and SunSmart's sun protection times: from when the UV index first reaches 3 until it falls below 3 again, worked out between the forecast's hourly figures. After dark it shows tomorrow's.
 
 ### Korean
+
+*The admin's alone (see The admin, below): for anyone else the bedroom is just a room.*
 
 A word a day for a lower-intermediate learner: 422 everyday words and set phrases, each with a short example sentence in polite style. The commonest words come first, roughly following the National Institute of Korean Language's learner grades, starting from the day you first open this version. Mark a word **I know this one** and it's skipped from then on. **Review** runs through past words as flashcards, shakiest first (a simple Leitner box per word).
 
@@ -116,6 +120,12 @@ How it's kept safe:
 - **Delete the account** in Settings removes it and its sign-ins straight away, and the home's lists too unless someone else shares the home.
 
 There's no password reset by email yet (it would need an email service), so keep the password somewhere safe; while you're still signed in on any device, you can change it there.
+
+### The admin
+
+One account, the admin's, gets the Korean word and Coles specials (with their alerts); nobody else sees either, and the bedroom is just a room for them. Which account that is comes from its email address, set as `ADMIN_EMAIL` on the service: the service works it out from the signed-in account each time, so a device can't claim it, and it refuses specials and alerts to anyone else. A device that isn't signed in (one paired to a home hub, or keeping to itself) never counts as the admin.
+
+To set it, once: in this repository on GitHub, **Settings → Secrets and variables → Actions → New repository secret**, name `ADMIN_EMAIL`, value the email address you sign in with. Then run **Neighbourhood service** from the **Actions** tab. Sign in to Lifeboard with that address (or, if you already are, reopen the app) and the bedroom, the word on the card and the watch list appear. More than one admin: separate the addresses with commas. Until it's set nobody is the admin.
 
 Accounts and the home hub are two ways to share; a device uses one or the other. Each screen keeps its own hallway display and quiet hours settings either way.
 
@@ -201,7 +211,7 @@ Neighbourhoods need a small service that keeps the shared flats: `neighbourhood/
 
 Invite links point at this repository's GitHub Pages address. If the app lives somewhere else, add a `PUBLIC_URL` variable with its address (ending in `/`). Copies of the app on a private address, like a home hub on `.local`, use that variable too, and share the bare code when it's not set.
 
-Accounts switch themselves on: the first deploy makes the key that encrypts what they keep (`DATA_KEY`, 32 random bytes, put straight into the Worker's secrets and never shown), and later deploys leave it be. Don't delete or change it, or everything saved so far can no longer be read. Each home's lists live in a [Durable Object](https://developers.cloudflare.com/durable-objects/) (on SQLite storage, which the free plan includes), so the API token needs no more than step 3 gives it. Phone alerts switch themselves on the same way, with `VAPID_KEY` (the key push messages are signed with; changing it would stop every device's alerts until it's switched on again).
+Accounts switch themselves on: the first deploy makes the key that encrypts what they keep (`DATA_KEY`, 32 random bytes, put straight into the Worker's secrets and never shown), and later deploys leave it be. Don't delete or change it, or everything saved so far can no longer be read. See The admin, above, for `ADMIN_EMAIL`. Each home's lists live in a [Durable Object](https://developers.cloudflare.com/durable-objects/) (on SQLite storage, which the free plan includes), so the API token needs no more than step 3 gives it. Phone alerts switch themselves on the same way, with `VAPID_KEY` (the key push messages are signed with; changing it would stop every device's alerts until it's switched on again).
 
 Coles specials need a ReefAPI key as well. Make a free account at [reefapi.com](https://reefapi.com/), copy the key from its dashboard, add it as a repository secret named `REEF_API_KEY`, and run **Neighbourhood service** again. Until then, Shopping says specials aren't switched on. The service never spends more than 60 searches a day, or 20 for one address.
 

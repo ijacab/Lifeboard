@@ -112,10 +112,12 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
           <p className="glance-time">
             <time>{time}</time>
           </p>
-          <div className="glance-ko-box">
-            {koreanAudio && <Say text={facts.korean.ko} voice={voice} label={`Say ${facts.korean.ko}`} className="glance-say" size={18} />}
-            <KoreanWord word={facts.korean} meaning={meaning} onOpen={onKorean} />
-          </div>
+          {facts.korean && (
+            <div className="glance-ko-box">
+              {koreanAudio && <Say text={facts.korean.ko} voice={voice} label={`Say ${facts.korean.ko}`} className="glance-say" size={18} />}
+              <KoreanWord word={facts.korean} meaning={meaning} onOpen={onKorean} />
+            </div>
+          )}
         </div>
         <p className="glance-date">
           {d.weekday}, {d.day} {month}
@@ -221,7 +223,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
  * waits on the Korean sheet). Tapping it shows the meaning when that's kept
  * back; otherwise (or after) it opens the bedroom's Korean sheet.
  */
-function KoreanWord({ word, meaning, onOpen }: { word: Facts["korean"]; meaning: "show" | "tap"; onOpen: () => void }) {
+function KoreanWord({ word, meaning, onOpen }: { word: NonNullable<Facts["korean"]>; meaning: "show" | "tap"; onOpen: () => void }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const shown = meaning === "show" || revealed === word.ko;
   const syllables = [...word.ko.replace(/\s/g, "")].length;

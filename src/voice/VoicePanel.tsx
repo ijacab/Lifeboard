@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAppState, useDispatch, newId } from "../data/store";
+import { useAdmin, useAppState, useDispatch, newId } from "../data/store";
 import { EXAMPLES, parseCommand } from "../data/commands";
 import type { Weather } from "../data/weather";
 import { useToast } from "../Toast";
@@ -49,13 +49,14 @@ export function VoicePanel({ onClose, weather, now }: { onClose: () => void; wea
   const [error, setError] = useState("");
   const listening = useRef<Listening | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const latest = useRef({ state, weather, now });
-  latest.current = { state, weather, now };
+  const admin = useAdmin();
+  const latest = useRef({ state, weather, now, admin });
+  latest.current = { state, weather, now, admin };
 
   const act = (text: string) => {
     setHeard(text);
-    const { state, weather } = latest.current;
-    const o = outcome(parseCommand(text, new Date()), { state, now: new Date(), weather, newId });
+    const { state, weather, admin } = latest.current;
+    const o = outcome(parseCommand(text, new Date()), { state, now: new Date(), weather, newId, admin });
     setResult(o);
     o.actions.forEach(dispatch);
     if (o.answer) speak(o.said);

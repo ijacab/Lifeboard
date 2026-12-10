@@ -15,7 +15,7 @@ export interface DeviceConfig {
   /** Chose to keep this device to itself, even though a hub is there. */
   alone?: boolean;
   /** Signed in to an account: synced through Lifeboard's service instead of a hub. */
-  cloud?: { token: string; email: string; home: string; session: string };
+  cloud?: { token: string; email: string; home: string; session: string; admin?: boolean };
 }
 
 const DEVICE_KEY = "lifeboard:device";

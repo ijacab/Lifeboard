@@ -6,7 +6,7 @@ import type { AppState } from "../src/data/types";
 
 const now = new Date(2026, 11, 9, 10, 0);
 let n = 0;
-const ctx = (state: AppState) => ({ state, now, newId: () => `id${++n}` });
+const ctx = (state: AppState, admin = true) => ({ state, now, newId: () => `id${++n}`, admin });
 const run = (state: AppState, actions: Action[]) => actions.reduce((s, a) => reducer(s, a, now.getTime()), state);
 const base: AppState = {
   ...initialState,
@@ -60,6 +60,8 @@ describe("what a command does", () => {
     expect(say("how many points do I have").said).toBe("100 points to spend. Level 1, Empty flat.");
     expect(say("what's the weather").said).toBe("No weather yet.");
     expect(say("word of the day?").said).toMatch(/^Today's word is /);
+    // the Korean word is the admin's alone
+    expect(outcome(parseCommand("word of the day?", now), ctx(base, false)).said).toBe("I don't know that one.");
   });
 
   it("owns up when it doesn't follow", () => {

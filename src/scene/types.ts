@@ -28,7 +28,7 @@ export interface Glance {
   /** Still to buy: how many, and their names in the order they were added. */
   shopping: { count: number; names: string[] };
   /** Today's Korean word. */
-  korean: { ko: string; rom: string; en: string };
+  korean: { ko: string; rom: string; en: string } | null;
   /** What the flat has been given, upgrade by upgrade. */
   home: Owned;
   /** How much is waiting to be done, 0 (nothing) to 4 (a lot), shown as clutter. */

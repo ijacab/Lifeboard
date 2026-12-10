@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { newId, useAppState, useDispatch } from "../data/store";
+import { newId, useAdmin, useAppState, useDispatch } from "../data/store";
 import type { Aisle, ShopItem } from "../data/types";
 import { AISLES, aisleFor, splitItems } from "../data/aisles";
 import { PencilIcon, PlusIcon, TrashIcon } from "./icons";
@@ -93,6 +93,8 @@ function ItemRow({ item }: { item: ShopItem }) {
  * usually buy, the list by aisle, the trolley, and what's being watched for.
  */
 export function ShoppingSheet({ specials }: { specials: SpecialsView }) {
+  // Coles specials are the admin's alone
+  const admin = useAdmin();
   const { shopping, shopHistory } = useAppState();
   const dispatch = useDispatch();
   const toast = useToast();
@@ -123,7 +125,7 @@ export function ShoppingSheet({ specials }: { specials: SpecialsView }) {
 
   return (
     <>
-      <SpecialsFound view={specials} />
+      {admin && <SpecialsFound view={specials} />}
       <form className="add-form composer" onSubmit={submit}>
         <div className="composer-line">
           <label className="sr-only" htmlFor="new-item">
@@ -180,7 +182,7 @@ export function ShoppingSheet({ specials }: { specials: SpecialsView }) {
           </ul>
         </section>
       )}
-      <WatchList view={specials} />
+      {admin && <WatchList view={specials} />}
     </>
   );
 }

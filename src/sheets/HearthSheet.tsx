@@ -209,7 +209,7 @@ function PhoneSection() {
       <h3>On your phone</h3>
       {isIos() ? (
         <p className="muted small">
-          Add Lifeboard to your Home Screen to use it as an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Opened from there, it can also tell you when something you’re watching for is on special.{" "}
+          Add Lifeboard to your Home Screen to use it as an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.{" "}
           <a href={`${site}download/#iphone`} target="_blank" rel="noopener">
             How
           </a>
@@ -219,7 +219,7 @@ function PhoneSection() {
           <a href={`${site}download/`} target="_blank" rel="noopener">
             Get the app
           </a>{" "}
-          for Android or iPhone, with notifications when something you’re watching for is on special.
+          for Android or iPhone.
         </p>
       )}
     </section>

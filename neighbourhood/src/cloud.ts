@@ -10,6 +10,8 @@
  *   password or deleting the account ends sessions at once, open connections included.
  * - A home's lists live in its own Durable Object (home.ts), encrypted.
  * - People share a home with an invite code that lasts a week.
+ * - The admin (ADMIN_EMAIL) gets features nobody else does: Coles specials and the Korean word.
+ *   Who that is, is worked out here from the signed-in account, so it can't be claimed by a device.
  */
 import { CLOSE } from "./home";
 import { cleanSub, type Vapid } from "./push";
@@ -66,6 +68,8 @@ export interface CloudDeps {
   homes?: Homes;
   /** The key phone alerts are signed with (push.ts); without it there are none. */
   vapid?: Vapid;
+  /** ADMIN_EMAIL: the accounts, by email, that get the admin's features. None if unset. */
+  adminEmails?: string[];
 }
 
 export const CLOUD_LIMITS = {
@@ -125,17 +129,36 @@ async function body(req: Request): Promise<Record<string, unknown> | null> {
   }
 }
 
+/** Whether this account is the admin's: its email's HMAC is one of ADMIN_EMAIL's. */
+async function isAdmin(keys: Keys, deps: CloudDeps, a: AccountRow): Promise<boolean> {
+  for (const e of deps.adminEmails ?? []) {
+    const email = cleanEmail(e);
+    if (email && same(a.emailMac, await mac(keys.lookup, email))) return true;
+  }
+  return false;
+}
+
+/** Whether a request's bearer token is a signed-in admin's. For the admin's own routes elsewhere (GET /specials). */
+export async function adminRequest(req: Request, store: CloudStore, deps: CloudDeps): Promise<boolean> {
+  if (!deps.dataKey || !deps.adminEmails?.length) return false;
+  const token = req.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+  if (!token) return false;
+  const session = await store.sessionByHash(await sha256(token));
+  const account = session && (await store.accountById(session.account));
+  return !!account && isAdmin(await keysFrom(deps.dataKey), deps, account);
+}
+
 const verifierOf = (keys: Keys, salt: string, key: string) => mac(keys.password, unb64(salt), unb64(key));
 
 /** What a signed-in device gets back. */
-async function signedIn(store: CloudStore, a: AccountRow, email: string, device: unknown, now: number) {
+async function signedIn(store: CloudStore, a: AccountRow, email: string, device: unknown, now: number, admin: boolean) {
   const token = randomId(32);
   const session: SessionRow = { id: randomId(), tokenHash: await sha256(token), account: a.id, name: deviceName(device), created: now, seen: now };
   // the oldest sessions go once there are too many
   const others = (await store.sessionsOf(a.id)).sort((x, y) => x.seen - y.seen);
   for (const old of others.slice(0, Math.max(0, others.length - CLOUD_LIMITS.sessionsPerAccount + 1))) await store.deleteSession(old.id);
   await store.putSession(session);
-  return { token, email, home: a.home, session: session.id };
+  return { token, email, home: a.home, session: session.id, admin };
 }
 
 /** Close a session's open connections to a home. */
@@ -204,7 +227,7 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
     }
     const a: AccountRow = { id, emailMac, emailSealed: b64(await seal(keys.email, email, `email:${id}`)), salt, verifier: await verifierOf(keys, salt, b.key), home, created: now };
     await store.putAccount(a);
-    return json(200, await signedIn(store, a, email, b.device, now));
+    return json(200, await signedIn(store, a, email, b.device, now, await isAdmin(keys, deps, a)));
   }
 
   if (path === "/cloud/signin" && req.method === "POST") {
@@ -218,7 +241,7 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
     // the same answer, and about the same work, whether or not there's an account
     const ok = a ? await passwordOk(a, b.key) : (await verifierOf(keys, b64(random(16)), b64(random(32))), false);
     if (!a || !ok) return fail(401, "That email and password don't match.");
-    return json(200, await signedIn(store, a, email, b.device, now));
+    return json(200, await signedIn(store, a, email, b.device, now, await isAdmin(keys, deps, a)));
   }
 
   const me = await who(bearer());
@@ -228,7 +251,7 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
   if (path === "/cloud/me" && req.method === "GET") {
     const email = await openText(keys.email, unb64(account.emailSealed), `email:${account.id}`);
     const sessions = (await store.sessionsOf(account.id)).sort((x, y) => y.seen - x.seen).map((s) => ({ id: s.id, name: s.name, created: s.created, seen: s.seen, current: s.id === session.id }));
-    return json(200, { email, home: account.home, people: await store.accountsIn(account.home), sessions });
+    return json(200, { email, home: account.home, people: await store.accountsIn(account.home), sessions, admin: await isAdmin(keys, deps, account) });
   }
 
   if (path === "/cloud/signout" && req.method === "POST") {
@@ -240,6 +263,8 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
   // phone alerts for this device, from its home (home.ts)
   if (path === "/cloud/push" && req.method === "POST") {
     if (!deps.vapid) return fail(503, "Phone alerts aren't switched on for this service.");
+    // alerts are for Coles specials, which are the admin's
+    if (!(await isAdmin(keys, deps, account))) return fail(403, "Alerts aren't available for this account.");
     const b = await body(req);
     const sub = cleanSub(b?.subscription);
     if (!b || !sub) return fail(400, "That browser's alerts can't be used here.");

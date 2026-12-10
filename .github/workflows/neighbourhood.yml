@@ -3,7 +3,8 @@ name: Neighbourhood service
 # Deploys the neighbourhood service (neighbourhood/) to Cloudflare Workers, with its D1 database.
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see the README).
 # Until they're set it does nothing, so it doesn't fail. A third, REEF_API_KEY, switches on Coles
-# specials for the watch list; without it the service says specials are off.
+# specials for the watch list; without it the service says specials are off. A fourth, ADMIN_EMAIL,
+# says whose account gets the admin's features (Coles specials, the Korean word).
 #
 # Accounts need DATA_KEY, the key their data is encrypted with. The first deploy makes one (32
 # random bytes, straight into Cloudflare, never printed or kept anywhere else) and later deploys
@@ -35,6 +36,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       REEF_API_KEY: ${{ secrets.REEF_API_KEY }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
     steps:
       - name: Check for Cloudflare secrets
         id: ready
@@ -112,6 +114,10 @@ jobs:
           make DATA_KEY
           make VAPID_KEY
           rm -f secrets.json
+      # the account that gets the admin's features (Coles specials, the Korean word); nobody, until it's set
+      - name: Tell the service who the admin is
+        if: steps.ready.outputs.go == 'true' && env.ADMIN_EMAIL != ''
+        run: printf '%s' "$ADMIN_EMAIL" | npx wrangler secret put ADMIN_EMAIL
       - name: Give the service ReefAPI's key
         if: steps.ready.outputs.go == 'true' && env.REEF_API_KEY != ''
         run: printf '%s' "$REEF_API_KEY" | npx wrangler secret put REEF_KEY

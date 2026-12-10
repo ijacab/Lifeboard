@@ -34,10 +34,11 @@ export type SpecialsStatus = "off" | "idle" | "loading" | "ready" | "error";
 
 /**
  * This week's specials for the watch list: what was last fetched at once, then fresh from the
- * service when the list changes, every few hours, and on coming back to the app.
+ * service when the list changes, every few hours, and on coming back to the app. Only for the
+ * admin: `token` is their sign-in, which the service checks; without it, specials are off.
  */
-export function useSpecials(state: AppState): { status: SpecialsStatus; found: Found[]; answer: SpecialsAnswer | null; error: string | null; refresh: () => void } {
-  const base = serviceUrl();
+export function useSpecials(state: AppState, token?: string): { status: SpecialsStatus; found: Found[]; answer: SpecialsAnswer | null; error: string | null; refresh: () => void } {
+  const base = token ? serviceUrl() : "";
   const ask = state.watch.length ? specialsQuery(state.watch, state.settings.colesPostcode || "3000") : "";
   const [answer, setAnswer] = useState<SpecialsAnswer | null>(() => (ask ? (cached(ask)?.answer ?? null) : null));
   const [status, setStatus] = useState<SpecialsStatus>(base ? "idle" : "off");
@@ -57,7 +58,7 @@ export function useSpecials(state: AppState): { status: SpecialsStatus; found: F
     if (kept && Date.now() - kept.at < STALE_MS && tick === 0) return setStatus("ready");
     let gone = false;
     setStatus((s) => (s === "ready" ? s : "loading"));
-    fetch(`${base}/specials?${ask}`)
+    fetch(`${base}/specials?${ask}`, { headers: { authorization: `Bearer ${token}` } })
       .then(async (res) => {
         const body = (await res.json().catch(() => null)) as (SpecialsAnswer & { error?: string }) | null;
         if (!res.ok || !body || !Array.isArray(body.terms)) throw new Error(body?.error ?? "Coles specials couldn't be checked.");
@@ -82,7 +83,7 @@ export function useSpecials(state: AppState): { status: SpecialsStatus; found: F
     return () => {
       gone = true;
     };
-  }, [base, ask, tick]);
+  }, [base, ask, tick, token]);
 
   useEffect(() => {
     if (!base) return;

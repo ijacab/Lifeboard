@@ -24,6 +24,8 @@ interface Snapshot {
   status: SyncStatus;
   /** Set when the service signed this device out (another device did, or the password changed). */
   signedOut?: string;
+  /** Signed in as the admin: Coles specials and the Korean word are theirs alone. */
+  admin: boolean;
 }
 
 const CACHE_KEY = "lifeboard:hub-cache";
@@ -163,6 +165,7 @@ class AppStore {
       open: () => {
         engine.opened();
         void renewAlerts(c.token);
+        void this.refreshAdmin();
       },
       message: (m) => this.fromHub(m),
       close: () => {
@@ -173,6 +176,23 @@ class AppStore {
       moved: () => void this.refreshHome(),
     });
   }
+
+  /** Whether this account is still (or now) the admin's, as the service says. */
+  private refreshAdmin = async () => {
+    const c = this.device.cloud;
+    if (!c) return;
+    try {
+      const me = await cloudApi.me(c.token);
+      const admin = !!me.admin;
+      if (this.device.cloud && !!this.device.cloud.admin !== admin) {
+        this.device = { ...this.device, cloud: { ...this.device.cloud, admin } };
+        saveDevice(this.device);
+        this.publish();
+      }
+    } catch {
+      // asked again on the next connection
+    }
+  };
 
   /** The account's home changed (it joined another): follow it. */
   private refreshHome = async () => {
@@ -258,7 +278,7 @@ class AppStore {
   private publish() {
     const d = this.device;
     const settings: Settings = { ...this.shared.settings, kiosk: d.kiosk, dimFrom: d.dimFrom, dimTo: d.dimTo };
-    this.snap = { state: { ...this.shared, settings }, status: this.status, signedOut: this.signedOut };
+    this.snap = { state: { ...this.shared, settings }, status: this.status, signedOut: this.signedOut, admin: !!d.cloud?.admin };
     for (const l of this.listeners) l();
   }
 
@@ -455,6 +475,11 @@ function useStore(): AppStore {
 function useSnapshot(): Snapshot {
   const s = useStore();
   return useSyncExternalStore(s.subscribe, s.get);
+}
+
+/** Signed in as the admin, whose alone Coles specials and the Korean word are. */
+export function useAdmin(): boolean {
+  return useSnapshot().admin;
 }
 
 export function useAppState(): AppState {

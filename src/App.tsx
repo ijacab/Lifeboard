@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAppState, useDispatch } from "./data/store";
+import { useAdmin, useAppState, useDispatch, useSync } from "./data/store";
 import type { RoomId, SheetRoom } from "./data/types";
 import { lampOn } from "./data/reducer";
 import { ambience, readOverrides, useNow, useWeather } from "./data/environment";
@@ -112,13 +112,17 @@ export function App() {
   const w = weather.kind === "ready" || weather.kind === "error" ? weather.weather : undefined;
   const amb = ambience(realNow, w, overrides);
   // ?flat=full shows the flat with everything bought, to see what's ahead (or for screenshots)
-  const glance = buildGlance(state, amb, FLAT_PREVIEW);
+  // the Korean word and Coles specials are the admin's alone; for anyone else the bedroom is just a room
+  const admin = useAdmin();
+  const glance = buildGlance(state, amb, FLAT_PREVIEW, admin);
+  const sheetRooms = useMemo(() => ROOMS.filter((r) => admin || r.id !== "bedroom"), [admin]);
   // friends' flats, and keeping ours up to date for them (only once it's in a neighbourhood)
   const neighbours = useNeighbours(state);
   usePublish(state);
   // Coles specials for the watch list, and a phone notification for each new one
-  const specials = useSpecials(state);
-  useSpecialAlerts(specials, state.watch, state.settings.colesPostcode);
+  const token = useSync().account()?.token;
+  const specials = useSpecials(state, admin ? token : undefined);
+  useSpecialAlerts(specials, admin ? state.watch : [], state.settings.colesPostcode, admin ? token : undefined);
   const onSale = specials.found.flatMap((f) => f.items.map((i) => i.name));
   const nightish = amb.phase === "night" || amb.phase === "dusk" || amb.phase === "dawn";
   const autoFor = useCallback((room: RoomId) => (room === "attic" ? nightish : amb.lampsAuto), [nightish, amb.lampsAuto]);
@@ -138,7 +142,8 @@ export function App() {
   sleeping.current = kiosk && wakeOnly(idle, dimmed);
   const swallow = useRef(false);
 
-  const [open, setOpen] = useState<SheetRoom | null>(roomFromHash);
+  const [openRaw, setOpen] = useState<SheetRoom | null>(roomFromHash);
+  const open = openRaw === "bedroom" && !admin ? null : openRaw;
   // "Your flat", where points buy things; the camera frames the room being shopped for
   const [homeOpen, setHomeOpen] = useState(homeFromHash);
   const [shopRoom, setShopRoom] = useState<RoomId>("bedroom");
@@ -165,13 +170,14 @@ export function App() {
 
   const [kitchenTab, setKitchenTab] = useState<KitchenTab>(tabFromHash);
   const openRoom = useCallback((room: SheetRoom, tab?: KitchenTab) => {
+    if (room === "bedroom" && !admin) return;
     if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
     const t = room === "kitchen" ? (tab ?? "calendar") : undefined;
     if (room === "kitchen") setKitchenTab(t!);
     history.replaceState(null, "", `#${t === "shopping" ? "shopping" : room}`);
     setHomeOpen(false);
     setOpen(room);
-  }, []);
+  }, [admin]);
   const openHome = useCallback(() => {
     if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
     history.replaceState(null, "", "#home");
@@ -241,14 +247,14 @@ export function App() {
         return;
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const room = ROOMS.find((r) => r.key === e.key);
+      const room = sheetRooms.find((r) => r.key === e.key);
       if (room) openRoom(room.id);
       else if (e.key === "m" || e.key === "M") setVoice(true);
       else if ((e.key === "l" || e.key === "L") && open) toggleLamp(open);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, homeOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit]);
+  }, [open, homeOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit, sheetRooms]);
 
   const describe = (room: SheetRoom): string => {
     switch (room) {
@@ -265,7 +271,7 @@ export function App() {
           ? `Living room: settings; hallway display on, dims ${state.settings.dimFrom}–${state.settings.dimTo}`
           : "Living room: settings, lamps and the hallway display";
       case "bedroom":
-        return `Bedroom: Korean word of the day, ${glance.korean.ko}, ${glance.korean.en}`;
+        return glance.korean ? `Bedroom: Korean word of the day, ${glance.korean.ko}, ${glance.korean.en}` : "Bedroom";
     }
   };
 
@@ -332,6 +338,7 @@ export function App() {
         onVisit={startVisit}
         label={visiting ? `${flatName(visiting)}, a friend's flat` : undefined}
         sheets={!visiting}
+        closed={visiting || admin ? undefined : ["bedroom"]}
       />
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
       {showGlance && (
@@ -408,7 +415,7 @@ export function App() {
 
       {!visiting && (
         <nav className="room-nav" aria-label="Rooms">
-          {ROOMS.map((r) => {
+          {sheetRooms.map((r) => {
             // with its own Shopping button, the kitchen's button stands for the calendar alone
             const shopping = phoneNav && r.id === "kitchen" && open === "kitchen" && kitchenTab === "shopping";
             const pressed = open === r.id && !shopping;

@@ -15,7 +15,7 @@
  */
 import { CATALOGUE, LEVELS } from "../../src/data/catalogue";
 import { checkSlot, cleanTerm, searchSpecials, type Special } from "./specials";
-import { handleCloud, type CloudStore, type Homes } from "./cloud";
+import { adminRequest, handleCloud, type CloudStore, type Homes } from "./cloud";
 import type { Vapid } from "./push";
 
 export interface FlatRow {
@@ -64,6 +64,8 @@ export interface Deps {
   homes?: Homes;
   /** VAPID_KEY, which switches on phone alerts (push.ts). */
   vapid?: Vapid;
+  /** ADMIN_EMAIL: who gets Coles specials (and, in the app, the Korean word). */
+  adminEmails?: string[];
 }
 
 export const LIMITS = {
@@ -207,9 +209,10 @@ export async function lookupSpecials(store: Pick<Store, "getSearch" | "putSearch
   return { week, checked: slot, postcode, terms: out };
 }
 
-/** GET /specials?postcode=3000&q=rokeby+protein+smoothies&q=… */
-async function specials(url: URL, store: Store, deps: Deps, ip: string, now: number): Promise<Response> {
+/** GET /specials?postcode=3000&q=rokeby+protein+smoothies&q=…, for the admin, signed in (searches cost credits). */
+async function specials(req: Request, url: URL, store: Store, deps: Deps, ip: string, now: number): Promise<Response> {
   if (!deps.reefKey) return fail(503, "Specials aren't switched on for this service.");
+  if (!(await adminRequest(req, store, deps))) return fail(403, "Specials are only for the admin's account.");
   const postcode = url.searchParams.get("postcode") ?? "";
   if (!/^\d{4}$/.test(postcode)) return fail(400, "A postcode is four numbers.");
   const terms = [...new Set(url.searchParams.getAll("q").map(cleanTerm).filter(Boolean))];
@@ -246,7 +249,7 @@ export async function handle(req: Request, store: Store, now = Date.now(), deps:
     return fail(404, "No neighbourhood has that code. Check it with whoever sent it.");
   };
 
-  if (path === "/specials" && req.method === "GET") return specials(url, store, deps, ip, now);
+  if (path === "/specials" && req.method === "GET") return specials(req, url, store, deps, ip, now);
   if (path.startsWith("/cloud/")) return handleCloud(req, path, store, deps, ip, now);
 
   let m: RegExpMatchArray | null;

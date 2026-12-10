@@ -15,19 +15,21 @@ import type { WatchItem } from "./data/types";
 export const RUNNER = "app.lifeboard.specials";
 const ASKED_KEY = "lifeboard:notify-asked";
 
-/** What the runner is given: where to ask, what for, and the finds already shown in the app. */
-export function runnerWatch(watch: WatchItem[], postcode: string, url: string, answer: SpecialsAnswer | null, found: Found[]) {
+/** What the runner is given: where to ask, as whom (the admin's sign-in), what for, and the finds already shown in the app. */
+export function runnerWatch(watch: WatchItem[], postcode: string, url: string, answer: SpecialsAnswer | null, found: Found[], token = "") {
   return {
     url,
+    token,
     query: watch.length ? specialsQuery(watch, postcode) : "",
     watch: watch.map((w) => ({ q: cleanTerm(w.term), term: w.term, not: w.not ?? [] })),
     seen: answer ? found.flatMap((f) => f.items.map((i) => `${answer.week}:${i.id}`)) : [],
   };
 }
 
-export function useSpecialAlerts(specials: { found: Found[]; answer: SpecialsAnswer | null }, watch: WatchItem[], postcode: string) {
+export function useSpecialAlerts(specials: { found: Found[]; answer: SpecialsAnswer | null }, watch: WatchItem[], postcode: string, token?: string) {
   const native = Capacitor.isNativePlatform();
-  const details = native ? runnerWatch(watch, postcode, serviceUrl(), specials.answer, specials.found) : null;
+  // nobody but the admin has a watch list to check: the runner is told it's empty
+  const details = native ? runnerWatch(token ? watch : [], postcode, serviceUrl(), specials.answer, specials.found, token) : null;
   const key = JSON.stringify(details);
   const sent = useRef("");
 
