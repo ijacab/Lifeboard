@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Crash } from "../Crash";
 import { CloseIcon } from "./icons";
 
 /** The panel that slides in beside (or below) a room. It does not trap focus: the apartment stays usable. */
@@ -25,7 +26,19 @@ export function Sheet({ title, kicker, onClose, children }: { title: string; kic
         </button>
       </header>
       <div className="sheet-body" onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 2)}>
-        {children}
+        <Crash
+          resetKey={kicker + title}
+          fallback={(retry) => (
+            <div className="sheet-failed" role="alert">
+              <p>This couldn’t be shown just now.</p>
+              <button type="button" className="btn small" onClick={retry}>
+                Try again
+              </button>
+            </div>
+          )}
+        >
+          {children}
+        </Crash>
       </div>
     </aside>
   );

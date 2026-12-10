@@ -32,7 +32,12 @@ export function byTime(a: CalEvent, b: CalEvent): number {
 
 /** The next event that has not finished yet, today or later. */
 export function nextEvent(events: CalEvent[], todayKey: string, nowMinutes: number): CalEvent | undefined {
-  return [...events]
+  return upcomingEvents(events, todayKey, nowMinutes)[0];
+}
+
+/** The plans still ahead, soonest first: anything later today that hasn't ended, then the days after. */
+export function upcomingEvents(events: CalEvent[], todayKey: string, nowMinutes: number): CalEvent[] {
+  return events
     .filter((e) => {
       if (e.date > todayKey) return true;
       if (e.date < todayKey) return false;
@@ -40,7 +45,7 @@ export function nextEvent(events: CalEvent[], todayKey: string, nowMinutes: numb
       const ends = e.end ? minutesOf(e.end) : minutesOf(e.start) + 60;
       return ends > nowMinutes;
     })
-    .sort(byTime)[0];
+    .sort(byTime);
 }
 
 /** When a plan is, one way everywhere: "Today · 19:30", "Fri, Dec 11 · 7:30pm", "Tomorrow". */

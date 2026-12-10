@@ -17,12 +17,14 @@ import { KitchenSheet, type KitchenTab } from "./sheets/KitchenSheet";
 import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
-import { Glance } from "./Glance";
+import { Glance, PhoneToday } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
 import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
 import { AccountNudge, useAccountNudge } from "./sheets/Account";
 import { UpdateNotices } from "./UpdateNotices";
+import { applyUpdate, useUpdates } from "./update";
+import { Crash } from "./Crash";
 import { TagIcon } from "./sheets/icons";
 import { useSpecials } from "./data/specials";
 import { useSpecialAlerts } from "./notify";
@@ -60,6 +62,14 @@ const tabFromHash = (): KitchenTab => (window.location.hash === "#shopping" ? "s
 const ROOMY = "(min-width: 700px) and (min-height: 440px)";
 /** Keep in step with the .rn-what rule in styles.css. */
 const PHONE_NAV = "(max-width: 699px)";
+/** How long the hallway display leaves a sheet (or a visit, or the voice panel) open untouched. */
+const KIOSK_HOME_MS = 90_000;
+/** How long without the hub or account before the card says it's showing the last copy. */
+const STALE_MS = 5 * 60_000;
+/** How long the hallway display waits untouched before switching to a new version. */
+const KIOSK_UPDATE_MS = 10 * 60_000;
+/** A landscape hallway display big enough for the two-column card (the Pi's 1280×720, say). Keep in step with .glance.is-wide in styles.css. */
+const WIDE_HALL = "(min-width: 1000px) and (min-height: 600px) and (min-aspect-ratio: 4/3)";
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
@@ -120,7 +130,13 @@ export function App() {
   const neighbours = useNeighbours(state);
   usePublish(state);
   // Coles specials for the watch list, and a phone notification for each new one
-  const token = useSync().account()?.token;
+  const sync = useSync();
+  const token = sync.account()?.token;
+  // shared lists that haven't reached the hub or account for a while: the card says it's showing the last copy
+  const offline = (sync.status.mode === "hub" || sync.status.mode === "cloud") && !sync.status.online;
+  const [offlineSince, setOfflineSince] = useState<number | null>(null);
+  useEffect(() => setOfflineSince(offline ? Date.now() : null), [offline]);
+  const stale = offlineSince !== null && realNow.getTime() - offlineSince > STALE_MS;
   const specials = useSpecials(state, admin ? token : undefined);
   useSpecialAlerts(specials, admin ? state.watch : [], state.settings.colesPostcode, admin ? token : undefined);
   const onSale = specials.found.flatMap((f) => f.items.map((i) => i.name));
@@ -161,9 +177,16 @@ export function App() {
   const roomy = useMedia(ROOMY);
   // phones have no card, so the room buttons say what each room holds, and Shopping gets its own
   const phoneNav = useMedia(PHONE_NAV);
+  const wideHall = useMedia(WIDE_HALL) && kiosk;
+  // on a phone and on the hallway display the buttons say what each room holds, and Shopping gets its own
+  const contentNav = phoneNav || kiosk;
   const showGlance = !visiting && !framed && !homeOpen && (kiosk || roomy);
   const [glanceEl, setGlanceEl] = useState<HTMLElement | null>(null);
   const reserve = useReserve(showGlance ? glanceEl : null);
+  // a phone's stand-in for the card: the day in a few lines under the top bar, the building framed below it
+  const showToday = phoneNav && !showGlance && !visiting && !framed && !homeOpen;
+  const [todayEl, setTodayEl] = useState<HTMLElement | null>(null);
+  const todayReserve = useReserve(showToday ? todayEl : null);
   const [happy, setHappy] = useState(false);
   const happyTimer = useRef<number | undefined>(undefined);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -283,6 +306,33 @@ export function App() {
     },
     [neighbours.refresh],
   );
+  // the hallway display goes back to its card when left alone: a sheet left open would hide the day for good
+  const away = !!(open || homeOpen || voice || visiting || joinCode);
+  useEffect(() => {
+    if (!kiosk || !away) return;
+    let t = 0;
+    const back = () => {
+      // still typing something in: give it longer
+      if (typing(document.activeElement)) {
+        t = window.setTimeout(back, KIOSK_HOME_MS);
+        return;
+      }
+      close();
+      setVoice(false);
+      if (visitId) endVisit();
+      if (joinCode) endJoin(false);
+    };
+    t = window.setTimeout(back, KIOSK_HOME_MS);
+    return () => window.clearTimeout(t);
+  }, [kiosk, away, touchedAt, close, visitId, endVisit, joinCode, endJoin]);
+  // nobody restarts the hallway display, so it takes a new version itself once nobody is using it:
+  // straight away in quiet hours, otherwise after ten minutes untouched
+  const updates = useUpdates();
+  useEffect(() => {
+    if (!kiosk || !updates.ready || away) return;
+    const t = window.setTimeout(applyUpdate, dimmed ? 0 : Math.max(0, touchedAt + KIOSK_UPDATE_MS - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [kiosk, updates.ready, away, dimmed, touchedAt]);
   /** From the nudge: Your flat, scrolled to Neighbours. */
   const findNeighbours = useCallback(() => {
     openHome();
@@ -292,7 +342,8 @@ export function App() {
   const [offerAccount, accountOffered] = useAccountNudge();
   const quiet = !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed && !kiosk;
   const accountNudge = offerAccount && quiet;
-  const nudge = !offerAccount && !!serviceUrl() && !state.neighbourhood.nudged && state.neighbourhood.hoods.length === 0 && !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed;
+  // a hallway display has nobody to answer it, and it would cover the scene for good
+  const nudge = !offerAccount && !kiosk && !!serviceUrl() && !state.neighbourhood.nudged && state.neighbourhood.hoods.length === 0 && !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed;
 
   const paint = skyPaint(amb.phase, amb.sky);
   const time = formatTime(hhmmOf(amb.now), state.settings.clock);
@@ -319,6 +370,8 @@ export function App() {
       }}
     >
       <h1 className="sr-only">Lifeboard</h1>
+      {/* the flat and the card each carry on if the other can't draw */}
+      <Crash fallback={() => null}>
       <Scene
         amb={amb}
         glance={visiting ? publicGlance(visiting.owned, glance) : glance}
@@ -332,7 +385,7 @@ export function App() {
         onClose={visiting ? () => setVisitRoom(null) : close}
         onLamp={visiting ? undefined : toggleLamp}
         onPet={cheer}
-        reserve={showGlance ? reserve : null}
+        reserve={showGlance ? reserve : showToday ? todayReserve : null}
         neighbours={visiting ? neighbours.flats.filter((f) => f.id !== visiting.id) : neighbours.flats}
         autoLit={autoLit}
         onVisit={startVisit}
@@ -340,8 +393,19 @@ export function App() {
         sheets={!visiting}
         closed={visiting || admin ? undefined : ["bedroom"]}
       />
+      </Crash>
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
       {showGlance && (
+        <Crash
+          fallback={() => (
+            <section className="glance" aria-label="At a glance">
+              <p className="glance-time">
+                <time>{time}</time>
+              </p>
+              <p className="glance-date">{amb.now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</p>
+            </section>
+          )}
+        >
         <Glance
           ref={setGlanceEl}
           time={time}
@@ -362,7 +426,10 @@ export function App() {
           onKorean={() => openRoom("bedroom")}
           onHome={openHome}
           onVoice={openVoice}
+          wide={wideHall}
+          stale={stale}
         />
+        </Crash>
       )}
 
       {visiting && (
@@ -413,11 +480,28 @@ export function App() {
         </header>
       )}
 
+      {showToday && (
+        <PhoneToday
+          ref={setTodayEl}
+          facts={glance}
+          sky={amb.sky}
+          night={nightish && amb.phase !== "dawn"}
+          weather={w}
+          now={amb.now}
+          unit={state.settings.unit}
+          clock={state.settings.clock}
+          onWeather={() => openRoom("attic")}
+          onCalendar={() => openRoom("kitchen", "calendar")}
+          onTasks={() => openRoom("study")}
+          onShopping={() => openRoom("kitchen", "shopping")}
+        />
+      )}
+
       {!visiting && (
         <nav className="room-nav" aria-label="Rooms">
           {sheetRooms.map((r) => {
             // with its own Shopping button, the kitchen's button stands for the calendar alone
-            const shopping = phoneNav && r.id === "kitchen" && open === "kitchen" && kitchenTab === "shopping";
+            const shopping = contentNav && r.id === "kitchen" && open === "kitchen" && kitchenTab === "shopping";
             const pressed = open === r.id && !shopping;
             return (
               <Fragment key={r.id}>
@@ -425,7 +509,7 @@ export function App() {
                   <kbd aria-hidden="true">{r.key}</kbd> <span className="rn-room">{ROOM_LABEL[r.id]}</span>
                   <span className="rn-what">{SHEET_TITLE[r.id]}</span>
                 </button>
-                {phoneNav && r.id === "kitchen" && (
+                {contentNav && r.id === "kitchen" && (
                   <button type="button" aria-pressed={shopping} onClick={() => (shopping ? close() : openRoom("kitchen", "shopping"))}>
                     Shopping
                   </button>
@@ -450,7 +534,7 @@ export function App() {
           <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} hoods={neighbours.hoods} onVisit={(f) => startVisit(f.id)} onHoodsChanged={neighbours.refresh} />
         </Sheet>
       )}
-      {!open && !homeOpen && !voice && !visiting && (
+      {!open && !homeOpen && !voice && !visiting && !nudge && (
         <button type="button" className="voice-fab" onClick={openVoice} aria-label="Voice: say or type a command">
           <MicIcon size={26} />
         </button>

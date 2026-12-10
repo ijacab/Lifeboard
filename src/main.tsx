@@ -9,6 +9,7 @@ import "@fontsource/noto-sans-kr/700.css";
 import "@fontsource/gowun-batang/700.css";
 import "./styles.css";
 import { App } from "./App";
+import { Crash, CrashScreen, crashRecovered } from "./Crash";
 import { ConnectScreen, PairScreen } from "./PairScreen";
 import { AccountOverlays } from "./sheets/Account";
 import { StoreProvider } from "./data/store";
@@ -25,17 +26,20 @@ function fontsReady(): Promise<unknown> {
   return Promise.race([Promise.all(faces.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1200))]);
 }
 
-fontsReady().finally(() =>
+fontsReady().finally(() => {
+  crashRecovered();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <StoreProvider>
-        <ToastProvider>
-          <App />
-          <PairScreen />
-          <ConnectScreen force={new URLSearchParams(location.search).has("app")} />
-          <AccountOverlays />
-        </ToastProvider>
-      </StoreProvider>
+      <Crash fallback={() => <CrashScreen />}>
+        <StoreProvider>
+          <ToastProvider>
+            <App />
+            <PairScreen />
+            <ConnectScreen force={new URLSearchParams(location.search).has("app")} />
+            <AccountOverlays />
+          </ToastProvider>
+        </StoreProvider>
+      </Crash>
     </StrictMode>,
-  ),
-);
+  );
+});

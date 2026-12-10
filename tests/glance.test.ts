@@ -69,6 +69,7 @@ describe("publicGlance", () => {
       tasks: [{ id: "a", title: "Mine", tone: "today" as const }],
       todayLabel: { month: "DEC", day: "9", weekday: "Wednesday" },
       nextEvent: { when: "15:00", title: "Dentist" },
+      later: [{ when: "Today · 19:30", title: "Dinner with Priya" }],
       temp: "21°",
       tempLevel: 0.6,
       clock: { h: 10, m: 5 },
@@ -83,6 +84,7 @@ describe("publicGlance", () => {
     // the viewer's own clock and weather, so nothing says where the neighbour is
     expect(g.clock).toBe(viewer.clock);
     expect(g.temp).toBe("21°");
-    expect(JSON.stringify(g)).not.toMatch(/Mine|Dentist|milk|다시/);
+    expect(g.later).toBeUndefined();
+    expect(JSON.stringify(g)).not.toMatch(/Mine|Dentist|Priya|milk|다시/);
   });
 });

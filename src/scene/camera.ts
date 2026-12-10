@@ -11,8 +11,12 @@ export const WIDE = 760;
 export function sheetSize(vp: Size): { side: "right" | "bottom"; size: number } {
   // keep in step with .sheet's width in styles.css
   if (vp.w >= WIDE) return { side: "right", size: Math.min(440, Math.max(380, Math.round(vp.w * 0.42))) };
-  return { side: "bottom", size: Math.round(vp.h * 0.6) };
+  // a phone's sheet reaches up to just under the top bar (PHONE_SHEET_TOP in styles.css)
+  return { side: "bottom", size: vp.h - PHONE_SHEET_TOP };
 }
+
+/** Where a phone's sheet starts, in px from the top: just under the top bar. Keep in step with styles.css. */
+export const PHONE_SHEET_TOP = 62;
 
 /** Room kept clear for the title chip at the top and the room buttons at the bottom. */
 export const CHROME = { top: 64, bottom: 72 };
@@ -33,18 +37,23 @@ const RESERVE_GAP = 8;
 export function visibleArea(vp: Size, sheetOpen: boolean, reserve?: Reserve | null): Rect {
   const top = CHROME.top;
   if (!sheetOpen && reserve) {
-    if (reserve.right < vp.w * 0.55) {
-      const x = reserve.right + RESERVE_GAP;
-      return { x, y: 16, w: Math.max(1, vp.w - x), h: Math.max(1, vp.h - 16 - CHROME.bottom) };
-    }
+    // beside the card or below it, whichever leaves the building more room
+    const x = reserve.right + RESERVE_GAP;
+    const beside: Rect = { x, y: 16, w: Math.max(1, vp.w - x), h: Math.max(1, vp.h - 16 - CHROME.bottom) };
     const y = reserve.bottom + RESERVE_GAP;
-    return { x: 0, y, w: vp.w, h: Math.max(1, vp.h - y - CHROME.bottom) };
+    const below: Rect = { x: 0, y, w: vp.w, h: Math.max(1, vp.h - y - CHROME.bottom) };
+    return roomFor(beside) >= roomFor(below) ? beside : below;
   }
   if (!sheetOpen) return { x: 0, y: top, w: vp.w, h: Math.max(1, vp.h - top - CHROME.bottom) };
   const s = sheetSize(vp);
   return s.side === "right"
     ? { x: 0, y: top, w: vp.w - s.size, h: Math.max(1, vp.h - top - CHROME.bottom) }
     : { x: 0, y: top, w: vp.w, h: Math.max(1, vp.h - s.size - top - CHROME.bottom + 8) };
+}
+
+/** How big a building fits in an area: its shorter side counts most, as the flat is roughly square. */
+function roomFor(r: Rect): number {
+  return Math.min(r.w, r.h * 1.2);
 }
 
 /** Grow a rect about its centre. */

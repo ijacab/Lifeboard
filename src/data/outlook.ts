@@ -82,7 +82,7 @@ export function dayAhead(w: Weather, now: Date): DayPart[] {
 /** A short name for a part of the day ahead: "Evening", "Tomorrow am". */
 export function partLabel(p: DayPart): string {
   if (!p.tomorrow) return p.name;
-  return p.name === "Morning" ? "Tomorrow am" : p.name === "Afternoon" ? "Tomorrow pm" : "Tomorrow";
+  return p.name === "Morning" ? "Tomorrow am" : p.name === "Afternoon" ? "Tomorrow pm" : p.name === "Evening" ? "Tomorrow eve" : "Tomorrow";
 }
 
 /**

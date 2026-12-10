@@ -1,7 +1,7 @@
 import type { Ambience } from "../data/environment";
 import type { AppState, Task } from "../data/types";
 import { dayKey, relativeDay } from "../data/dates";
-import { nextEvent, whenLabel } from "../data/calendarSource";
+import { upcomingEvents, whenLabel } from "../data/calendarSource";
 import { toUnit } from "../data/weather";
 import { describeRepeat } from "../data/repeat";
 import { wordOfDay } from "../data/korean";
@@ -46,7 +46,8 @@ export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean
   const now = amb.now;
   const today = dayKey(now);
   const { clock, unit } = state.settings;
-  const next = nextEvent(state.events, today, now.getHours() * 60 + now.getMinutes());
+  const [next, ...after] = upcomingEvents(state.events, today, now.getHours() * 60 + now.getMinutes());
+  const weekOut = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
   const when = next ? whenLabel(next, now, clock) : "";
   const ranked = rankTasks(state.tasks, now);
   const due = openNow(state.tasks, today).length;
@@ -66,6 +67,10 @@ export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean
       weekday: now.toLocaleDateString(undefined, { weekday: "long" }),
     },
     nextEvent: next ? { when, title: next.title } : undefined,
+    later: after
+      .filter((e) => e.date < weekOut)
+      .slice(0, 2)
+      .map((e) => ({ when: whenLabel(e, now, clock), title: e.title })),
     temp: amb.temp === undefined ? undefined : `${toUnit(amb.temp, unit)}°`,
     tempLevel: amb.temp === undefined ? 0.4 : Math.min(1, Math.max(0.05, (amb.temp + 10) / 45)),
     clock: { h: now.getHours(), m: now.getMinutes() },

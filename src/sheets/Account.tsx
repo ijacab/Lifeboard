@@ -253,7 +253,7 @@ function SignedIn() {
         <>
           <h4>Signed in on</h4>
           <ul className="paired">
-            {me.sessions.map((s) => (
+            {(me.sessions ?? []).map((s) => (
               <li key={s.id}>
                 <span>
                   {s.name}

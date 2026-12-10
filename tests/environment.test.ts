@@ -134,5 +134,30 @@ describe("overrides and the cat", () => {
     expect(g.nextEvent).toEqual({ when: "Today · 15:30", title: "Dentist" });
     expect(g.clock).toEqual({ h: 14, m: 5 });
     expect(g.temp).toBeUndefined();
+    expect(g.later).toEqual([]);
+  });
+
+  it("lists the two plans after the next, within a week", () => {
+    const amb = ambience(new Date(2026, 11, 8, 14, 5), undefined, {});
+    const state = {
+      ...initialState,
+      events: [
+        { id: "far", title: "Holiday", date: "2026-12-20" },
+        { id: "b", title: "Dinner", date: "2026-12-08", start: "19:30" },
+        { id: "gone", title: "Coffee", date: "2026-12-08", start: "09:00" },
+        { id: "a", title: "Dentist", date: "2026-12-08", start: "15:30" },
+        { id: "c", title: "Team meeting", date: "2026-12-09", start: "14:00" },
+        { id: "d", title: "Gym", date: "2026-12-10", start: "07:00" },
+      ],
+    };
+    const g = buildGlance(state, amb);
+    expect(g.nextEvent?.title).toBe("Dentist");
+    expect(g.later).toEqual([
+      { when: "Today · 19:30", title: "Dinner" },
+      { when: "Tomorrow · 14:00", title: "Team meeting" },
+    ]);
+    const lone = buildGlance({ ...state, events: [state.events[3], state.events[0]] }, amb);
+    // a fortnight off isn't "later" on a glance
+    expect(lone.later).toEqual([]);
   });
 });

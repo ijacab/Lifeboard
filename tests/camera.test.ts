@@ -67,6 +67,13 @@ describe("projection", () => {
     expect(band.y + band.h).toBe(1180 - CHROME.bottom);
   });
 
+  it("keeps the building beside the hallway display's wide card, full height", () => {
+    const side = visibleArea({ w: 1280, h: 720 }, false, { right: 736, bottom: 704 });
+    expect(side.x).toBeGreaterThan(736);
+    expect(side.w).toBeGreaterThan(500);
+    expect(side.h).toBeGreaterThan(600);
+  });
+
   it("ignores the glance panel while a sheet is open", () => {
     const vp = { w: 1180, h: 820 };
     expect(visibleArea(vp, true, { right: 393, bottom: 640 })).toEqual(visibleArea(vp, true));

@@ -574,15 +574,38 @@ body {
 }
 
 @media (max-width: 759px) {
+  /* almost the whole screen for what was opened (PHONE_SHEET_TOP in camera.ts): a strip of flat made for little reading */
   .sheet {
-    top: auto;
+    top: 62px;
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    height: 60%;
+    height: auto;
     border-radius: 20px 20px 0 0;
     animation-name: slide-up;
+  }
+
+  /* the room buttons stay put as a tab bar at the bottom, over the sheet */
+  .has-sheet .room-nav {
+    z-index: 3;
+  }
+
+  .sheet-body {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* the pressed tab already says which room */
+  .sheet-head {
+    padding: 14px 18px 8px;
+  }
+
+  .sheet-head .kicker {
+    display: none;
+  }
+
+  .sheet-head h2 {
+    font-size: 1.4rem;
   }
 
   @keyframes slide-up {
@@ -594,7 +617,6 @@ body {
 
   .has-sheet .room-nav {
     left: 50%;
-    bottom: calc(60% + 10px);
   }
 
   .room-nav button {
@@ -1987,6 +2009,7 @@ kbd {
 
 @media (max-width: 440px) {
   .room-nav button {
+    min-height: 44px;
     padding: 8px 7px;
     font-size: 0.82rem;
   }
@@ -2298,7 +2321,8 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-width: 0;
+  /* never narrower than the bag and the count, so a crowded footer wraps instead */
+  min-width: 4.6em;
   max-width: 62%;
   min-height: 38px;
   margin-left: auto;
@@ -2742,7 +2766,7 @@ kbd {
   }
 
   .has-sheet .toast-slot {
-    bottom: calc(60% + 64px);
+    bottom: 78px;
   }
 }
 
@@ -4062,9 +4086,11 @@ kbd {
   margin-top: 10px;
 }
 
+/* on a phone it waits above the room buttons, clear of the top bar and the day's card */
 @media (max-width: 600px) {
   .hood-nudge {
-    top: 64px;
+    top: auto;
+    bottom: 76px;
     right: 10px;
     width: calc(100% - 20px);
   }
@@ -4406,4 +4432,405 @@ kbd {
 
 .group.account .pair-digits {
   letter-spacing: 0.12em;
+}
+
+/* ---------- when something fails to draw ---------- */
+
+.sheet-failed {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.crash-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--paper, #fbf7ef);
+  color: var(--ink);
+  text-align: center;
+  font-size: 1.1rem;
+}
+
+/* ---------- the hallway display's wide card (1280×720 and up, read from a step or two away) ---------- */
+
+/* the time, weather and next plan on the left; the list, then the shopping, on the right */
+.glance.is-wide {
+  bottom: 16px;
+  width: min(760px, 60vw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 26px;
+  padding: 24px 22px 16px;
+}
+
+/* a touch screen with no keyboard: no key hints; the buttons say what each room holds, and are big enough for a finger */
+.is-kiosk .room-nav kbd,
+.is-kiosk .room-nav .rn-room {
+  display: none;
+}
+
+.is-kiosk .room-nav .rn-what {
+  display: inline;
+}
+
+.is-kiosk .room-nav button {
+  min-height: 46px;
+  padding: 0 11px;
+  font-size: 1rem;
+}
+
+.is-kiosk .room-nav {
+  gap: 0;
+  max-width: calc(100% - var(--stage-left, 0px) - 12px);
+}
+
+.glance.is-wide .glance-todo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 4px;
+}
+
+.glance.is-wide .glance-foot {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+/* nothing under about 14px: the labels and small print were the first things lost across a hallway */
+.glance.is-wide .glance-label {
+  font-size: 0.875rem;
+}
+
+.glance.is-wide .glance-ko-label {
+  font-size: 0.82rem;
+}
+
+.glance.is-wide .glance-ko-en {
+  font-size: 1rem;
+}
+
+.glance.is-wide .glance-date {
+  font-size: 1.3rem;
+}
+
+.glance.is-wide .glance-time {
+  font-size: 5.4rem;
+}
+
+.glance.is-wide .glance-wx .glance-temp {
+  font-size: 2.4rem;
+}
+
+.glance.is-wide .glance-wx .glance-weather {
+  font-size: 1.15rem;
+}
+
+.glance.is-wide .glance-stats,
+.glance.is-wide .uv-badge {
+  font-size: 1rem;
+}
+
+.glance.is-wide .glance-feels {
+  font-size: 0.98rem;
+  white-space: nowrap;
+}
+
+/* "Tomorrow pm" may take two lines rather than run into its neighbour */
+.glance.is-wide .glance-part-name {
+  font-size: 0.85rem;
+  line-height: 1.1;
+  white-space: normal;
+  text-align: center;
+}
+
+.glance.is-wide .glance-part-rain {
+  font-size: 0.88rem;
+}
+
+.glance.is-wide .glance-part-temp {
+  font-size: 1.15rem;
+}
+
+.glance.is-wide .glance-outlook {
+  font-size: 1.05rem;
+}
+
+.glance.is-wide .glance-event-title {
+  font-size: 1.3rem;
+}
+
+.glance.is-wide .glance-event-when {
+  font-size: 1.05rem;
+}
+
+.glance.is-wide .glance-tick {
+  font-size: 1.2rem;
+}
+
+.glance.is-wide .glance-due {
+  font-size: 0.9rem;
+}
+
+.glance.is-wide .glance-more {
+  font-size: 1.02rem;
+}
+
+.glance-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 11px 14px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card-well);
+  color: var(--card-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.glance-list:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.glance-list-names {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 1.1rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+/* a crowded footer goes onto a second line rather than letting its pills run into each other */
+.glance-foot {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.glance-foot:has(.glance-sale) .glance-more-where {
+  display: none;
+}
+
+/* after the next plan, the two that follow it, smaller */
+.glance-later {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 9px 0 0;
+  border-top: 1px solid var(--card-rule);
+  list-style: none;
+}
+
+.glance-later li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 1.02rem;
+}
+
+.glance-later-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.glance-later-when {
+  flex: none;
+  color: var(--card-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- a phone's day, under the top bar ---------- */
+
+/* on a phone, the time alone up top: the day's card (or the Weather tab) has the weather */
+@media (max-width: 699px) {
+  .stamp span {
+    display: none;
+  }
+}
+
+.stamp {
+  white-space: nowrap;
+}
+
+.daycard {
+  position: absolute;
+  top: 62px;
+  left: 10px;
+  right: 10px;
+  display: grid;
+  padding: 4px 6px;
+  border-radius: 16px;
+  background: rgba(251, 247, 239, 0.9);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 10px rgba(20, 14, 40, 0.15);
+  color: var(--ink);
+}
+
+.is-dark .daycard {
+  background: rgba(30, 28, 50, 0.86);
+  color: #f3ecdf;
+  --ink-soft: #b9b0c4;
+}
+
+.low-power .daycard {
+  backdrop-filter: none;
+}
+
+.daycard button {
+  min-width: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.daycard button:active {
+  background: rgba(46, 34, 48, 0.06);
+}
+
+.daycard button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.daycard-wx {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 8px;
+}
+
+.daycard-temp {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.daycard-wx-words {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.daycard-sky {
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+
+.daycard-range {
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.daycard-outlook {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.daycard-uv {
+  align-self: start;
+  margin-top: 4px;
+}
+
+.daycard-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px;
+  border-top: 1px solid rgba(46, 34, 48, 0.08) !important;
+  border-radius: 0 !important;
+}
+
+.is-dark .daycard-row {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.daycard-key {
+  flex: none;
+  width: 4.6em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.daycard-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.98rem;
+}
+
+.daycard-val strong {
+  font-weight: 650;
+}
+
+.daycard-soft {
+  color: var(--ink-soft);
+}
+
+/* to do and shopping side by side, each half the width */
+.daycard-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.daycard-pair .daycard-key {
+  width: auto;
+}
+
+.daycard-pair .daycard-row + .daycard-row {
+  border-left: 1px solid rgba(46, 34, 48, 0.08) !important;
+}
+
+
+.glance-stale {
+  flex-basis: 100%;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--card-soft);
+}
+
+.glance-stale::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #c98a2b;
+  vertical-align: 1px;
+}
+
+.crash-screen.is-night {
+  background: #15142a;
+  color: #b9b0c4;
 }

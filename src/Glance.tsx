@@ -36,13 +36,20 @@ interface Props {
   onHome: () => void;
   /** Open the voice panel. */
   onVoice: () => void;
+  /** The hallway display's wide card: two columns, more tasks, and the shopping list written out. */
+  wide?: boolean;
+  /** Out of touch with the hub or account for a while: what's shown is the last copy. */
+  stale?: boolean;
 }
+
+/** On the wide card there's room for more of the list. */
+const WIDE_TASKS = 8;
 
 /**
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, onSale = [], meaning, koreanAudio, onKorean, onHome, onVoice }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, onSale = [], meaning, koreanAudio, onKorean, onHome, onVoice, wide = false, stale = false }, ref) {
   const voice = useKoreanVoice();
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
@@ -81,19 +88,20 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
 
   // as many rows as the card has room for, so "N more" always tells the truth
   const card = useRef<HTMLElement | null>(null);
-  const [fit, setFit] = useState(GLANCE_TASKS);
+  const most = wide ? WIDE_TASKS : GLANCE_TASKS;
+  const [fit, setFit] = useState(most);
   useEffect(() => {
-    const grow = () => setFit(GLANCE_TASKS);
+    const grow = () => setFit(most);
     window.addEventListener("resize", grow);
     return () => window.removeEventListener("resize", grow);
-  }, []);
-  useLayoutEffect(() => setFit(GLANCE_TASKS), [tasks.length]);
+  }, [most]);
+  useLayoutEffect(() => setFit(most), [tasks.length, most, facts.shopping.count]);
   useLayoutEffect(() => {
     const el = card.current;
     if (el && fit > 1 && el.scrollHeight > el.clientHeight + 1) setFit(fit - 1);
   });
   // "1 more" would take the same room as the task itself, so show it instead
-  const shown = tasks.length === fit + 1 && fit === GLANCE_TASKS ? tasks : tasks.slice(0, fit);
+  const shown = tasks.length === fit + 1 && fit === most ? tasks : tasks.slice(0, fit);
   const more = tasks.length - shown.length;
   const month = d.month.charAt(0) + d.month.slice(1).toLowerCase();
 
@@ -104,7 +112,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
         if (typeof ref === "function") ref(el);
         else if (ref) ref.current = el;
       }}
-      className="glance"
+      className={`glance${wide ? " is-wide" : ""}`}
       aria-label="At a glance"
     >
       <div className="glance-head">
@@ -142,6 +150,16 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
             </p>
           ) : (
             <p className="glance-event quiet">Nothing planned</p>
+          )}
+          {wide && facts.later && facts.later.length > 0 && (
+            <ul className="glance-later" aria-label="After that">
+              {facts.later.map((e, i) => (
+                <li key={i}>
+                  <span className="glance-later-title">{e.title}</span>
+                  <span className="glance-later-when">{e.when}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>
@@ -189,8 +207,21 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
             })}
           </ul>
         )}
+        {wide && facts.shopping.count > 0 && (
+          <button type="button" className="glance-list" onClick={onShopping} aria-label={`Shopping list, ${facts.shopping.count} to buy: ${facts.shopping.names.join(", ")}`}>
+            <span className="glance-label">
+              Shopping<span className="glance-count">{facts.shopping.count}</span>
+            </span>
+            <span className="glance-list-names">{facts.shopping.names.join(" · ")}</span>
+          </button>
+        )}
         {
           <div className="glance-foot">
+            {stale && (
+              <span className="glance-stale" role="status">
+                Offline · last copy
+              </span>
+            )}
             {more > 0 && (
               <button type="button" className="glance-more" onClick={onMore}>
                 {/* one flex item, so the space before "in the study" survives */}
@@ -206,7 +237,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
                 <span className="glance-sale-word"> on special</span>
               </button>
             )}
-            {facts.shopping.count > 0 && <ShopPill names={facts.shopping.names} beside={more + onSale.length} onOpen={onShopping} />}
+            {!wide && facts.shopping.count > 0 && <ShopPill names={facts.shopping.names} beside={more + onSale.length} onOpen={onShopping} />}
             <button type="button" className="glance-mic" onClick={onVoice} aria-label="Voice: say or type a command">
               <MicIcon size={18} />
             </button>
@@ -295,7 +326,9 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
         {sun && (
           <>
             <span className={`uv-badge uv-${uvBand(sun.peak)}`}>
-              UV {Math.round(sun.peak)} · {cap(uvWord(sun.peak))}
+              {/* the day's peak, not the reading now (the Weather sheet has that) */}
+              UV {sun.day === "now" ? "peak " : ""}
+              {Math.round(sun.peak)} · {cap(uvWord(sun.peak))}
               {sun.day === "tomorrow" ? " tomorrow" : sun.day === "later" ? " today" : ""}
             </span>
             {sunText && <span className="glance-sun">{sunText}</span>}
@@ -423,3 +456,83 @@ function ShopPill({ names, beside, onOpen }: { names: string[]; beside: number; 
     </button>
   );
 }
+
+/**
+ * A phone's glance: no room for the hallway card, so the day in four lines under the top bar:
+ * the weather and what's coming, the next plan, what's due, and the shopping. Each opens its room.
+ */
+export const PhoneToday = forwardRef<HTMLElement, {
+  facts: Facts;
+  sky: Sky;
+  night: boolean;
+  weather?: Weather;
+  now: Date;
+  unit: "c" | "f";
+  clock: "12" | "24";
+  onWeather: () => void;
+  onCalendar: () => void;
+  onTasks: () => void;
+  onShopping: () => void;
+}>(function PhoneToday({ facts, sky, night, weather: w, now, unit, clock, onWeather, onCalendar, onTasks, onShopping }, ref) {
+  const u = (c: number) => `${toUnit(c, unit)}°`;
+  const sun = w ? cardUv(w, now, night) : undefined;
+  const said = w ? outlook(w, now, unit, clock) : "";
+  const today = w?.days[0];
+  const open = facts.tasks.length;
+  // overdue counts as today: it's still to do today
+  const dueToday = facts.tasks.filter((t) => t.tone === "overdue" || t.tone === "today").length;
+  return (
+    <section ref={ref} className="daycard" aria-label="Today">
+      <button type="button" className="daycard-wx" onClick={onWeather} aria-label="Weather">
+        <SkyIcon sky={sky} size={30} night={night} />
+        <span className="daycard-temp">{w ? u(w.now.temp) : (facts.temp ?? "–")}</span>
+        <span className="daycard-wx-words">
+          <span className="daycard-sky">
+            {SKY_WORDS[sky]}
+            {today && <span className="daycard-range"> · {u(today.max)} / {u(today.min)}</span>}
+          </span>
+          {said && <span className="daycard-outlook">{said}</span>}
+        </span>
+        {sun && Math.round(sun.peak) >= 3 && (
+          <span className={`uv-badge uv-${uvBand(sun.peak)} daycard-uv`}>
+            UV {Math.round(sun.peak)}
+            {sun.day === "tomorrow" && <span className="uv-when"> tmrw</span>}
+          </span>
+        )}
+      </button>
+      <button type="button" className="daycard-row" onClick={onCalendar}>
+        <span className="daycard-key">Next</span>
+        {facts.nextEvent ? (
+          <span className="daycard-val">
+            <strong>{facts.nextEvent.title}</strong> <span className="daycard-soft">· {facts.nextEvent.when}</span>
+          </span>
+        ) : (
+          <span className="daycard-val daycard-soft">Nothing planned</span>
+        )}
+      </button>
+      <div className="daycard-pair">
+        <button type="button" className="daycard-row" onClick={onTasks}>
+          <span className="daycard-key">To do</span>
+          <span className="daycard-val">
+            {open === 0 ? (
+              <span className="daycard-soft">All clear</span>
+            ) : dueToday > 0 ? (
+              <>
+                <strong>{dueToday} today</strong>
+                {open > dueToday && <span className="daycard-soft"> · {open} in all</span>}
+              </>
+            ) : (
+              <strong>{open} waiting</strong>
+            )}
+          </span>
+        </button>
+        <button type="button" className="daycard-row" onClick={onShopping}>
+          <span className="daycard-key">Shopping</span>
+          <span className="daycard-val">
+            {facts.shopping.count > 0 ? <strong>{facts.shopping.count} to buy</strong> : <span className="daycard-soft">Nothing</span>}
+          </span>
+        </button>
+      </div>
+    </section>
+  );
+});
