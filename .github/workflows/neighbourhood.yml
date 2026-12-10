@@ -7,7 +7,8 @@ name: Neighbourhood service
 #
 # Accounts need DATA_KEY, the key their data is encrypted with. The first deploy makes one (32
 # random bytes, straight into Cloudflare, never printed or kept anywhere else) and later deploys
-# leave it alone: a new key would make everything already saved unreadable.
+# leave it alone: a new key would make everything already saved unreadable. VAPID_KEY, which phone
+# alerts are signed with, is made the same way (a new one would stop every phone's alerts).
 
 on:
   push:
@@ -16,6 +17,7 @@ on:
       - "neighbourhood/**"
       - "src/data/**"
       - "server/core.ts"
+      - "package-lock.json"
       - ".github/workflows/neighbourhood.yml"
   workflow_dispatch:
 
@@ -68,35 +70,48 @@ jobs:
         run: npx wrangler d1 migrations apply lifeboard-neighbourhood --remote
       - name: Deploy
         if: steps.ready.outputs.go == 'true'
+        env:
+          # who phone alerts say they're from: the app's address
+          PUBLIC_URL: ${{ vars.PUBLIC_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
         run: |
           set -o pipefail
-          npx wrangler deploy | tee deploy.log
+          npx wrangler deploy --var "PUBLIC_URL:$PUBLIC_URL" | tee deploy.log
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           {
             echo "### The neighbourhood service is at $url"
             echo
             echo "If the repository variable **NEIGHBOURHOOD_URL** isn't set to this yet, set it (Settings → Secrets and variables → Actions → Variables), then run **Deploy to GitHub Pages** again so the app knows where it is."
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Make the data key, once
+      - name: Make the service's keys, once
         if: steps.ready.outputs.go == 'true'
         run: |
           set -o pipefail
           npx wrangler secret list --format json > secrets.json
           # 0: it's there; 1: it isn't; anything else: the list couldn't be read, so touch nothing
-          set +e
-          node -e 'const s = JSON.parse(require("fs").readFileSync("secrets.json", "utf8")); if (!Array.isArray(s)) process.exit(2); process.exit(s.some((x) => x.name === "DATA_KEY") ? 0 : 1)'
-          has=$?
-          set -e
+          has() {
+            set +e
+            node -e 'const s = JSON.parse(require("fs").readFileSync("secrets.json", "utf8")); if (!Array.isArray(s)) process.exit(2); process.exit(s.some((x) => x.name === process.argv[1]) ? 0 : 1)' "$1"
+            local r=$?
+            set -e
+            return $r
+          }
+          make() {
+            local name=$1 r=0
+            has "$name" || r=$?
+            if [ "$r" = 0 ]; then
+              echo "$name is already set; leaving it."
+            elif [ "$r" = 1 ]; then
+              # made straight into Cloudflare, never printed or kept anywhere else
+              node "../scripts/make-key.mjs" "$name" | npx wrangler secret put "$name"
+              echo "Made $name."
+            else
+              echo "::error::Couldn't read the Worker's secrets, so $name was left alone."
+              exit 1
+            fi
+          }
+          make DATA_KEY
+          make VAPID_KEY
           rm -f secrets.json
-          if [ "$has" = 0 ]; then
-            echo "DATA_KEY is already set; leaving it."
-          elif [ "$has" = 1 ]; then
-            openssl rand -base64 32 | tr -d '\n' | npx wrangler secret put DATA_KEY
-            echo "Made DATA_KEY."
-          else
-            echo "::error::Couldn't read the Worker's secrets, so DATA_KEY was left alone."
-            exit 1
-          fi
       - name: Give the service ReefAPI's key
         if: steps.ready.outputs.go == 'true' && env.REEF_API_KEY != ''
         run: printf '%s' "$REEF_API_KEY" | npx wrangler secret put REEF_KEY

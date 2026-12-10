@@ -1,8 +1,12 @@
 name: Android app
 
-# Builds the Android app (a debug APK you can sideload) from the same web build.
+# Builds the Android app (an APK you can sideload) from the same web build.
 # On main, the Pages deploy (deploy.yml) runs this and puts the APK on the site at /download/;
 # on other branches, download it from the run's "Artifacts" at the bottom of the run page.
+#
+# It's signed with the app's own private key, which scripts/signing-key.mjs fetches from
+# Cloudflare (or makes, the first time) with the CLOUDFLARE_* secrets. Without those it's signed
+# with the public debug key, which can't install over the real app.
 on:
   workflow_call:
   push:
@@ -15,6 +19,7 @@ on:
       - "package*.json"
       - "capacitor.config.ts"
       - "vite.config.ts"
+      - "scripts/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -47,6 +52,11 @@ jobs:
           # where an invite link opens: this repository's GitHub Pages site, unless PUBLIC_URL says otherwise
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
       - run: npx cap sync android
+      - name: Fetch the signing key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/signing-key.mjs
       - name: Build the APK
         working-directory: android
         run: |
@@ -54,12 +64,21 @@ jobs:
           export LIFEBOARD_VERSION_CODE=$(( ($(date -u +%s) - 1577836800) / 60 ))
           export LIFEBOARD_VERSION_NAME=$(date -u +%Y.%m.%d.%H%M)
           echo "$LIFEBOARD_VERSION_NAME" > ../lifeboard-version.txt
-          ./gradlew assembleDebug --no-daemon --stacktrace
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk lifeboard-debug.apk
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Check the signature
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk lifeboard.apk
+          rm -f "$RUNNER_TEMP/lifeboard-release.p12"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$apksigner" verify --print-certs lifeboard.apk | tee certs.txt
+          grep -m1 'certificate SHA-256 digest' certs.txt | sed 's/.*digest: //' > lifeboard-cert.txt
+          test -s lifeboard-cert.txt
+          echo "### Signing certificate (SHA-256): $(cat lifeboard-cert.txt)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: lifeboard-debug-apk
+          name: lifeboard-apk
           path: |
-            lifeboard-debug.apk
+            lifeboard.apk
             lifeboard-version.txt
+            lifeboard-cert.txt
           if-no-files-found: error

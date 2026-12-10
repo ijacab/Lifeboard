@@ -5,6 +5,8 @@ export interface ToastMessage {
   text: string;
   /** Offers an Undo button that runs this. */
   undo?: () => void;
+  /** Offers a button that does something else ("Restart"). */
+  action?: { label: string; run: () => void };
 }
 
 const ToastCtx = createContext<(m: ToastMessage) => void>(() => {});
@@ -54,6 +56,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           }}
         >
           <span>{msg.text}</span>
+          {msg.action && (
+            <button
+              type="button"
+              className="toast-undo"
+              onClick={() => {
+                msg.action?.run();
+                dismiss();
+              }}
+            >
+              {msg.action.label}
+            </button>
+          )}
           {msg.undo && (
             <button
               type="button"

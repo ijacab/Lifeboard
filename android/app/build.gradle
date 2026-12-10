@@ -18,8 +18,9 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // a fixed debug key (Android's usual public one, password "android"), so each new APK from
-    // GitHub installs over the last one instead of asking to uninstall it first
+    // The APKs on the website are signed with a private key that the build fetches (see
+    // scripts/signing-key.mjs), so only those can install over the app. Local builds, and builds
+    // without the key, use this fixed debug key, whose password is public.
     signingConfigs {
         debug {
             storeFile file("debug.keystore")
@@ -27,15 +28,29 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        release {
+            if (System.getenv("LIFEBOARD_KEYSTORE")) {
+                storeFile file(System.getenv("LIFEBOARD_KEYSTORE"))
+                storeType "pkcs12"
+                storePassword System.getenv("LIFEBOARD_KEY_PASSWORD")
+                keyAlias System.getenv("LIFEBOARD_KEY_ALIAS")
+                keyPassword System.getenv("LIFEBOARD_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
+            signingConfig System.getenv("LIFEBOARD_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+    lint {
+        // the release build otherwise stops at lint warnings in the plugins' code
+        checkReleaseBuilds = false
     }
 }
 

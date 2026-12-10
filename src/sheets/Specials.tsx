@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { newId, useAppState, useDispatch } from "../data/store";
+import { newId, useAppState, useDispatch, useSync } from "../data/store";
+import { alertSupport, alertsWanted, disableAlerts, enableAlerts } from "../data/push";
 import { aisleFor } from "../data/aisles";
 import { WATCH_CAP } from "../data/reducer";
 import { dealText, price, type Found, type SpecialsAnswer, type SpecialsStatus } from "../data/specials";
@@ -183,6 +184,66 @@ export function WatchList({ view }: { view: SpecialsView }) {
         </label>
         . New specials start each Wednesday. Checked then and on Saturday.
       </p>
+      {watch.length > 0 && <PhoneAlerts view={view} />}
     </section>
+  );
+}
+
+/**
+ * Alerts on this device when something watched for comes on special: on an iPhone from the Home
+ * Screen, or a computer's browser, for a signed-in account. (The Android app has its own.)
+ */
+function PhoneAlerts({ view }: { view: SpecialsView }) {
+  const { status, account } = useSync();
+  const [on, setOn] = useState(alertsWanted);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const support = alertSupport();
+  if (support === "no") return null;
+  if (support === "install")
+    return (
+      <p className="watch-note">
+        For an alert on this iPhone when something comes on special: in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open Lifeboard from there.
+      </p>
+    );
+  const token = account()?.token;
+  if (status.mode !== "cloud" || !token) return <p className="watch-note">Sign in (Settings → Account) for an alert on this device when something comes on special.</p>;
+
+  const toggle = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      if (on) {
+        await disableAlerts(token);
+        setOn(false);
+      } else {
+        const week = view.answer?.week;
+        const seen = week ? view.found.flatMap((f) => f.items.map((i) => `${week}:${i.id}`)) : [];
+        await enableAlerts(token, seen);
+        setOn(true);
+      }
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Alerts couldn't be switched on just now.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <ul className="switches">
+        <li>
+          <span>Alert this device when something comes on special</span>
+          <button type="button" role="switch" aria-checked={on} className="switch" disabled={busy} onClick={() => void toggle()}>
+            <span className="sr-only">Alert this device when something comes on special</span>
+          </button>
+        </li>
+      </ul>
+      {problem && (
+        <p className="watch-note" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
   );
 }

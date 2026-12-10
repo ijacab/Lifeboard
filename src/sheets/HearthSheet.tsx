@@ -9,6 +9,9 @@ import { SyncSettings } from "./SyncSettings";
 import { AccountSettings } from "./Account";
 import { publicAppUrl } from "../data/neighbourhood";
 import { isApp } from "../PairScreen";
+import { useUpdates, WEB_VERSION } from "../update";
+import { AppUpdateCard } from "../UpdateNotices";
+import { isIos, isInstalled } from "../data/device";
 
 const LAMPS: { id: RoomId; name: string }[] = [
   { id: "study", name: "Study desk lamp" },
@@ -151,17 +154,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
         </button>
       </section>
 
-      {!isApp() && publicAppUrl() && (
-        <section className="group">
-          <h3>On your phone</h3>
-          <p className="muted small">
-            <a href={`${publicAppUrl()}download/`} target="_blank" rel="noopener">
-              Get the Android app
-            </a>
-            , with notifications when something you're watching for is on special. Or add this page to your Home screen.
-          </p>
-        </section>
-      )}
+      <PhoneSection />
 
       <section className="group">
         <h3>Getting around</h3>
@@ -193,5 +186,42 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
         </dl>
       </section>
     </>
+  );
+}
+
+/** Settings → On your phone: how to get the app, or, in the app, which version it is. */
+function PhoneSection() {
+  const u = useUpdates();
+  const site = publicAppUrl();
+  if (isApp())
+    return (
+      <section className="group">
+        <h3>This app</h3>
+        <p className="muted small">
+          Version {u.appVersion ?? "?"}, with the website from {WEB_VERSION}. It takes each change to the website by itself, and asks when the app itself needs updating.
+        </p>
+        {u.appOutdated && <AppUpdateCard />}
+      </section>
+    );
+  if (!site || isInstalled()) return null;
+  return (
+    <section className="group">
+      <h3>On your phone</h3>
+      {isIos() ? (
+        <p className="muted small">
+          Add Lifeboard to your Home Screen to use it as an app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Opened from there, it can also tell you when something you’re watching for is on special.{" "}
+          <a href={`${site}download/#iphone`} target="_blank" rel="noopener">
+            How
+          </a>
+        </p>
+      ) : (
+        <p className="muted small">
+          <a href={`${site}download/`} target="_blank" rel="noopener">
+            Get the app
+          </a>{" "}
+          for Android or iPhone, with notifications when something you’re watching for is on special.
+        </p>
+      )}
+    </section>
   );
 }

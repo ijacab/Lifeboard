@@ -44,6 +44,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Coles specials: the background runner checks every few hours and posts a notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- updating itself: a newer APK from the website, opened in Android's installer (ApkInstallerPlugin) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- the runner's plugin asks for location too; Lifeboard never uses it -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />

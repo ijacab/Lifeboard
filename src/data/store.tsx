@@ -6,6 +6,7 @@ import { SyncEngine } from "./sync";
 import { askHub, hubBase, HubLink, hubTarget, loadDevice, pair, saveDevice, type DeviceConfig } from "./hub";
 import { cloudApi, CloudError, cloudTarget, type CloudSession } from "./cloud";
 import { zoneAt } from "./dates";
+import { disableAlerts, renewAlerts } from "./push";
 
 export type SyncStatus =
   /** No hub: everything lives in this browser. */
@@ -159,7 +160,10 @@ class AppStore {
     const engine = this.makeEngine(cache, load(null));
     this.status = { mode: "cloud", email: c.email, online: false, pending: engine.pending.length };
     this.link = new HubLink(cloudTarget(c.token), {
-      open: () => engine.opened(),
+      open: () => {
+        engine.opened();
+        void renewAlerts(c.token);
+      },
       message: (m) => this.fromHub(m),
       close: () => {
         engine.closed();
@@ -200,6 +204,8 @@ class AppStore {
    * left behind on the device.
    */
   private endCloud(why?: string) {
+    // alerts were for the account's home: the service has dropped them, so does this device
+    void disableAlerts();
     this.link?.stop();
     this.link = undefined;
     this.engine = undefined;

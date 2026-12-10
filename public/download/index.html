@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lifeboard for Android</title>
-    <meta name="description" content="Download the Lifeboard app for Android." />
+    <title>Get the Lifeboard app</title>
+    <meta name="description" content="Lifeboard on Android, iPhone and computers." />
     <meta name="theme-color" content="#26305a" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <style>
@@ -126,7 +126,46 @@
         font-size: 0.92rem;
         color: var(--ink-soft);
       }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin: 0 0 18px;
+        padding: 4px;
+        border-radius: 999px;
+        background: #efe6d6;
+      }
+      .tabs a {
+        flex: 1;
+        padding: 8px 6px;
+        border-radius: 999px;
+        text-align: center;
+        color: var(--ink-soft);
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .tabs a[aria-current="true"] {
+        background: var(--paper);
+        color: var(--plum);
+        box-shadow: 0 1px 4px rgba(46, 34, 48, 0.15);
+      }
+      .note {
+        margin: 16px 0 0;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: #f3ece0;
+        font-size: 0.94rem;
+      }
+      .share {
+        display: inline-block;
+        vertical-align: -3px;
+      }
+      code {
+        font-size: 0.82rem;
+        word-break: break-all;
+      }
+      section a,
       .foot a,
+      .note a,
       .wait a {
         color: var(--plum);
         font-weight: 600;
@@ -140,46 +179,108 @@
           <img src="../icon-192.png" alt="" width="64" height="64" />
           <div>
             <p class="kicker">Lifeboard</p>
-            <h1>Lifeboard for Android</h1>
+            <h1 id="title">Get the app</h1>
           </div>
         </div>
-        <p class="lede">Your day, in a little flat at the top of a tower: to-dos, plans, shopping, the weather and a Korean word a day, with notifications when what you're watching for is on special at Coles.</p>
+        <p class="lede">Your day, in a little flat at the top of a tower: to-dos, plans, shopping, the weather and a Korean word a day, with an alert when what you're watching for is on special at Coles. Sign in on each device and they all show the same lists.</p>
 
-        <div id="get">
-          <a class="get" href="lifeboard.apk" download="lifeboard.apk">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-            </svg>
-            Download the app
-          </a>
-          <p class="meta" id="meta">Android 7 or later</p>
-        </div>
-        <p class="wait" id="wait" hidden>
-          The app is being rebuilt just now. Try again in a few minutes, or get the latest build from the
-          <a href="https://github.com/ijacab/Lifeboard/actions/workflows/android.yml">Android app runs on GitHub</a>.
-        </p>
+        <nav class="tabs" aria-label="Your device">
+          <a href="#android" data-tab="android">Android</a>
+          <a href="#iphone" data-tab="iphone">iPhone</a>
+          <a href="#computer" data-tab="computer">Computer</a>
+        </nav>
 
-        <h2>Installing it</h2>
-        <ol>
-          <li>Tap <strong>Download the app</strong>, then open <strong>lifeboard.apk</strong> when it's done.</li>
-          <li>The first time, Android asks to allow installs from your browser. Allow it, go back, and tap <strong>Install</strong>.</li>
-          <li>If Play Protect says it doesn't recognise the developer, tap <strong>More details → Install anyway</strong>. Lifeboard isn't on the Play Store, so Google hasn't seen it before.</li>
-        </ol>
+        <section id="android" data-panel="android">
+          <div id="get">
+            <a class="get" href="lifeboard.apk" download="lifeboard.apk">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+              </svg>
+              Download the app
+            </a>
+            <p class="meta" id="meta">Android 7 or later</p>
+          </div>
+          <p class="wait" id="wait" hidden>
+            The app is being rebuilt just now. Try again in a few minutes, or get the latest build from the
+            <a href="https://github.com/ijacab/Lifeboard/actions/workflows/android.yml">Android app runs on GitHub</a>.
+          </p>
 
-        <h2>The first time you open it</h2>
-        <ul>
-          <li>Connect to your home hub with its address and pairing code, or choose <strong>Use this device on its own</strong>.</li>
-          <li>Allow notifications when it asks, to hear when something you're watching for is on special.</li>
-        </ul>
+          <h2>Installing it</h2>
+          <ol>
+            <li>Tap <strong>Download the app</strong>, then open <strong>lifeboard.apk</strong> when it's done.</li>
+            <li>The first time, Android asks to allow installs from your browser. Allow it, go back, and tap <strong>Install</strong>.</li>
+            <li>If Play Protect says it doesn't recognise the developer, tap <strong>More details → Install anyway</strong>. Lifeboard isn't on the Play Store, so Google hasn't seen it before.</li>
+            <li>Open it, sign in (or make an account), and allow notifications to hear about specials.</li>
+          </ol>
 
-        <h2>Updating</h2>
-        <p style="margin: 0">Download it again from here. A newer version installs over the old one and keeps everything, pairing included.</p>
+          <h2>Updates</h2>
+          <p style="margin: 0">The app keeps itself up to date: changes to Lifeboard arrive by themselves and take over the next time you leave the app. Now and then the app itself needs replacing; it says so, and <strong>Update</strong> downloads and installs it. Android asks once to allow installs from Lifeboard.</p>
 
-        <p class="foot">Rather not install anything? <a href="../">Open Lifeboard in your browser</a>, and on Android use <strong>Add to Home screen</strong>.</p>
+          <p class="note">
+            <strong>Had the app before December 2026?</strong> It's now signed with Lifeboard's own key, so that one can't update in place. Make sure you're signed in (Settings → Account), or your lists are only on that phone. Then uninstall it and install this one. You only need to do this once.
+          </p>
+          <p class="meta" id="cert" hidden></p>
+        </section>
+
+        <section id="iphone" data-panel="iphone" hidden>
+          <p style="margin: 0 0 4px">On iPhone and iPad, Lifeboard goes on your Home Screen from Safari. It opens full screen with its own icon, works offline, sends alerts and is always the newest version. No App Store needed.</p>
+          <h2>Putting it on your Home Screen</h2>
+          <ol>
+            <li>Open <a href="../" id="open-ios">Lifeboard</a> in <strong>Safari</strong>.</li>
+            <li>
+              Tap the <strong>Share</strong> button
+              <svg class="share" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="(a box with an arrow)">
+                <path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" />
+              </svg>
+              at the bottom of the screen (at the top on iPad).
+            </li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+            <li>Open Lifeboard from your Home Screen and sign in.</li>
+          </ol>
+          <h2>Alerts for specials</h2>
+          <p style="margin: 0">In the Lifeboard on your Home Screen, open <strong>Shopping</strong>, scroll to <strong>Watching for specials</strong> and switch on <strong>Alert this device</strong>. iOS 16.4 or later.</p>
+          <p class="note">Why not the App Store? Putting an app there costs US$99 a year. The Home Screen version does everything the app would.</p>
+        </section>
+
+        <section id="computer" data-panel="computer" hidden>
+          <p style="margin: 0 0 4px"><a href="../">Open Lifeboard</a> in your browser and sign in. That's all it needs; it's always the newest version.</p>
+          <h2>As an app on your computer</h2>
+          <ul>
+            <li><strong>Chrome or Edge:</strong> click the install button at the right of the address bar (a screen with an arrow), or the menu → <strong>Install Lifeboard</strong>.</li>
+            <li><strong>Safari on a Mac:</strong> File → <strong>Add to Dock</strong>.</li>
+          </ul>
+          <h2>Alerts for specials</h2>
+          <p style="margin: 0">In <strong>Shopping</strong>, under <strong>Watching for specials</strong>, switch on <strong>Alert this device</strong>, and allow notifications.</p>
+        </section>
+
+        <p class="foot">Lists are kept in your account, encrypted, and the same on every device you sign in on. <a href="../">Open Lifeboard</a></p>
       </div>
     </main>
     <script>
-      // the deploy writes apk.json beside the app: its version, size and when it was built
+      var TITLES = { android: "Lifeboard for Android", iphone: "Lifeboard for iPhone", computer: "Lifeboard on your computer" };
+      function guess() {
+        var ua = navigator.userAgent;
+        if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iphone";
+        if (/Android/.test(ua)) return "android";
+        return "computer";
+      }
+      function show(which) {
+        if (!TITLES[which]) which = guess();
+        document.querySelectorAll("[data-panel]").forEach(function (p) {
+          p.hidden = p.getAttribute("data-panel") !== which;
+        });
+        document.querySelectorAll("[data-tab]").forEach(function (t) {
+          t.setAttribute("aria-current", t.getAttribute("data-tab") === which ? "true" : "false");
+        });
+        document.getElementById("title").textContent = TITLES[which];
+        document.title = TITLES[which];
+      }
+      show(location.hash.slice(1));
+      window.addEventListener("hashchange", function () {
+        show(location.hash.slice(1));
+      });
+
+      // the deploy writes apk.json beside the app: its version, size, when it was built and its signature
       fetch("apk.json", { cache: "no-store" })
         .then(function (res) {
           if (!res.ok) throw new Error(String(res.status));
@@ -190,6 +291,14 @@
           var when = apk.built ? new Date(apk.built).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
           var bits = [mb, apk.version ? "version " + apk.version : "", when ? "built " + when : ""].filter(Boolean);
           if (bits.length) document.getElementById("meta").textContent = bits.join(" · ") + " · Android 7 or later";
+          if (apk.cert) {
+            var cert = document.getElementById("cert");
+            cert.textContent = "Signing certificate (SHA-256): ";
+            var code = document.createElement("code");
+            code.textContent = apk.cert;
+            cert.appendChild(code);
+            cert.hidden = false;
+          }
         })
         .catch(function () {
           document.getElementById("get").hidden = true;

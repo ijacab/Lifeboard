@@ -16,6 +16,7 @@
 import { CATALOGUE, LEVELS } from "../../src/data/catalogue";
 import { checkSlot, cleanTerm, searchSpecials, type Special } from "./specials";
 import { handleCloud, type CloudStore, type Homes } from "./cloud";
+import type { Vapid } from "./push";
 
 export interface FlatRow {
   id: string;
@@ -61,6 +62,8 @@ export interface Deps {
   /** DATA_KEY, which switches on accounts (cloud.ts) and encrypts what they keep. */
   dataKey?: string;
   homes?: Homes;
+  /** VAPID_KEY, which switches on phone alerts (push.ts). */
+  vapid?: Vapid;
 }
 
 export const LIMITS = {
@@ -166,31 +169,33 @@ async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   }
 }
 
+/** What a specials lookup answers: for each word, what's on special this catalogue week. */
+export interface SpecialsLookup {
+  week: string;
+  checked: string;
+  postcode: string;
+  terms: { term: string; items: Special[]; stale?: true; error?: string }[];
+}
+
 /**
- * GET /specials?postcode=3000&q=rokeby+protein+smoothies&q=…: for each word, what's on special
- * at Coles this week. A word already searched in this check is answered from the store; a fresh
- * search that fails falls back to the last answer, marked stale.
+ * For each word, what's on special at Coles this week. A word already searched in this check is
+ * answered from the store; a fresh search counts against `who`'s daily allowance and the
+ * service's, and one that fails falls back to the last answer, marked stale. Used by GET
+ * /specials and by each home's alerts (home.ts).
  */
-async function specials(url: URL, store: Store, deps: Deps, ip: string, now: number): Promise<Response> {
-  if (!deps.reefKey) return fail(503, "Specials aren't switched on for this service.");
-  const postcode = url.searchParams.get("postcode") ?? "";
-  if (!/^\d{4}$/.test(postcode)) return fail(400, "A postcode is four numbers.");
-  const terms = [...new Set(url.searchParams.getAll("q").map(cleanTerm).filter(Boolean))];
-  if (terms.length === 0) return fail(400, "Say what to look for.");
-  if (terms.length > LIMITS.terms) return fail(400, `${LIMITS.terms} things at most.`);
+export async function lookupSpecials(store: Pick<Store, "getSearch" | "putSearch" | "hit">, reefKey: string, terms: string[], postcode: string, who: string, now: number, fetcher?: typeof fetch): Promise<SpecialsLookup> {
   const { week, slot } = checkSlot(now);
   // searched side by side: each fresh one takes a few seconds
   const out = await Promise.all(
-    terms.map(async (term): Promise<{ term: string; items: Special[]; stale?: true; error?: string }> => {
+    terms.map(async (term): Promise<SpecialsLookup["terms"][number]> => {
       // "v2": answers kept before a special needed something to show for it are searched again
       const key = await sha256(`v2|${postcode}|${term}`);
       const kept = await store.getSearch(key);
       if (kept && kept.slot === slot) return { term, items: kept.items };
       try {
-        const allowed =
-          (await store.hit(`search:${ip}`, 86_400_000, LIMITS.searchesPerAddress, now)) && (await store.hit("search:all", 86_400_000, LIMITS.searchesPerDay, now));
+        const allowed = (await store.hit(`search:${who}`, 86_400_000, LIMITS.searchesPerAddress, now)) && (await store.hit("search:all", 86_400_000, LIMITS.searchesPerDay, now));
         if (!allowed) throw new Error("too many searches today");
-        const items = await searchSpecials(term, postcode, deps.reefKey!, deps.fetch);
+        const items = await searchSpecials(term, postcode, reefKey, fetcher);
         await store.putSearch(key, slot, items);
         return { term, items };
       } catch (e) {
@@ -199,7 +204,18 @@ async function specials(url: URL, store: Store, deps: Deps, ip: string, now: num
       }
     }),
   );
-  return json(200, { week, checked: slot, postcode, terms: out });
+  return { week, checked: slot, postcode, terms: out };
+}
+
+/** GET /specials?postcode=3000&q=rokeby+protein+smoothies&q=… */
+async function specials(url: URL, store: Store, deps: Deps, ip: string, now: number): Promise<Response> {
+  if (!deps.reefKey) return fail(503, "Specials aren't switched on for this service.");
+  const postcode = url.searchParams.get("postcode") ?? "";
+  if (!/^\d{4}$/.test(postcode)) return fail(400, "A postcode is four numbers.");
+  const terms = [...new Set(url.searchParams.getAll("q").map(cleanTerm).filter(Boolean))];
+  if (terms.length === 0) return fail(400, "Say what to look for.");
+  if (terms.length > LIMITS.terms) return fail(400, `${LIMITS.terms} things at most.`);
+  return json(200, await lookupSpecials(store, deps.reefKey, terms, postcode, ip, now, deps.fetch));
 }
 
 export async function handle(req: Request, store: Store, now = Date.now(), deps: Deps = {}): Promise<Response> {

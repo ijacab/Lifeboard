@@ -9,10 +9,17 @@
  *
  * Only the Worker reaches it, after it has checked the device's session; it says which session
  * in a header, so the session's sockets can be closed when it signs out.
+ *
+ * It also sends the home's phone alerts (push.ts): devices that asked for them are kept here,
+ * encrypted like the lists, and an alarm looks up the watch list's specials each Wednesday and
+ * Saturday morning.
  */
 import { HubCore, isOp, type Saved } from "../../server/core";
 import type { ClientMessage, HubMessage } from "../../src/data/protocol";
-import { keysFrom, open, seal, type Bytes } from "./seal";
+import type { SpecialsAnswer } from "../../src/data/specialsMatch";
+import { cleanTerm } from "./specials";
+import { newAlert, nextCheck, type Alert, type PushSub } from "./push";
+import { keysFrom, open, openText, seal, type Bytes } from "./seal";
 
 /** As much of Cloudflare's Durable Object API as this uses. */
 export interface HomeSocket {
@@ -24,6 +31,9 @@ export interface HomeStorage {
   put(entries: Record<string, unknown>): Promise<void>;
   delete(keys: string[]): Promise<number>;
   deleteAll(): Promise<void>;
+  getAlarm(): Promise<number | null>;
+  setAlarm(at: number): Promise<void>;
+  deleteAlarm(): Promise<void>;
 }
 export interface HomeState {
   id: { toString(): string };
@@ -35,6 +45,30 @@ export interface HomeState {
 export interface HomeEnv {
   DATA_KEY?: string;
 }
+
+/** What a home needs from outside for its alerts: given by worker.ts, faked in the tests. */
+export interface HomeTools {
+  /** This week's specials for these words near this postcode (service.ts's lookupSpecials). */
+  lookup?(terms: string[], postcode: string, who: string, now: number): Promise<SpecialsAnswer>;
+  /** Send one alert; the push service's status. */
+  push?(sub: PushSub, alert: Alert): Promise<number>;
+  now?(): number;
+}
+
+/** A device that asked for alerts. */
+interface Subscriber {
+  session: string;
+  sub: PushSub;
+  added: number;
+}
+
+/** What's kept for alerts: who gets them, and what they've been told ("week:product"). */
+interface Alerts {
+  subs: Subscriber[];
+  told: string[];
+}
+
+export const PUSH_LIMITS = { devices: 20, told: 300 };
 
 /** Saved in pieces this size, well inside what one stored value may be. */
 export const CHUNK = 100_000;
@@ -51,6 +85,7 @@ export class Home {
   constructor(
     private readonly ctx: HomeState,
     private readonly env: HomeEnv,
+    private readonly tools: HomeTools = {},
   ) {
     void ctx.blockConcurrencyWhile(() => this.load());
   }
@@ -104,16 +139,107 @@ export class Home {
     if (url.pathname === "/close" && req.method === "POST") {
       const { sessions, code } = (await req.json()) as { sessions: string[]; code: number };
       for (const s of sessions) for (const ws of this.ctx.getWebSockets(s)) closeQuietly(ws, code, code === CLOSE.moved ? "Moved" : "Signed out");
+      // a device that's signed out, or moved to another home, stops getting this one's alerts
+      await this.unsubscribe(sessions);
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/push/add" && req.method === "POST") {
+      const { session, sub, seen } = (await req.json()) as { session: string; sub: PushSub; seen?: unknown };
+      const a = await this.alerts();
+      a.subs = a.subs.filter((s) => s.sub.endpoint !== sub.endpoint && s.session !== session);
+      a.subs.push({ session, sub, added: this.now() });
+      // the oldest go once there are too many
+      a.subs = a.subs.slice(-PUSH_LIMITS.devices);
+      // what the device is showing already needn't be told of again
+      if (Array.isArray(seen)) this.remember(a, seen.filter((k): k is string => typeof k === "string" && k.length <= 120).slice(0, 100));
+      await this.keepAlerts(a);
+      if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(nextCheck(this.now()));
+      return Response.json({ devices: a.subs.length });
+    }
+    if (url.pathname === "/push/remove" && req.method === "POST") {
+      const { session } = (await req.json()) as { session: string };
+      await this.unsubscribe([session]);
       return new Response(null, { status: 204 });
     }
     if (url.pathname === "/wipe" && req.method === "POST") {
       for (const ws of this.ctx.getWebSockets()) closeQuietly(ws, CLOSE.signedOut, "Home closed");
+      await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
       this.core = new HubCore();
       this.chunks = 0;
       return new Response(null, { status: 204 });
     }
     return new Response("not here", { status: 404 });
+  }
+
+  private now() {
+    return this.tools.now?.() ?? Date.now();
+  }
+
+  private async alerts(): Promise<Alerts> {
+    const sealed = (await this.ctx.storage.get<Uint8Array>(["alerts"])).get("alerts");
+    if (!sealed || !this.env.DATA_KEY) return { subs: [], told: [] };
+    const { state } = await keysFrom(this.env.DATA_KEY);
+    return JSON.parse(await openText(state, sealed as Bytes, `alerts:${this.ctx.id.toString()}`)) as Alerts;
+  }
+
+  private async keepAlerts(a: Alerts) {
+    if (!a.subs.length) {
+      // nobody to tell: nothing kept, and no alarm
+      await this.ctx.storage.delete(["alerts"]);
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const { state } = await keysFrom(this.env.DATA_KEY!);
+    await this.ctx.storage.put({ alerts: await seal(state, JSON.stringify(a), `alerts:${this.ctx.id.toString()}`) });
+  }
+
+  private remember(a: Alerts, keys: string[]) {
+    const all = new Set(a.told);
+    for (const k of keys) all.add(k);
+    a.told = [...all].slice(-PUSH_LIMITS.told);
+  }
+
+  private async unsubscribe(sessions: string[]) {
+    const a = await this.alerts();
+    const left = a.subs.filter((s) => !sessions.includes(s.session));
+    if (left.length === a.subs.length) return;
+    a.subs = left;
+    await this.keepAlerts(a);
+  }
+
+  /** Wednesday and Saturday mornings: tell this home's devices of anything new on special. */
+  async alarm() {
+    if (!this.env.DATA_KEY) return;
+    const now = this.now();
+    const a = await this.alerts();
+    if (!a.subs.length) return;
+    // the next check is set first, so a failure here doesn't stop the ones after
+    await this.ctx.storage.setAlarm(nextCheck(now));
+    const { watch, settings } = this.core.state;
+    const terms = [...new Set(watch.map((w) => cleanTerm(w.term)).filter(Boolean))].slice(0, 10);
+    if (!terms.length || !this.tools.lookup || !this.tools.push) return;
+    const answer = await this.tools.lookup(terms, settings.colesPostcode || "3000", `home:${this.ctx.id.toString()}`, now);
+    const found = newAlert(watch, answer, a.told);
+    if (!found) return;
+    const gone = new Set<string>();
+    let sent = 0;
+    for (const s of a.subs) {
+      try {
+        const status = await this.tools.push(s.sub, found.alert);
+        if (status === 404 || status === 410) gone.add(s.sub.endpoint);
+        else if (status >= 200 && status < 300) sent++;
+        else console.error(`push: ${status}`);
+      } catch (e) {
+        console.error(`push: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    // the subscriptions as they are now: a device may have come or gone while this ran
+    const after = await this.alerts();
+    after.subs = after.subs.filter((s) => !gone.has(s.sub.endpoint));
+    // told once it reached a device; if none took it, the next check tries again
+    if (sent) this.remember(after, found.keys);
+    await this.keepAlerts(after);
   }
 
   async webSocketMessage(ws: HomeSocket, data: string | ArrayBuffer) {

@@ -18,6 +18,8 @@ jobs:
   # the Android app, for /download/ (the same build as the "Android app" workflow)
   apk:
     uses: ./.github/workflows/android.yml
+    # for the app's signing key (see android.yml)
+    secrets: inherit
 
   build:
     needs: apk
@@ -38,21 +40,24 @@ jobs:
           VITE_NEIGHBOURHOOD_URL: ${{ vars.NEIGHBOURHOOD_URL }}
           # where an invite link opens: this repository's GitHub Pages site, unless PUBLIC_URL says otherwise
           VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+      # the list of the site's files and their hashes, which the Android app updates itself from
+      - run: node scripts/web-release.mjs dist
       - name: Fetch the Android app
         id: apk
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: lifeboard-debug-apk
+          name: lifeboard-apk
           path: apk
       - name: Put the Android app at /download/
         if: steps.apk.outcome == 'success'
         run: |
           mkdir -p dist/download
-          mv apk/lifeboard-debug.apk dist/download/lifeboard.apk
+          mv apk/lifeboard.apk dist/download/lifeboard.apk
           size=$(stat -c %s dist/download/lifeboard.apk)
           version=$(cat apk/lifeboard-version.txt 2>/dev/null || echo "")
-          printf '{"version":"%s","bytes":%s,"built":"%s"}\n' "$version" "$size" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/download/apk.json
+          cert=$(cat apk/lifeboard-cert.txt 2>/dev/null || echo "")
+          printf '{"version":"%s","bytes":%s,"built":"%s","cert":"%s"}\n' "$version" "$size" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$cert" > dist/download/apk.json
           cat dist/download/apk.json
       - uses: actions/upload-pages-artifact@v3
         with:

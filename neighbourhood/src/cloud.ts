@@ -12,6 +12,7 @@
  * - People share a home with an invite code that lasts a week.
  */
 import { CLOSE } from "./home";
+import { cleanSub, type Vapid } from "./push";
 import { b64, keysFrom, mac, openText, randomId, random, same, seal, sha256, unb64, type Keys } from "./seal";
 
 export interface AccountRow {
@@ -63,6 +64,8 @@ export interface CloudDeps {
   /** DATA_KEY; without it accounts are off. */
   dataKey?: string;
   homes?: Homes;
+  /** The key phone alerts are signed with (push.ts); without it there are none. */
+  vapid?: Vapid;
 }
 
 export const CLOUD_LIMITS = {
@@ -160,6 +163,12 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
   };
   const bearer = () => req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
 
+  // what a browser needs to ask for alerts: the service's public key
+  if (path === "/cloud/push/key" && req.method === "GET") {
+    if (!deps.vapid) return fail(503, "Phone alerts aren't switched on for this service.");
+    return json(200, { key: deps.vapid.publicKey });
+  }
+
   const passwordOk = async (a: AccountRow, key: unknown) => typeof key === "string" && KEY_RE.test(key) && same(a.verifier, await verifierOf(keys, a.salt, key));
 
   // the sync connection: the token comes as a WebSocket subprotocol ("lifeboard", token), since a browser can't set headers on one
@@ -225,6 +234,22 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
   if (path === "/cloud/signout" && req.method === "POST") {
     await store.deleteSession(session.id);
     await closeSockets(deps, account.home, [session.id], CLOSE.signedOut);
+    return json(200, { ok: true });
+  }
+
+  // phone alerts for this device, from its home (home.ts)
+  if (path === "/cloud/push" && req.method === "POST") {
+    if (!deps.vapid) return fail(503, "Phone alerts aren't switched on for this service.");
+    const b = await body(req);
+    const sub = cleanSub(b?.subscription);
+    if (!b || !sub) return fail(400, "That browser's alerts can't be used here.");
+    const seen = Array.isArray(b.seen) ? b.seen.filter((k): k is string => typeof k === "string" && k.length <= 120).slice(0, 100) : [];
+    const res = await deps.homes.fetch(account.home, new Request("https://home/push/add", { method: "POST", body: JSON.stringify({ session: session.id, sub, seen }) }));
+    if (!res.ok) return fail(503, "Alerts couldn't be switched on just now.");
+    return json(200, { ok: true });
+  }
+  if (path === "/cloud/push" && req.method === "DELETE") {
+    await deps.homes.fetch(account.home, new Request("https://home/push/remove", { method: "POST", body: JSON.stringify({ session: session.id }) }));
     return json(200, { ok: true });
   }
 

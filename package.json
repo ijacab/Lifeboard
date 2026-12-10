@@ -17,6 +17,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/background-runner": "^3.0.0",
     "@capacitor/core": "^8.6.3",
+    "@capgo/capacitor-updater": "^8.54.2",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/gowun-batang": "^5.3.1",
     "@fontsource/kalam": "^5.3.1",
@@ -28,6 +29,7 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0",
     "@capacitor/cli": "^8.6.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
@@ -37,6 +39,7 @@
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   }
 }

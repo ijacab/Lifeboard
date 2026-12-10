@@ -102,6 +102,10 @@ export const cloudApi = {
   invite: (token: string) => call<{ code: string; until: number }>("/cloud/invite", { token, body: {} }),
   join: (token: string, code: string) => call<{ home: string; people: number }>("/cloud/join", { token, body: { code } }),
   leave: (token: string) => call<{ home: string; people: number }>("/cloud/leave", { token, body: {} }),
+  /** Phone alerts (src/data/push.ts). */
+  pushKey: () => call<{ key: string }>("/cloud/push/key"),
+  pushOn: (token: string, subscription: PushSubscriptionJSON, seen: string[]) => call<{ ok: true }>("/cloud/push", { token, body: { subscription, seen } }),
+  pushOff: (token: string) => call<{ ok: true }>("/cloud/push", { token, method: "DELETE" }),
   async deleteAccount(token: string, email: string, password: string) {
     return call<{ deleted: true }>("/cloud/delete", { token, body: { key: await passwordKey(email, password) } });
   },

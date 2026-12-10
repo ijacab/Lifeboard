@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { handle } from "../neighbourhood/src/service";
 import { MemoryStore } from "../neighbourhood/src/memory";
-import { CHUNK, CLOSE, Home, type HomeSocket, type HomeState } from "../neighbourhood/src/home";
+import { CHUNK, CLOSE, Home, type HomeSocket, type HomeState, type HomeTools } from "../neighbourhood/src/home";
+import { cleanSub, newAlert, nextCheck, sendPush, vapidFrom, type Alert, type PushSub, type Vapid } from "../neighbourhood/src/push";
+import { generateKeyPairSync, webcrypto } from "node:crypto";
+import type { SpecialsAnswer } from "../src/data/specialsMatch";
 import { b64, random } from "../neighbourhood/src/seal";
 import { CLOUD_LIMITS, homeCode, type Homes } from "../neighbourhood/src/cloud";
 import { applyOp, type HubMessage, type Op } from "../src/data/protocol";
@@ -29,8 +32,10 @@ class FakeSocket implements HomeSocket {
 function fakeState(id: string, storage = new Map<string, unknown>()) {
   const sockets: { ws: FakeSocket; tags: string[] }[] = [];
   let ready: Promise<unknown> = Promise.resolve();
-  const ctx: HomeState & { ready: () => Promise<unknown>; sockets: typeof sockets; data: Map<string, unknown> } = {
+  const alarm: { at: number | null } = { at: null };
+  const ctx: HomeState & { ready: () => Promise<unknown>; sockets: typeof sockets; data: Map<string, unknown>; alarm: typeof alarm } = {
     id: { toString: () => id },
+    alarm,
     data: storage,
     sockets,
     ready: () => ready,
@@ -48,6 +53,15 @@ function fakeState(id: string, storage = new Map<string, unknown>()) {
       },
       async deleteAll() {
         storage.clear();
+      },
+      async getAlarm() {
+        return alarm.at;
+      },
+      async setAlarm(at: number) {
+        alarm.at = at;
+      },
+      async deleteAlarm() {
+        alarm.at = null;
       },
     },
     blockConcurrencyWhile<T>(f: () => Promise<T>) {
@@ -69,11 +83,12 @@ function fakeState(id: string, storage = new Map<string, unknown>()) {
 class FakeHomes implements Homes {
   homes = new Map<string, { home: Home; ctx: ReturnType<typeof fakeState> }>();
   syncs: { home: string; session: string | null }[] = [];
+  tools: HomeTools = {};
   get(home: string) {
     let h = this.homes.get(home);
     if (!h) {
       const ctx = fakeState(`id-${home}`);
-      h = { home: new Home(ctx, { DATA_KEY }), ctx };
+      h = { home: new Home(ctx, { DATA_KEY }, this.tools), ctx };
       this.homes.set(home, h);
     }
     return h;
@@ -96,6 +111,7 @@ let store: MemoryStore;
 let homes: FakeHomes;
 let now: number;
 let ip: string;
+let vapid: Vapid | undefined;
 
 const call = async (path: string, opts: { method?: string; token?: string; body?: unknown; headers?: Record<string, string> } = {}) => {
   const res = await handle(
@@ -106,7 +122,7 @@ const call = async (path: string, opts: { method?: string; token?: string; body?
     }),
     store,
     now,
-    { dataKey: DATA_KEY, homes },
+    { dataKey: DATA_KEY, homes, vapid },
   );
   return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> & { error?: string } };
 };
@@ -122,6 +138,7 @@ beforeEach(() => {
   homes = new FakeHomes();
   now = T0;
   ip = "203.0.113.7";
+  vapid = undefined;
 });
 
 describe("accounts", () => {
@@ -375,5 +392,154 @@ describe("a change lands on the day it was made, wherever it's applied", () => {
     ny = applyOp(ny, { id: "a", at, tz: -300, action: { type: "task/add", id: "t", title: "Water the plants", repeat: { kind: "daily", every: 1 }, due: "2026-12-09", now: at } });
     ny = applyOp(ny, { id: "b", at, tz: -300, action: { type: "task/toggle", id: "t", now: at } });
     expect(ny.tasks[0].due).toBe("2026-12-10");
+  });
+});
+
+/** A VAPID key as the deploy makes one (neighbourhood.yml). */
+function makeVapid(): Vapid {
+  const jwk = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+  const pub = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x!, "base64url"), Buffer.from(jwk.y!, "base64url")]).toString("base64url");
+  return vapidFrom(JSON.stringify({ publicKey: pub, privateKey: jwk.d }), "https://example.github.io/Lifeboard/")!;
+}
+
+/** A browser's subscription, with real keys. */
+async function browserSub(endpoint = `https://fcm.googleapis.com/fcm/send/${b64(random(12))}`): Promise<PushSub> {
+  const pair = (await webcrypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+  const raw = Buffer.from(await webcrypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url");
+  return { endpoint, keys: { p256dh: raw, auth: Buffer.from(random(16)).toString("base64url") } };
+}
+
+const special = (id: string, name: string, price = 3, was = 5) => ({ id, name, size: null, price, was, save: was - price, offer: null, url: null });
+
+describe("phone alerts", () => {
+  // Wednesday 10 December 2025, 6:20am in Melbourne: just after the specials changed
+  const WED = Date.UTC(2025, 11, 9, 19, 20);
+
+  it("only keeps subscriptions from the browsers' push services", () => {
+    expect(cleanSub({ endpoint: "https://fcm.googleapis.com/fcm/send/abc", keys: { p256dh: "BAbc", auth: "xyz" } })).not.toBeNull();
+    expect(cleanSub({ endpoint: "https://web.push.apple.com/QAbc", keys: { p256dh: "BAbc", auth: "xyz" } })).not.toBeNull();
+    expect(cleanSub({ endpoint: "https://evil.example/hook", keys: { p256dh: "BAbc", auth: "xyz" } })).toBeNull();
+    expect(cleanSub({ endpoint: "http://fcm.googleapis.com/x", keys: { p256dh: "BAbc", auth: "xyz" } })).toBeNull();
+    expect(cleanSub({ endpoint: "https://fcm.googleapis.com:8443/x", keys: { p256dh: "BAbc", auth: "xyz" } })).toBeNull();
+    expect(cleanSub({ endpoint: "https://fcm.googleapis.com.evil.example/x", keys: { p256dh: "BAbc", auth: "xyz" } })).toBeNull();
+    expect(cleanSub({ endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: "<script>", auth: "xyz" } })).toBeNull();
+  });
+
+  it("checks again just after the specials change: 6:15am Melbourne time, Wednesday and Saturday", () => {
+    const fmt = (t: number) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);
+    const a = nextCheck(WED);
+    expect(fmt(a)).toBe("Sat 06:15");
+    expect(fmt(nextCheck(a))).toBe("Wed 06:15");
+    // from just before Wednesday's change, it's that morning
+    expect(fmt(nextCheck(Date.UTC(2025, 11, 9, 18, 0)))).toBe("Wed 06:15");
+  });
+
+  it("says what's new on the watch list, and not what it's told of already", () => {
+    const watch = [{ id: "w", term: "gym bod choc dip stick ice creams", addedAt: 0 }];
+    const answer: SpecialsAnswer = { week: "2025-12-10", checked: "2025-12-10", postcode: "3000", terms: [{ term: "gym bod choc dip stick ice creams", items: [special("1", "Gym Bod Choc Dipped Sticks"), special("2", "Bulla Choc Top Tub")] }] };
+    const first = newAlert(watch, answer, [])!;
+    expect(first.keys).toEqual(["2025-12-10:1"]);
+    expect(first.alert).toMatchObject({ title: "On special at Coles", tag: "specials-2025-12-10", url: "./#shopping" });
+    expect(first.alert.body).toContain("Gym Bod Choc Dipped Sticks: $3.00");
+    expect(newAlert(watch, answer, first.keys)).toBeNull();
+  });
+
+  it("signs and encrypts each alert for the device's push service", async () => {
+    const v = makeVapid();
+    const sub = await browserSub();
+    let sent: { url: string; init: RequestInit } | undefined;
+    const status = await sendPush(sub, { title: "On special at Coles", body: "Milk", tag: "t", url: "./" }, v, async (url, init) => {
+      sent = { url: String(url), init: init! };
+      return new Response(null, { status: 201 });
+    });
+    expect(status).toBe(201);
+    expect(sent!.url).toBe(sub.endpoint);
+    const h = sent!.init.headers as Record<string, string>;
+    expect(h["content-encoding"]).toBe("aes128gcm");
+    expect(h.authorization).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+    const claims = JSON.parse(Buffer.from(h.authorization.split(/[ .,]/)[2], "base64url").toString());
+    expect(claims).toMatchObject({ aud: "https://fcm.googleapis.com", sub: "https://example.github.io/Lifeboard/" });
+    // the message itself isn't readable on the way
+    expect(Buffer.from(sent!.init.body as Uint8Array).toString()).not.toContain("Milk");
+  });
+
+  it("keeps a signed-in device's subscription in its home, encrypted, and alerts it once per new special", async () => {
+    vapid = makeVapid();
+    expect((await call("/cloud/push/key")).body).toEqual({ key: vapid.publicKey });
+    const looked: { terms: string[]; postcode: string }[] = [];
+    let items = [special("1", "Rokeby Farms Protein Smoothie Chocolate")];
+    const pushed: { endpoint: string; alert: Alert }[] = [];
+    let answerWith = 201;
+    homes.tools = {
+      now: () => now,
+      lookup: async (terms, postcode) => {
+        looked.push({ terms, postcode });
+        return { week: "2025-12-10", checked: "2025-12-10", postcode, terms: terms.map((term) => ({ term, items })) };
+      },
+      push: async (sub, alert) => {
+        pushed.push({ endpoint: sub.endpoint, alert });
+        return answerWith;
+      },
+    };
+    now = WED;
+    const me = await signUp("sam@example.com");
+    const h = homes.get(me.home);
+    // the watch list, as the app would send it
+    const ws = new FakeSocket();
+    h.ctx.acceptWebSocket(ws, [me.session]);
+    await h.home.webSocketMessage(ws, JSON.stringify({ t: "op", op: { id: "w1", at: now, action: { type: "watch/add", id: "w", term: "Rokeby protein smoothies", now } } }));
+
+    expect((await call("/cloud/push", { token: me.token, body: { subscription: { endpoint: "https://evil.example/x", keys: { p256dh: "B", auth: "a" } } } })).status).toBe(400);
+    const sub = await browserSub();
+    expect((await call("/cloud/push", { token: me.token, body: { subscription: sub } })).status).toBe(200);
+    expect((await call("/cloud/push", { body: { subscription: sub } })).status).toBe(401);
+    const stored = [...h.ctx.data.values()].map((v) => (v instanceof Uint8Array ? Buffer.from(v).toString("latin1") : JSON.stringify(v))).join("");
+    expect(stored).not.toContain("fcm.googleapis");
+    expect(h.ctx.alarm.at).toBe(nextCheck(WED));
+
+    // the alarm: one alert, and none for the same special next time
+    await h.home.alarm();
+    expect(looked).toEqual([{ terms: ["rokeby protein smoothies"], postcode: "3000" }]);
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0].endpoint).toBe(sub.endpoint);
+    expect(pushed[0].alert.body).toContain("Rokeby Farms Protein Smoothie Chocolate");
+    expect(h.ctx.alarm.at).toBe(nextCheck(WED));
+    await h.home.alarm();
+    expect(pushed).toHaveLength(1);
+    items = [...items, special("2", "Rokeby Farms Protein Smoothie Vanilla")];
+    await h.home.alarm();
+    expect(pushed).toHaveLength(2);
+    expect(pushed[1].alert.body).toContain("Vanilla");
+    expect(pushed[1].alert.body).not.toContain("Chocolate");
+
+    // a device that's gone is dropped, and with nobody left there's no alarm
+    items = [...items, special("3", "Rokeby Farms Protein Smoothie Banana")];
+    answerWith = 410;
+    await h.home.alarm();
+    expect(pushed).toHaveLength(3);
+    expect(h.ctx.alarm.at).toBeNull();
+    expect(h.ctx.data.has("alerts")).toBe(false);
+  });
+
+  it("stops alerting a device when it switches them off or signs out", async () => {
+    vapid = makeVapid();
+    homes.tools = { now: () => now };
+    const me = await signUp("kim@example.com");
+    const h = homes.get(me.home);
+    expect((await call("/cloud/push", { token: me.token, body: { subscription: await browserSub() } })).status).toBe(200);
+    expect(h.ctx.data.has("alerts")).toBe(true);
+    expect((await call("/cloud/push", { token: me.token, method: "DELETE" })).status).toBe(200);
+    expect(h.ctx.data.has("alerts")).toBe(false);
+    expect(h.ctx.alarm.at).toBeNull();
+
+    expect((await call("/cloud/push", { token: me.token, body: { subscription: await browserSub() } })).status).toBe(200);
+    expect((await call("/cloud/signout", { token: me.token, body: {} })).status).toBe(200);
+    expect(h.ctx.data.has("alerts")).toBe(false);
+  });
+
+  it("is off without the service's key", async () => {
+    const me = await signUp("lee@example.com");
+    expect((await call("/cloud/push/key")).status).toBe(503);
+    expect((await call("/cloud/push", { token: me.token, body: { subscription: await browserSub() } })).status).toBe(503);
   });
 });

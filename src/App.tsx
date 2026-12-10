@@ -22,6 +22,7 @@ import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
 import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
 import { AccountNudge, useAccountNudge } from "./sheets/Account";
+import { UpdateNotices } from "./UpdateNotices";
 import { TagIcon } from "./sheets/icons";
 import { useSpecials } from "./data/specials";
 import { useSpecialAlerts } from "./notify";
@@ -448,6 +449,7 @@ export function App() {
         </button>
       )}
       {voice && <VoicePanel onClose={closeVoice} weather={w} now={amb.now} />}
+      <UpdateNotices hold={!quiet} />
       {accountNudge && <AccountNudge onDone={accountOffered} />}
       {nudge && <HoodNudge onOpen={findNeighbours} />}
       {joinCode && <JoinPrompt code={joinCode} onClose={endJoin} />}
