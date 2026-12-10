@@ -1,6 +1,6 @@
-import { load, reducer } from "../src/data/reducer";
+import { load } from "../src/data/reducer";
 import type { AppState } from "../src/data/types";
-import type { HubMessage, Op } from "../src/data/protocol";
+import { applyOp, type HubMessage, type Op } from "../src/data/protocol";
 
 /** How many recent change ids the hub remembers, to spot one sent twice. */
 const REMEMBER = 2000;
@@ -35,7 +35,7 @@ export class HubCore {
   /** Apply a change. Undefined if it had already been applied. */
   apply(op: Op): { rev: number; op: Op } | undefined {
     if (this.seen.has(op.id)) return undefined;
-    this.state = reducer(this.state, op.action, op.at);
+    this.state = applyOp(this.state, op);
     this.rev++;
     this.recent.push(op.id);
     this.seen.add(op.id);
@@ -56,5 +56,5 @@ export class HubCore {
 export function isOp(x: unknown): x is Op {
   if (!x || typeof x !== "object") return false;
   const o = x as Record<string, unknown>;
-  return typeof o.id === "string" && o.id.length > 0 && o.id.length <= 100 && typeof o.at === "number" && Number.isFinite(o.at) && !!o.action && typeof o.action === "object" && typeof (o.action as { type?: unknown }).type === "string";
+  return typeof o.id === "string" && o.id.length > 0 && o.id.length <= 100 && typeof o.at === "number" && Number.isFinite(o.at) && (o.tz === undefined || typeof o.tz === "number") && !!o.action && typeof o.action === "object" && typeof (o.action as { type?: unknown }).type === "string";
 }

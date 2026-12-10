@@ -14,6 +14,8 @@ export interface DeviceConfig {
   moved?: boolean;
   /** Chose to keep this device to itself, even though a hub is there. */
   alone?: boolean;
+  /** Signed in to an account: synced through Lifeboard's service instead of a hub. */
+  cloud?: { token: string; email: string; home: string; session: string };
 }
 
 const DEVICE_KEY = "lifeboard:device";
@@ -64,6 +66,8 @@ export function deviceName(): string {
   if (/iPad|Macintosh.*Mobile/.test(ua)) return "iPad";
   if (/Mac OS X/.test(ua)) return "Mac";
   if (/Windows/.test(ua)) return "Windows computer";
+  if (/CrOS/.test(ua)) return "Chromebook";
+  if (/Linux/.test(ua)) return "Linux computer";
   return "Browser";
 }
 
@@ -100,9 +104,33 @@ export async function forgetDevice(base: string, id: string): Promise<void> {
   await fetch(`${base}/api/devices/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
 }
 
+/** Where a sync connection goes, and how to tell a refusal from a dropped line. */
+export interface LinkTarget {
+  url: string;
+  /** WebSocket subprotocols: how the cloud service is given a device's token. */
+  protocols?: string[];
+  /** After a connection that failed before it opened: false if this device is no longer let in. */
+  allowed(): Promise<boolean>;
+}
+
+/** The home hub's sync connection for a device with this token. */
+export function hubTarget(base: string, token: string | undefined): LinkTarget {
+  const url = new URL(`${base}/api/sync`, location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  if (token) url.searchParams.set("token", token);
+  return {
+    url: url.toString(),
+    // refused before it opened: the token may be gone; ask the hub
+    allowed: async () => !token || (await askHub(base, token).then((info) => !info || info.allowed)),
+  };
+}
+
+/** Close codes: the device was signed out (or unpaired), or its account moved to another home. */
+export const CLOSED = { refused: 4001, moved: 4003 } as const;
+
 /**
- * The WebSocket to the hub, reconnecting by itself (sooner at first, then every half minute)
- * and straight away when the device comes back online or the page is shown again.
+ * The WebSocket to the hub or the cloud service, reconnecting by itself (sooner at first, then
+ * every half minute) and straight away when the device comes back online or the page is shown again.
  */
 export class HubLink {
   private ws?: WebSocket;
@@ -111,9 +139,8 @@ export class HubLink {
   private stopped = false;
 
   constructor(
-    private readonly base: string,
-    private readonly token: string | undefined,
-    private readonly on: { open(): void; message(m: HubMessage): void; close(): void; refused(): void },
+    private readonly target: LinkTarget,
+    private readonly on: { open(): void; message(m: HubMessage): void; close(): void; refused(): void; moved?(): void },
   ) {
     this.connect();
     window.addEventListener("online", this.now);
@@ -130,10 +157,7 @@ export class HubLink {
 
   private connect() {
     if (this.stopped) return;
-    const url = new URL(`${this.base}/api/sync`, location.href);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    if (this.token) url.searchParams.set("token", this.token);
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(this.target.url, this.target.protocols);
     this.ws = ws;
     let opened = false;
     ws.onopen = () => {
@@ -149,11 +173,11 @@ export class HubLink {
       }
     };
     ws.onclose = (e) => {
-      if (this.ws !== ws) return;
+      if (this.ws !== ws || this.stopped) return;
       this.on.close();
-      if (e.code === 4001) return this.on.refused();
-      // refused before it opened: the token may be gone; let the app ask the hub
-      if (!opened && this.token) void askHub(this.base, this.token).then((info) => info && !info.allowed && this.on.refused());
+      if (e.code === CLOSED.refused) return this.on.refused();
+      if (e.code === CLOSED.moved && this.on.moved) return this.on.moved();
+      if (!opened) void this.target.allowed().then((ok) => !ok && !this.stopped && this.on.refused());
       this.timer = setTimeout(() => this.connect(), this.wait);
       this.wait = Math.min(30000, this.wait * 2);
     };

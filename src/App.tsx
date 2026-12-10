@@ -21,6 +21,7 @@ import { Glance } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
 import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
+import { AccountNudge, useAccountNudge } from "./sheets/Account";
 import { TagIcon } from "./sheets/icons";
 import { useSpecials } from "./data/specials";
 import { useSpecialAlerts } from "./notify";
@@ -280,8 +281,11 @@ export function App() {
     openHome();
     window.setTimeout(() => document.getElementById("neighbours")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 400);
   }, [openHome]);
-  // once, to a flat in no neighbourhood, when nothing else is open
-  const nudge = !!serviceUrl() && !state.neighbourhood.nudged && state.neighbourhood.hoods.length === 0 && !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed;
+  // once, in a browser keeping its lists to itself: accounts; then, to a flat in no neighbourhood, neighbours
+  const [offerAccount, accountOffered] = useAccountNudge();
+  const quiet = !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed && !kiosk;
+  const accountNudge = offerAccount && quiet;
+  const nudge = !offerAccount && !!serviceUrl() && !state.neighbourhood.nudged && state.neighbourhood.hoods.length === 0 && !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed;
 
   const paint = skyPaint(amb.phase, amb.sky);
   const time = formatTime(hhmmOf(amb.now), state.settings.clock);
@@ -444,6 +448,7 @@ export function App() {
         </button>
       )}
       {voice && <VoicePanel onClose={closeVoice} weather={w} now={amb.now} />}
+      {accountNudge && <AccountNudge onDone={accountOffered} />}
       {nudge && <HoodNudge onOpen={findNeighbours} />}
       {joinCode && <JoinPrompt code={joinCode} onClose={endJoin} />}
       {dimmed && <div className="dim" aria-hidden="true" />}

@@ -1,5 +1,6 @@
-import type { Action } from "./reducer";
+import { reducer, type Action } from "./reducer";
 import type { AppState } from "./types";
+import { inZone } from "./dates";
 
 /** One change, as it travels between a device and the home hub. */
 export interface Op {
@@ -8,6 +9,16 @@ export interface Op {
   /** When it was made, on the device that made it. */
   at: number;
   action: Action;
+  /**
+   * The zone it was made in, in minutes east of UTC, so the day it lands on ("done today") is the
+   * same wherever it's applied: on the phone, the hub, or the cloud service, which runs on UTC.
+   */
+  tz?: number;
+}
+
+/** Apply a change as it was made: at its moment, and on the day it was where it was made. */
+export function applyOp(state: AppState, op: Op): AppState {
+  return inZone(op.tz, () => reducer(state, op.action, op.at));
 }
 
 export type ClientMessage =

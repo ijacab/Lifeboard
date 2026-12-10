@@ -10,6 +10,7 @@ import "@fontsource/gowun-batang/700.css";
 import "./styles.css";
 import { App } from "./App";
 import { ConnectScreen, PairScreen } from "./PairScreen";
+import { AccountOverlays } from "./sheets/Account";
 import { StoreProvider } from "./data/store";
 import { ToastProvider } from "./Toast";
 
@@ -32,6 +33,7 @@ fontsReady().finally(() =>
           <App />
           <PairScreen />
           <ConnectScreen force={new URLSearchParams(location.search).has("app")} />
+          <AccountOverlays />
         </ToastProvider>
       </StoreProvider>
     </StrictMode>,

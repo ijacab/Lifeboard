@@ -3,7 +3,9 @@ import { load, reducer, save, STORAGE_KEY, type Action } from "./reducer";
 import type { AppState, Settings } from "./types";
 import { DEVICE_SETTINGS, type HubMessage, type Op } from "./protocol";
 import { SyncEngine } from "./sync";
-import { askHub, hubBase, HubLink, loadDevice, pair, saveDevice, type DeviceConfig } from "./hub";
+import { askHub, hubBase, HubLink, hubTarget, loadDevice, pair, saveDevice, type DeviceConfig } from "./hub";
+import { cloudApi, CloudError, cloudTarget, type CloudSession } from "./cloud";
+import { zoneAt } from "./dates";
 
 export type SyncStatus =
   /** No hub: everything lives in this browser. */
@@ -12,11 +14,15 @@ export type SyncStatus =
   | { mode: "checking" }
   | { mode: "hub"; base: string; name?: string; online: boolean; pending: number; /** This is the hub's own screen. */ local?: boolean }
   /** A hub that doesn't know this device yet. */
-  | { mode: "unpaired"; base: string; name: string };
+  | { mode: "unpaired"; base: string; name: string }
+  /** Signed in: shared through Lifeboard's service with the account's other devices, and anyone it shares the home with. */
+  | { mode: "cloud"; email: string; online: boolean; pending: number };
 
 interface Snapshot {
   state: AppState;
   status: SyncStatus;
+  /** Set when the service signed this device out (another device did, or the password changed). */
+  signedOut?: string;
 }
 
 const CACHE_KEY = "lifeboard:hub-cache";
@@ -39,6 +45,8 @@ function readCache(base: string | undefined): Cache | undefined {
   }
 }
 
+const cloudBase = (c: CloudSession) => `cloud:${c.home}`;
+
 const hasContent = (s: AppState) => s.tasks.length + s.events.length + s.shopping.length > 0;
 
 /**
@@ -52,7 +60,7 @@ class AppStore {
   /** What this browser kept before it found a hub; offered to an empty hub once. */
   private readonly before: AppState;
   private device: DeviceConfig;
-  private status: SyncStatus;
+  private status: SyncStatus = { mode: "local" };
   private snap!: Snapshot;
   private engine?: SyncEngine;
   private link?: HubLink;
@@ -60,6 +68,9 @@ class AppStore {
   private early: Op[] = [];
   private hubName?: string;
   private hubLocal?: boolean;
+  /** On signing in: what this device showed, moved into the account's home if that's empty. */
+  private offer?: AppState;
+  private signedOut?: string;
 
   constructor() {
     this.before = load(localStorage.getItem(STORAGE_KEY));
@@ -68,7 +79,8 @@ class AppStore {
     this.shared = this.before;
     const base = hubBase(this.device);
     const cache = readCache(base);
-    if (this.device.alone) this.status = { mode: "local" };
+    if (this.device.cloud) this.connectCloud(this.device.cloud, readCache(cloudBase(this.device.cloud)));
+    else if (this.device.alone) this.status = { mode: "local" };
     else if (base && (cache || this.device.hub || this.device.token)) {
       // used a hub before: carry on from the last copy straight away, online or not
       this.status = { mode: "hub", base, online: false, pending: cache?.pending.length ?? 0 };
@@ -108,13 +120,18 @@ class AppStore {
     this.publish();
   }
 
-  private connect(base: string, cache?: Cache) {
-    const engine = new SyncEngine({ state: cache?.state ?? this.shared, rev: cache?.rev, pending: [...(cache?.pending ?? []), ...this.early] }, (msg) => this.link?.send(msg));
+  private makeEngine(cache: Cache | undefined, start: AppState): SyncEngine {
+    const engine = new SyncEngine({ state: cache?.state ?? start, rev: cache?.rev, pending: [...(cache?.pending ?? []), ...this.early] }, (msg) => this.link?.send(msg));
     this.early = [];
     this.engine = engine;
     this.shared = engine.view;
+    return engine;
+  }
+
+  private connect(base: string, cache?: Cache) {
+    const engine = this.makeEngine(cache, this.shared);
     this.status = { mode: "hub", base, name: this.hubName, local: this.hubLocal, online: false, pending: engine.pending.length };
-    this.link = new HubLink(base, this.device.token, {
+    this.link = new HubLink(hubTarget(base, this.device.token), {
       open: () => engine.opened(),
       message: (m) => this.fromHub(m),
       close: () => {
@@ -133,11 +150,79 @@ class AppStore {
     });
   }
 
+  /**
+   * Sync through the account's home on Lifeboard's service. Until it answers, the last copy (or,
+   * the first time, an empty home) shows.
+   */
+  private connectCloud(c: CloudSession, cache?: Cache) {
+    this.link?.stop();
+    const engine = this.makeEngine(cache, load(null));
+    this.status = { mode: "cloud", email: c.email, online: false, pending: engine.pending.length };
+    this.link = new HubLink(cloudTarget(c.token), {
+      open: () => engine.opened(),
+      message: (m) => this.fromHub(m),
+      close: () => {
+        engine.closed();
+        this.setHub({ online: false });
+      },
+      refused: () => this.endCloud("Another of your devices signed this one out, or the password was changed."),
+      moved: () => void this.refreshHome(),
+    });
+  }
+
+  /** The account's home changed (it joined another): follow it. */
+  private refreshHome = async () => {
+    const c = this.device.cloud;
+    if (!c) return;
+    try {
+      const me = await cloudApi.me(c.token);
+      this.switchHome(me.home);
+    } catch (e) {
+      if (e instanceof CloudError && e.status === 401) this.endCloud("Another of your devices signed this one out, or the password was changed.");
+      else setTimeout(() => void this.refreshHome(), 10_000);
+    }
+  };
+
+  private switchHome(home: string, offer?: AppState) {
+    const c = this.device.cloud;
+    if (!c) return;
+    if (c.home === home && this.link) return;
+    this.device = { ...this.device, cloud: { ...c, home } };
+    saveDevice(this.device);
+    localStorage.removeItem(CACHE_KEY);
+    this.offer = offer;
+    this.connectCloud(this.device.cloud!);
+    this.publish();
+  }
+
+  /**
+   * Back to this device's own lists, as they were before signing in. Nothing of the account's is
+   * left behind on the device.
+   */
+  private endCloud(why?: string) {
+    this.link?.stop();
+    this.link = undefined;
+    this.engine = undefined;
+    this.offer = undefined;
+    this.device = { ...this.device, cloud: undefined };
+    saveDevice(this.device);
+    localStorage.removeItem(CACHE_KEY);
+    this.shared = this.before;
+    this.status = { mode: "local" };
+    this.signedOut = why;
+    this.publish();
+  }
+
   private fromHub(m: HubMessage) {
     const engine = this.engine;
     if (!engine) return;
     engine.receive(m);
-    if (m.t === "state") {
+    if (m.t === "state" && this.status.mode === "cloud") {
+      // the first time an account's home is met, an empty one takes in what this device had
+      const offer = this.offer;
+      this.offer = undefined;
+      if (offer && m.rev === 0 && hasContent(offer)) this.dispatch({ type: "state/replace", state: offer });
+    } else if (m.t === "state") {
       // the first time this screen meets an empty hub, what it had kept moves in
       if (!this.device.moved) {
         this.device = { ...this.device, moved: true };
@@ -150,22 +235,24 @@ class AppStore {
   }
 
   private setHub(patch: { online?: boolean }) {
-    if (this.status.mode !== "hub" || !this.engine) return;
+    if ((this.status.mode !== "hub" && this.status.mode !== "cloud") || !this.engine) return;
     this.status = { ...this.status, ...(patch.online === undefined ? {} : { online: patch.online }), pending: this.engine.pending.length };
     this.saveCache();
     this.publish();
   }
 
   private saveCache() {
-    if (this.status.mode !== "hub" || !this.engine) return;
-    const c: Cache = { base: this.status.base, rev: this.engine.rev, state: this.engine.confirmed, pending: this.engine.pending };
+    if (!this.engine) return;
+    const base = this.status.mode === "hub" ? this.status.base : this.status.mode === "cloud" && this.device.cloud ? cloudBase(this.device.cloud) : undefined;
+    if (!base) return;
+    const c: Cache = { base, rev: this.engine.rev, state: this.engine.confirmed, pending: this.engine.pending };
     localStorage.setItem(CACHE_KEY, JSON.stringify(c));
   }
 
   private publish() {
     const d = this.device;
     const settings: Settings = { ...this.shared.settings, kiosk: d.kiosk, dimFrom: d.dimFrom, dimTo: d.dimTo };
-    this.snap = { state: { ...this.shared, settings }, status: this.status };
+    this.snap = { state: { ...this.shared, settings }, status: this.status, signedOut: this.signedOut };
     for (const l of this.listeners) l();
   }
 
@@ -195,9 +282,10 @@ class AppStore {
       if (!Object.keys(rest).length) return this.publish();
       action = { ...action, patch: rest };
     }
-    const op: Op = { id: newId(), at: Date.now(), action };
+    const at = Date.now();
+    const op: Op = { id: newId(), at, action, tz: zoneAt(at) };
     if (this.engine) {
-      this.shared = this.engine.dispatch(action, op.id, op.at);
+      this.shared = this.engine.dispatch(op);
       this.setHub({});
       return;
     }
@@ -235,8 +323,85 @@ class AppStore {
     this.publish();
   };
 
-  /** This device has been pointed at a hub, or told to keep to itself. */
-  hasChosen = () => !!(this.device.hub || this.device.alone);
+  /** This device has been pointed at a hub, signed in, or told to keep to itself. */
+  hasChosen = () => !!(this.device.hub || this.device.alone || this.device.cloud);
+
+  /**
+   * Sign in, or make an account (with `create`). What this device shows moves into the account's
+   * home if that's empty; otherwise it stays saved here, and is back on signing out.
+   */
+  signIn = async (email: string, password: string, opts: { create?: boolean; invite?: string } = {}): Promise<string | undefined> => {
+    try {
+      const c = opts.create ? await cloudApi.signUp(email, password, opts.invite) : await cloudApi.signIn(email, password);
+      let home = c.home;
+      if (opts.invite && !opts.create) home = (await cloudApi.join(c.token, opts.invite).catch(() => ({ home }))).home;
+      this.offer = this.status.mode === "unpaired" ? this.before : this.shared;
+      this.link?.stop();
+      this.link = undefined;
+      this.signedOut = undefined;
+      this.early = [];
+      this.device = { ...this.device, cloud: { ...c, home }, alone: false };
+      saveDevice(this.device);
+      localStorage.removeItem(CACHE_KEY);
+      this.connectCloud(this.device.cloud!);
+      this.publish();
+      return undefined;
+    } catch (e) {
+      return e instanceof CloudError ? e.message : "That didn't work. Try again soon.";
+    }
+  };
+
+  signOut = async () => {
+    const c = this.device.cloud;
+    if (c) await cloudApi.signOut(c.token).catch(() => undefined);
+    this.endCloud();
+  };
+
+  /** Join someone's home with their invite; this device's lists are the shared ones from then on. */
+  joinHome = async (code: string): Promise<string | undefined> => {
+    const c = this.device.cloud;
+    if (!c) return "Sign in first.";
+    try {
+      const r = await cloudApi.join(c.token, code);
+      this.switchHome(r.home);
+      return undefined;
+    } catch (e) {
+      return e instanceof CloudError ? e.message : "That didn't work. Try again soon.";
+    }
+  };
+
+  /** Stop sharing a home with the others in it: a home of your own, starting with a copy of the lists. */
+  leaveHome = async (): Promise<string | undefined> => {
+    const c = this.device.cloud;
+    if (!c) return undefined;
+    try {
+      const r = await cloudApi.leave(c.token);
+      this.switchHome(r.home, this.shared);
+      return undefined;
+    } catch (e) {
+      return e instanceof CloudError ? e.message : "That didn't work. Try again soon.";
+    }
+  };
+
+  deleteAccount = async (password: string): Promise<string | undefined> => {
+    const c = this.device.cloud;
+    if (!c) return undefined;
+    try {
+      await cloudApi.deleteAccount(c.token, c.email, password);
+      this.endCloud();
+      return undefined;
+    } catch (e) {
+      return e instanceof CloudError ? e.message : "That didn't work. Try again soon.";
+    }
+  };
+
+  /** The signed-in account's token and email, for the account settings. */
+  account = () => this.device.cloud;
+
+  dismissSignedOut = () => {
+    this.signedOut = undefined;
+    this.publish();
+  };
 
   /** Look for a hub again after choosing to go without. */
   findHub = () => {
@@ -296,8 +461,23 @@ export function useDispatch(): (action: Action) => void {
 
 export function useSync() {
   const s = useStore();
-  const { status } = useSnapshot();
-  return { status, chosen: s.hasChosen(), pairWith: s.pairWith, leaveHub: s.leaveHub, connectTo: s.connectTo, findHub: s.findHub };
+  const { status, signedOut } = useSnapshot();
+  return {
+    status,
+    signedOut,
+    chosen: s.hasChosen(),
+    pairWith: s.pairWith,
+    leaveHub: s.leaveHub,
+    connectTo: s.connectTo,
+    findHub: s.findHub,
+    signIn: s.signIn,
+    signOut: s.signOut,
+    joinHome: s.joinHome,
+    leaveHome: s.leaveHome,
+    deleteAccount: s.deleteAccount,
+    account: s.account,
+    dismissSignedOut: s.dismissSignedOut,
+  };
 }
 
 /** Re-render every so often, for "last seen" times and the like. */

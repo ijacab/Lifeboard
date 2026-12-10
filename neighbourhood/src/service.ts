@@ -8,9 +8,14 @@
  *
  * A flat is created by the first PUT, which sets its secret; from then on every change to it, or
  * to what it's a member of, needs that secret. Leaving the last neighbourhood deletes the flat.
+ *
+ * Separately, under /cloud, accounts keep a home's lists so they're the same on every device
+ * (cloud.ts, home.ts). Those are only ever seen by the home's own signed-in devices, are encrypted
+ * where they're stored, and never mix with what neighbourhoods see.
  */
 import { CATALOGUE, LEVELS } from "../../src/data/catalogue";
 import { checkSlot, cleanTerm, searchSpecials, type Special } from "./specials";
+import { handleCloud, type CloudStore, type Homes } from "./cloud";
 
 export interface FlatRow {
   id: string;
@@ -29,7 +34,7 @@ export interface HoodRow {
 }
 
 /** Where it's kept: D1 on Cloudflare, a Map in the tests. */
-export interface Store {
+export interface Store extends CloudStore {
   getFlat(id: string): Promise<FlatRow | null>;
   putFlat(row: FlatRow): Promise<void>;
   /** The flat and its memberships. */
@@ -53,6 +58,9 @@ export interface Deps {
   /** ReefAPI's key; without it there are no specials. */
   reefKey?: string;
   fetch?: typeof fetch;
+  /** DATA_KEY, which switches on accounts (cloud.ts) and encrypts what they keep. */
+  dataKey?: string;
+  homes?: Homes;
 }
 
 export const LIMITS = {
@@ -223,6 +231,7 @@ export async function handle(req: Request, store: Store, now = Date.now(), deps:
   };
 
   if (path === "/specials" && req.method === "GET") return specials(url, store, deps, ip, now);
+  if (path.startsWith("/cloud/")) return handleCloud(req, path, store, deps, ip, now);
 
   let m: RegExpMatchArray | null;
 

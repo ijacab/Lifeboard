@@ -49,7 +49,7 @@ describe("sync", () => {
     phone.engine.opened();
     hall.engine.opened();
     h.settle();
-    phone.engine.dispatch(add("Bins out"), "a");
+    phone.engine.dispatch({ id: "a", at: Date.now(), action: add("Bins out") });
     // the phone shows it before the hub has answered
     expect(titles(phone.engine)).toEqual(["Bins out"]);
     h.settle();
@@ -65,8 +65,8 @@ describe("sync", () => {
     phone.engine.opened();
     hall.engine.opened();
     h.settle();
-    hall.engine.dispatch(add("Call Mum"), "b");
-    phone.engine.dispatch(add("Bins out"), "a");
+    hall.engine.dispatch({ id: "b", at: Date.now(), action: add("Call Mum") });
+    phone.engine.dispatch({ id: "a", at: Date.now(), action: add("Bins out") });
     h.settle();
     expect(titles(phone.engine)).toEqual(titles(hall.engine));
     expect(phone.engine.view).toEqual(h.hub.state);
@@ -82,8 +82,8 @@ describe("sync", () => {
     h.settle();
     phone.online = false;
     phone.engine.closed();
-    phone.engine.dispatch(add("Milk"), "a");
-    hall.engine.dispatch(add("Bins out"), "b");
+    phone.engine.dispatch({ id: "a", at: Date.now(), action: add("Milk") });
+    hall.engine.dispatch({ id: "b", at: Date.now(), action: add("Bins out") });
     h.settle();
     expect(titles(phone.engine)).toEqual(["Milk"]);
     expect(titles(hall.engine)).toEqual(["Bins out"]);
@@ -102,9 +102,9 @@ describe("sync", () => {
     phone.engine.opened();
     hall.engine.opened();
     h.settle();
-    hall.engine.dispatch(add("One"), "a");
+    hall.engine.dispatch({ id: "a", at: Date.now(), action: add("One") });
     phone.inbox.length = 0; // lost on the way
-    hall.engine.dispatch(add("Two"), "b");
+    hall.engine.dispatch({ id: "b", at: Date.now(), action: add("Two") });
     h.settle();
     expect(titles(phone.engine)).toEqual(["One", "Two"]);
   });
@@ -114,7 +114,7 @@ describe("sync", () => {
     const phone = h.device();
     phone.engine.opened();
     h.settle();
-    phone.engine.dispatch(add("Bins out"), "a");
+    phone.engine.dispatch({ id: "a", at: Date.now(), action: add("Bins out") });
     // the hub got it, but its answer never arrived
     phone.inbox.length = 0;
     phone.engine.closed();
@@ -132,11 +132,11 @@ describe("sync", () => {
     phone.engine.opened();
     hall.engine.opened();
     h.settle();
-    phone.engine.dispatch(add("Bins out"), "a");
+    phone.engine.dispatch({ id: "a", at: Date.now(), action: add("Bins out") });
     h.settle();
     const id = phone.engine.view.tasks[0].id;
     // ticking the last task notes when everything was done: the time comes with the change
-    phone.engine.dispatch({ type: "task/delete", id }, "b", 1_765_100_000_000);
+    phone.engine.dispatch({ id: "b", at: 1_765_100_000_000, action: { type: "task/delete", id } });
     h.settle();
     expect(hall.engine.view.clearSince).toBe(phone.engine.view.clearSince);
     expect(h.hub.state.clearSince).toBe(1_765_100_000_000);

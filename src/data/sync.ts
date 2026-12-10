@@ -1,6 +1,5 @@
-import { reducer, type Action } from "./reducer";
 import type { AppState } from "./types";
-import type { HubMessage, Op } from "./protocol";
+import { applyOp, type HubMessage, type Op } from "./protocol";
 
 /**
  * Keeps this device's view of the state in step with the home hub's.
@@ -30,14 +29,13 @@ export class SyncEngine {
   }
 
   private replay(): AppState {
-    return this.pending.reduce((s, op) => reducer(s, op.action, op.at), this.confirmed);
+    return this.pending.reduce(applyOp, this.confirmed);
   }
 
   /** A change made on this device. */
-  dispatch(action: Action, id: string, at = Date.now()): AppState {
-    const op: Op = { id, at, action };
+  dispatch(op: Op): AppState {
     this.pending.push(op);
-    this.view = reducer(this.view, action, at);
+    this.view = applyOp(this.view, op);
     if (this.ready) this.out({ t: "op", op });
     return this.view;
   }
@@ -72,7 +70,7 @@ export class SyncEngine {
         this.opened();
         return false;
       }
-      this.confirmed = reducer(this.confirmed, msg.op.action, msg.op.at);
+      this.confirmed = applyOp(this.confirmed, msg.op);
       this.rev = msg.rev;
       const mine = this.pending.findIndex((op) => op.id === msg.op.id);
       if (mine >= 0) this.pending.splice(mine, 1);

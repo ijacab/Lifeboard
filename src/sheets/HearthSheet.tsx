@@ -6,6 +6,7 @@ import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
 import { DisplaySettings } from "./DisplaySettings";
 import { SyncSettings } from "./SyncSettings";
+import { AccountSettings } from "./Account";
 import { publicAppUrl } from "../data/neighbourhood";
 import { isApp } from "../PairScreen";
 
@@ -38,7 +39,8 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
   const [message, setMessage] = useState("");
   const { settings } = state;
   const handSet = Object.keys(state.lamps).length > 0;
-  const shared = useSync().status.mode === "hub";
+  const mode = useSync().status.mode;
+  const shared = mode === "hub" || mode === "cloud";
   // only rooms that are built have a lamp; the study's is a bare bulb until there's a desk
   const built = builtRooms(state.game.owned);
   const lamps = LAMPS.filter((l) => built[l.id]).map((l) => (l.id === "study" && !state.game.owned["plain-desk"] ? { ...l, name: "Study light" } : l));
@@ -98,6 +100,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
       </section>
 
       <DisplaySettings />
+      <AccountSettings />
       <SyncSettings />
 
       <section className="group">

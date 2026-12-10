@@ -1,5 +1,5 @@
 import type { AppState, Game, LedgerEntry, Task } from "./types";
-import { dayKey } from "./dates";
+import { dayOf } from "./dates";
 import { offer, upgrade } from "./catalogue";
 
 /** Points for getting something done. */
@@ -38,7 +38,7 @@ export const POINTS_HELP = [
 /** How many ledger lines are kept. */
 const LEDGER_CAP = 300;
 
-const gift = (now: number): LedgerEntry => ({ at: now, day: dayKey(new Date(now)), pts: WELCOME, why: "gift", ref: `gift:${now}`, note: "Welcome gift" });
+const gift = (now: number): LedgerEntry => ({ at: now, day: dayOf(now), pts: WELCOME, why: "gift", ref: `gift:${now}`, note: "Welcome gift" });
 
 /** A new flat: one room, and the welcome gift to spend. */
 export const emptyGame = (now = Date.now()): Game => ({ points: WELCOME, lifetime: 0, owned: {}, ledger: [gift(now)], start: START });
@@ -78,7 +78,7 @@ export function earnedOn(game: Game, day: string): number {
 
 /** What finishing `task` at `now` earns, and the task's new streak. */
 export function award(task: Task, now: number, game: Game): { pts: number; note: string; streak?: number } {
-  const today = dayKey(new Date(now));
+  const today = dayOf(now);
   const room = Math.max(0, POINTS.dayCap - earnedOn(game, today));
   if (now - task.createdAt < POINTS.quickMs) return { pts: Math.min(room, POINTS.quick), note: "just added" };
   const onTime = !task.due || task.due >= today;
@@ -115,7 +115,7 @@ export function score(before: AppState, after: AppState, action: { type: string;
       const { earnRef: _gone, ...rest } = is;
       return { ...after, game: was.earnRef ? reverse(after.game, was.earnRef) : after.game, tasks: after.tasks.map((t) => (t.id === is.id ? rest : t)) };
     }
-    const today = dayKey(new Date(now));
+    const today = dayOf(now);
     const ref = `${was.id}@${now}`;
     const got = award(was, now, after.game);
     const entries: LedgerEntry[] = [{ at: now, day: today, pts: got.pts, why: "task", ref, task: was.title, note: got.note || undefined }];
@@ -142,7 +142,7 @@ export function buy(state: AppState, id: string, now: number): AppState {
   if (!u) return state;
   const o = offer(u, state.game.owned, state.game.points, state.game.lifetime);
   if (o.state !== "buy") return state;
-  const game = addEntries(state.game, [{ at: now, day: dayKey(new Date(now)), pts: -o.cost, why: "buy", ref: `buy:${id}:${now}`, item: id, note: o.name }]);
+  const game = addEntries(state.game, [{ at: now, day: dayOf(now), pts: -o.cost, why: "buy", ref: `buy:${id}:${now}`, item: id, note: o.name }]);
   return { ...state, game: { ...game, owned: { ...game.owned, [id]: (game.owned[id] ?? 0) + 1 } } };
 }
 

@@ -676,7 +676,9 @@ select {
 input[type="text"],
 input:not([type]),
 input[type="date"],
-input[type="time"] {
+input[type="time"],
+input[type="email"],
+input[type="password"] {
   min-width: 0;
   padding: 9px 11px;
   border: 1.5px solid var(--line);
@@ -2846,6 +2848,8 @@ kbd {
 }
 
 .is-kiosk.is-dark .sheet input[type="text"],
+.is-kiosk.is-dark .sheet input[type="email"],
+.is-kiosk.is-dark .sheet input[type="password"],
 .is-kiosk.is-dark .sheet input:not([type]),
 .is-kiosk.is-dark .sheet input[type="date"],
 .is-kiosk.is-dark .sheet .time-field-inputs,
@@ -4314,4 +4318,92 @@ kbd {
 .sale-pill:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* ---------- Accounts (Settings → Your account, and the sign-in card) ---------- */
+
+.account-card {
+  width: min(100%, 420px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.account-form {
+  display: grid;
+  gap: 10px;
+}
+
+.account-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.account-form input {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.account-tabs {
+  margin: 0;
+}
+
+.account-tabs button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  cursor: pointer;
+}
+
+.account-tabs button[aria-selected="true"] {
+  background: var(--plum);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+.account-tabs button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.group.account h4 {
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+}
+
+.group.account .add-form {
+  margin-top: 10px;
+}
+
+.group.account > .btn.ghost {
+  margin-top: 8px;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.account-more {
+  margin-top: 10px;
+}
+
+.account-more summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.account-more .account-form {
+  margin-top: 10px;
+  max-width: 360px;
+}
+
+.group.account .pair-digits {
+  letter-spacing: 0.12em;
 }

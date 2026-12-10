@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useSync } from "./data/store";
+import { cloudOn, homeFromHash } from "./data/cloud";
+import { SignInForm } from "./sheets/Account";
 
 /**
  * Shown on a phone (or any other device) that reaches the hub but hasn't paired: the hub keeps
@@ -62,15 +64,20 @@ export function PairScreen() {
 export const isApp = () => typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.();
 
 /**
- * The Android app's first screen: it isn't served by the hub, so it asks where the hub is. Then
- * the pairing screen above takes over. It can also be used on its own.
+ * The Android app's first screen. It isn't served by a hub, so it asks where the lists are: an
+ * account on Lifeboard's service (the same lists as on a computer), or a home hub by address
+ * (then the pairing screen above takes over). It can also be used on its own.
  */
 export function ConnectScreen({ force = false }: { force?: boolean }) {
   const { status, chosen, connectTo, leaveHub } = useSync();
+  const accounts = cloudOn();
+  const [step, setStep] = useState<"choose" | "account" | "hub">("choose");
   const [address, setAddress] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!(force || isApp()) || chosen || status.mode !== "local") return null;
+  // a home invite link opens its own sign-in card
+  if (!(force || isApp()) || chosen || status.mode !== "local" || homeFromHash(location.hash)) return null;
+  const at = accounts ? step : "hub";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -78,6 +85,40 @@ export function ConnectScreen({ force = false }: { force?: boolean }) {
     setError((await connectTo(address)) ?? "");
     setBusy(false);
   };
+
+  if (at === "choose")
+    return (
+      <div className="pair-screen" role="dialog" aria-modal="true" aria-labelledby="connect-h">
+        <div className="pair-card">
+          <p className="kicker">Lifeboard</p>
+          <h2 id="connect-h">Welcome</h2>
+          <p className="muted">Sign in to have the same lists on this phone and your computer, or connect to a home hub if you run one.</p>
+          <button type="button" className="btn" onClick={() => setStep("account")} autoFocus>
+            Sign in or create an account
+          </button>
+          <button type="button" className="btn small" onClick={() => setStep("hub")}>
+            Connect to a home hub
+          </button>
+          <button type="button" className="btn small ghost" onClick={leaveHub}>
+            Use this phone on its own
+          </button>
+        </div>
+      </div>
+    );
+
+  if (at === "account")
+    return (
+      <div className="pair-screen" role="dialog" aria-modal="true" aria-labelledby="connect-h">
+        <div className="pair-card account-card">
+          <p className="kicker">Lifeboard</p>
+          <h2 id="connect-h">Your lists, everywhere</h2>
+          <SignInForm />
+          <button type="button" className="btn small ghost" onClick={() => setStep("choose")}>
+            Back
+          </button>
+        </div>
+      </div>
+    );
 
   return (
     <div className="pair-screen" role="dialog" aria-modal="true" aria-labelledby="connect-h">
@@ -111,9 +152,15 @@ export function ConnectScreen({ force = false }: { force?: boolean }) {
         <button type="submit" className="btn" disabled={busy || !address.trim()}>
           {busy ? "Looking…" : "Connect"}
         </button>
-        <button type="button" className="btn small ghost" onClick={leaveHub}>
-          Use this phone on its own
-        </button>
+        {accounts ? (
+          <button type="button" className="btn small ghost" onClick={() => setStep("choose")}>
+            Back
+          </button>
+        ) : (
+          <button type="button" className="btn small ghost" onClick={leaveHub}>
+            Use this phone on its own
+          </button>
+        )}
       </form>
     </div>
   );

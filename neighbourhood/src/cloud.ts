@@ -1,0 +1,309 @@
+/**
+ * Accounts, for keeping a home's lists in the cloud so they're the same on a phone and a
+ * computer. Everything is under /cloud.
+ *
+ * - A password never reaches the service. The app stretches it first (PBKDF2, 600,000 rounds,
+ *   salted with the email address) and sends only the result; that is checked against an HMAC
+ *   kept with a random salt per account, under a key the database doesn't hold.
+ * - Email addresses are kept encrypted, and found by an HMAC of the address.
+ * - A signed-in device holds a random token; only its SHA-256 is kept. Signing out, changing the
+ *   password or deleting the account ends sessions at once, open connections included.
+ * - A home's lists live in its own Durable Object (home.ts), encrypted.
+ * - People share a home with an invite code that lasts a week.
+ */
+import { CLOSE } from "./home";
+import { b64, keysFrom, mac, openText, randomId, random, same, seal, sha256, unb64, type Keys } from "./seal";
+
+export interface AccountRow {
+  id: string;
+  /** HMAC of the address: how an account is found. */
+  emailMac: string;
+  /** The address, encrypted, to show its owner who they're signed in as. */
+  emailSealed: string;
+  salt: string;
+  verifier: string;
+  home: string;
+  created: number;
+}
+
+export interface SessionRow {
+  id: string;
+  tokenHash: string;
+  account: string;
+  /** "Android phone", "Windows computer"… */
+  name: string;
+  created: number;
+  seen: number;
+}
+
+export interface CloudStore {
+  accountByMac(mac: string): Promise<AccountRow | null>;
+  accountById(id: string): Promise<AccountRow | null>;
+  putAccount(row: AccountRow): Promise<void>;
+  /** The account and its sessions. */
+  deleteAccount(id: string): Promise<void>;
+  accountsIn(home: string): Promise<number>;
+  sessionByHash(hash: string): Promise<SessionRow | null>;
+  putSession(row: SessionRow): Promise<void>;
+  touchSession(id: string, now: number): Promise<void>;
+  sessionsOf(account: string): Promise<SessionRow[]>;
+  deleteSession(id: string): Promise<void>;
+  putInvite(hash: string, home: string, until: number): Promise<void>;
+  inviteHome(hash: string, now: number): Promise<string | null>;
+  deleteInvites(home: string): Promise<void>;
+  hit(key: string, windowMs: number, limit: number, now: number): Promise<boolean>;
+}
+
+/** How the Worker reaches a home's Durable Object. */
+export interface Homes {
+  fetch(home: string, req: Request): Promise<Response>;
+}
+
+export interface CloudDeps {
+  /** DATA_KEY; without it accounts are off. */
+  dataKey?: string;
+  homes?: Homes;
+}
+
+export const CLOUD_LIMITS = {
+  body: 4 * 1024,
+  email: 254,
+  /** Sign-in tries, per address (15 minutes) and per account (15 minutes). */
+  signinsPerAddress: 30,
+  signinsPerAccount: 10,
+  /** New accounts from one address a day. */
+  signupsPerAddress: 10,
+  /** Wrong invite codes from one address an hour. */
+  misses: 20,
+  inviteMs: 7 * 86_400_000,
+  sessionsPerAccount: 20,
+};
+
+const CODE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const KEY_RE = /^[A-Za-z0-9_-]{43}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const CORS = { "access-control-allow-origin": "*" };
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
+}
+const fail = (status: number, error: string) => json(status, { error });
+
+export const cleanEmail = (raw: unknown): string => (typeof raw === "string" ? raw.trim().toLowerCase() : "");
+export const emailOk = (e: string) => e.length <= CLOUD_LIMITS.email && EMAIL_RE.test(e);
+
+function deviceName(raw: unknown): string {
+  if (typeof raw !== "string") return "A device";
+  const s = raw.replace(/[^\p{L}\p{N} .'()-]/gu, "").trim().slice(0, 40);
+  return s || "A device";
+}
+
+function newCode(): string {
+  return [...random(8)].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+
+/** "k7qx 9mzp", "K7QX-9MZP", or a pasted invite link → "K7QX9MZP"; anything else → "". */
+export function homeCode(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const m = /#home=([0-9A-Za-z-]+)/.exec(raw);
+  const c = (m ? m[1] : raw).toUpperCase().replace(/[\s-]/g, "");
+  return c.length === 8 && [...c].every((ch) => CODE_CHARS.includes(ch)) ? c : "";
+}
+
+async function body(req: Request): Promise<Record<string, unknown> | null> {
+  const text = await req.text();
+  if (text.length > CLOUD_LIMITS.body) return null;
+  try {
+    const v = JSON.parse(text || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const verifierOf = (keys: Keys, salt: string, key: string) => mac(keys.password, unb64(salt), unb64(key));
+
+/** What a signed-in device gets back. */
+async function signedIn(store: CloudStore, a: AccountRow, email: string, device: unknown, now: number) {
+  const token = randomId(32);
+  const session: SessionRow = { id: randomId(), tokenHash: await sha256(token), account: a.id, name: deviceName(device), created: now, seen: now };
+  // the oldest sessions go once there are too many
+  const others = (await store.sessionsOf(a.id)).sort((x, y) => x.seen - y.seen);
+  for (const old of others.slice(0, Math.max(0, others.length - CLOUD_LIMITS.sessionsPerAccount + 1))) await store.deleteSession(old.id);
+  await store.putSession(session);
+  return { token, email, home: a.home, session: session.id };
+}
+
+/** Close a session's open connections to a home. */
+async function closeSockets(deps: CloudDeps, home: string, sessions: string[], code: number) {
+  if (!deps.homes || sessions.length === 0) return;
+  await deps.homes.fetch(home, new Request("https://home/close", { method: "POST", body: JSON.stringify({ sessions, code }) }));
+}
+
+async function wipeHome(deps: CloudDeps, home: string) {
+  await deps.homes?.fetch(home, new Request("https://home/wipe", { method: "POST" }));
+}
+
+export async function handleCloud(req: Request, path: string, store: CloudStore, deps: CloudDeps, ip: string, now: number): Promise<Response> {
+  if (!deps.dataKey || !deps.homes) return fail(503, "Accounts aren't switched on for this service.");
+  const keys = await keysFrom(deps.dataKey);
+
+  /** The account and session a request's token belongs to. */
+  const who = async (token: string | undefined): Promise<{ account: AccountRow; session: SessionRow } | Response> => {
+    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return fail(401, "Sign in first.");
+    const session = await store.sessionByHash(await sha256(token));
+    const account = session && (await store.accountById(session.account));
+    if (!session || !account) return fail(401, "You've been signed out. Sign in again.");
+    if (now - session.seen > 60_000) await store.touchSession(session.id, now);
+    return { account, session };
+  };
+  const bearer = () => req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+
+  const passwordOk = async (a: AccountRow, key: unknown) => typeof key === "string" && KEY_RE.test(key) && same(a.verifier, await verifierOf(keys, a.salt, key));
+
+  // the sync connection: the token comes as a WebSocket subprotocol ("lifeboard", token), since a browser can't set headers on one
+  if (path === "/cloud/sync") {
+    if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return fail(426, "This is a WebSocket.");
+    const protocols = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());
+    const me = await who(protocols[0] === "lifeboard" ? protocols[1] : undefined);
+    if (me instanceof Response) return new Response("Sign in first", { status: 401 });
+    const inner = new Request("https://home/sync", { headers: { upgrade: "websocket", "x-session": me.session.id } });
+    return deps.homes.fetch(me.account.home, inner);
+  }
+
+  if (path === "/cloud/signup" && req.method === "POST") {
+    const b = await body(req);
+    const email = cleanEmail(b?.email);
+    if (!b || !emailOk(email)) return fail(400, "That doesn't look like an email address.");
+    if (typeof b.key !== "string" || !KEY_RE.test(b.key)) return fail(400, "That doesn't look right.");
+    if (!(await store.hit(`signup:${ip}`, 86_400_000, CLOUD_LIMITS.signupsPerAddress, now))) return fail(429, "Too many new accounts from here today.");
+    const emailMac = await mac(keys.lookup, email);
+    if (await store.accountByMac(emailMac)) return fail(409, "There's already an account with that email. Sign in instead.");
+    const id = randomId();
+    const salt = b64(random(16));
+    // joining someone's home straight away, from an invite
+    let home = randomId();
+    const code = homeCode(b.invite);
+    if (code) {
+      const shared = await store.inviteHome(await sha256(code), now);
+      if (!shared) {
+        if (!(await store.hit(`miss:${ip}`, 60 * 60_000, CLOUD_LIMITS.misses, now))) return fail(429, "Too many wrong codes. Try again in an hour.");
+        return fail(404, "That invite has run out or isn't right. Ask for a new one.");
+      }
+      home = shared;
+    }
+    const a: AccountRow = { id, emailMac, emailSealed: b64(await seal(keys.email, email, `email:${id}`)), salt, verifier: await verifierOf(keys, salt, b.key), home, created: now };
+    await store.putAccount(a);
+    return json(200, await signedIn(store, a, email, b.device, now));
+  }
+
+  if (path === "/cloud/signin" && req.method === "POST") {
+    const b = await body(req);
+    const email = cleanEmail(b?.email);
+    if (!b || !emailOk(email)) return fail(400, "That doesn't look like an email address.");
+    const emailMac = await mac(keys.lookup, email);
+    if (!(await store.hit(`signin:${ip}`, 15 * 60_000, CLOUD_LIMITS.signinsPerAddress, now)) || !(await store.hit(`signin:${emailMac}`, 15 * 60_000, CLOUD_LIMITS.signinsPerAccount, now)))
+      return fail(429, "Too many tries. Wait a quarter of an hour and try again.");
+    const a = await store.accountByMac(emailMac);
+    // the same answer, and about the same work, whether or not there's an account
+    const ok = a ? await passwordOk(a, b.key) : (await verifierOf(keys, b64(random(16)), b64(random(32))), false);
+    if (!a || !ok) return fail(401, "That email and password don't match.");
+    return json(200, await signedIn(store, a, email, b.device, now));
+  }
+
+  const me = await who(bearer());
+  if (me instanceof Response) return me;
+  const { account, session } = me;
+
+  if (path === "/cloud/me" && req.method === "GET") {
+    const email = await openText(keys.email, unb64(account.emailSealed), `email:${account.id}`);
+    const sessions = (await store.sessionsOf(account.id)).sort((x, y) => y.seen - x.seen).map((s) => ({ id: s.id, name: s.name, created: s.created, seen: s.seen, current: s.id === session.id }));
+    return json(200, { email, home: account.home, people: await store.accountsIn(account.home), sessions });
+  }
+
+  if (path === "/cloud/signout" && req.method === "POST") {
+    await store.deleteSession(session.id);
+    await closeSockets(deps, account.home, [session.id], CLOSE.signedOut);
+    return json(200, { ok: true });
+  }
+
+  let m: RegExpMatchArray | null;
+  if ((m = path.match(/^\/cloud\/sessions\/([A-Za-z0-9_-]{1,64})$/)) && req.method === "DELETE") {
+    const target = (await store.sessionsOf(account.id)).find((s) => s.id === m![1]);
+    if (!target) return fail(404, "No such device.");
+    await store.deleteSession(target.id);
+    await closeSockets(deps, account.home, [target.id], CLOSE.signedOut);
+    return json(200, { ok: true });
+  }
+
+  if (path === "/cloud/password" && req.method === "POST") {
+    const b = await body(req);
+    if (!b || typeof b.newKey !== "string" || !KEY_RE.test(b.newKey)) return fail(400, "That doesn't look right.");
+    if (!(await store.hit(`signin:${account.emailMac}`, 15 * 60_000, CLOUD_LIMITS.signinsPerAccount, now))) return fail(429, "Too many tries. Wait a quarter of an hour and try again.");
+    if (!(await passwordOk(account, b.key))) return fail(403, "That isn't your current password.");
+    const salt = b64(random(16));
+    await store.putAccount({ ...account, salt, verifier: await verifierOf(keys, salt, b.newKey) });
+    // every other device signs in again with the new one
+    const others = (await store.sessionsOf(account.id)).filter((s) => s.id !== session.id);
+    for (const s of others) await store.deleteSession(s.id);
+    await closeSockets(
+      deps,
+      account.home,
+      others.map((s) => s.id),
+      CLOSE.signedOut,
+    );
+    return json(200, { ok: true, signedOut: others.length });
+  }
+
+  if (path === "/cloud/invite" && req.method === "POST") {
+    const code = newCode();
+    const until = now + CLOUD_LIMITS.inviteMs;
+    await store.putInvite(await sha256(code), account.home, until);
+    return json(200, { code: `${code.slice(0, 4)}-${code.slice(4)}`, until });
+  }
+
+  /** Move this account to another home; the one it leaves goes if nobody's left in it. */
+  const move = async (to: string) => {
+    const from = account.home;
+    await store.putAccount({ ...account, home: to });
+    const sessions = (await store.sessionsOf(account.id)).map((s) => s.id);
+    if ((await store.accountsIn(from)) === 0) {
+      await store.deleteInvites(from);
+      await wipeHome(deps, from);
+    } else await closeSockets(deps, from, sessions, CLOSE.moved);
+    return json(200, { home: to, people: await store.accountsIn(to) });
+  };
+
+  if (path === "/cloud/join" && req.method === "POST") {
+    const b = await body(req);
+    const code = homeCode(b?.code);
+    const home = code ? await store.inviteHome(await sha256(code), now) : null;
+    if (!home) {
+      if (!(await store.hit(`miss:${ip}`, 60 * 60_000, CLOUD_LIMITS.misses, now))) return fail(429, "Too many wrong codes. Try again in an hour.");
+      return fail(404, "That invite has run out or isn't right. Ask for a new one.");
+    }
+    if (home === account.home) return json(200, { home, people: await store.accountsIn(home) });
+    return move(home);
+  }
+
+  if (path === "/cloud/leave" && req.method === "POST") {
+    if ((await store.accountsIn(account.home)) <= 1) return fail(409, "You're the only one here, so there's nothing to leave.");
+    return move(randomId());
+  }
+
+  if (path === "/cloud/delete" && req.method === "POST") {
+    const b = await body(req);
+    if (!(await store.hit(`signin:${account.emailMac}`, 15 * 60_000, CLOUD_LIMITS.signinsPerAccount, now))) return fail(429, "Too many tries. Wait a quarter of an hour and try again.");
+    if (!(await passwordOk(account, b?.key))) return fail(403, "That isn't your password.");
+    const sessions = (await store.sessionsOf(account.id)).map((s) => s.id);
+    await store.deleteAccount(account.id);
+    if ((await store.accountsIn(account.home)) === 0) {
+      await store.deleteInvites(account.home);
+      await wipeHome(deps, account.home);
+    } else await closeSockets(deps, account.home, sessions, CLOSE.signedOut);
+    return json(200, { deleted: true });
+  }
+
+  return fail(404, "Nothing here.");
+}

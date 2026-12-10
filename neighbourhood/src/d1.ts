@@ -1,5 +1,6 @@
 import type { FlatRow, HoodRow, Store } from "./service";
 import type { Special } from "./specials";
+import type { AccountRow, SessionRow } from "./cloud";
 
 /** As much of Cloudflare's D1 as this uses. */
 export interface D1Database {
@@ -21,6 +22,27 @@ interface FlatSql {
   level: number;
   updated_day: string;
 }
+
+interface AccountSql {
+  id: string;
+  email_mac: string;
+  email_sealed: string;
+  salt: string;
+  verifier: string;
+  home: string;
+  created_at: number;
+}
+const account = (r: AccountSql): AccountRow => ({ id: r.id, emailMac: r.email_mac, emailSealed: r.email_sealed, salt: r.salt, verifier: r.verifier, home: r.home, created: r.created_at });
+
+interface SessionSql {
+  id: string;
+  token_hash: string;
+  account: string;
+  name: string;
+  created_at: number;
+  seen_at: number;
+}
+const session = (r: SessionSql): SessionRow => ({ id: r.id, tokenHash: r.token_hash, account: r.account, name: r.name, created: r.created_at, seen: r.seen_at });
 
 const flat = (r: FlatSql): FlatRow => ({ id: r.id, secretHash: r.secret_hash, name: r.name, owned: JSON.parse(r.owned_json), level: r.level, updated: r.updated_day });
 
@@ -93,5 +115,60 @@ export class D1Store implements Store {
       .prepare("INSERT INTO searches (key, slot, items_json) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET slot = excluded.slot, items_json = excluded.items_json")
       .bind(key, slot, JSON.stringify(items))
       .run();
+  }
+
+  async accountByMac(mac: string) {
+    const r = await this.db.prepare("SELECT * FROM accounts WHERE email_mac = ?").bind(mac).first<AccountSql>();
+    return r ? account(r) : null;
+  }
+  async accountById(id: string) {
+    const r = await this.db.prepare("SELECT * FROM accounts WHERE id = ?").bind(id).first<AccountSql>();
+    return r ? account(r) : null;
+  }
+  async putAccount(a: AccountRow) {
+    await this.db
+      .prepare(
+        `INSERT INTO accounts (id, email_mac, email_sealed, salt, verifier, home, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET salt = excluded.salt, verifier = excluded.verifier, home = excluded.home`,
+      )
+      .bind(a.id, a.emailMac, a.emailSealed, a.salt, a.verifier, a.home, a.created)
+      .run();
+  }
+  async deleteAccount(id: string) {
+    await this.db.batch([this.db.prepare("DELETE FROM sessions WHERE account = ?").bind(id), this.db.prepare("DELETE FROM accounts WHERE id = ?").bind(id)]);
+  }
+  async accountsIn(home: string) {
+    const r = await this.db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE home = ?").bind(home).first<{ n: number }>();
+    return r?.n ?? 0;
+  }
+  async sessionByHash(hash: string) {
+    const r = await this.db.prepare("SELECT * FROM sessions WHERE token_hash = ?").bind(hash).first<SessionSql>();
+    return r ? session(r) : null;
+  }
+  async putSession(s: SessionRow) {
+    await this.db
+      .prepare("INSERT INTO sessions (id, token_hash, account, name, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(s.id, s.tokenHash, s.account, s.name, s.created, s.seen)
+      .run();
+  }
+  async touchSession(id: string, now: number) {
+    await this.db.prepare("UPDATE sessions SET seen_at = ? WHERE id = ?").bind(now, id).run();
+  }
+  async sessionsOf(accountId: string) {
+    const { results } = await this.db.prepare("SELECT * FROM sessions WHERE account = ?").bind(accountId).all<SessionSql>();
+    return results.map(session);
+  }
+  async deleteSession(id: string) {
+    await this.db.prepare("DELETE FROM sessions WHERE id = ?").bind(id).run();
+  }
+  async putInvite(hash: string, home: string, until: number) {
+    await this.db.prepare("INSERT INTO home_invites (code_hash, home, until) VALUES (?, ?, ?)").bind(hash, home, until).run();
+  }
+  async inviteHome(hash: string, now: number) {
+    const r = await this.db.prepare("SELECT home FROM home_invites WHERE code_hash = ? AND until > ?").bind(hash, now).first<{ home: string }>();
+    return r?.home ?? null;
+  }
+  async deleteInvites(home: string) {
+    await this.db.prepare("DELETE FROM home_invites WHERE home = ?").bind(home).run();
   }
 }

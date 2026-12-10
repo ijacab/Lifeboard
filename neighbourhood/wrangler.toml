@@ -10,3 +10,12 @@ binding = "DB"
 database_name = "lifeboard-neighbourhood"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+# Each home's lists, for accounts (src/home.ts): one Durable Object per home, on SQLite storage.
+[[durable_objects.bindings]]
+name = "HOME"
+class_name = "Home"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Home"]

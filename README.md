@@ -14,7 +14,7 @@ The apartment follows the real world. The sky, sun and moon move with your local
 
 On a tablet or anything bigger, a card beside the flat shows the time, today's Korean word, the weather with the UV index first, the next plan, the things most worth doing (overdue first, then today, then by date) and what's on the shopping list. Tap the circle to tick one off; tap again straight away to undo.
 
-Everything you write stays in your browser's local storage, or on your own home hub if you run one (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account, and, only once you join a neighbourhood, your flat's name, what you've bought for it and your level (see Neighbourhoods). If you watch for Coles specials, the words you're watching for and the postcode go to the neighbourhood service, which looks them up on Coles through ReefAPI (see Coles specials). Save a backup from the living room if it matters to you.
+Everything you write stays in your browser's local storage, on your own home hub if you run one, or, if you sign in to an account, encrypted on Lifeboard's service so your phone and computer share it (see below). Nothing is sent anywhere else except the weather lookup, which uses [Open-Meteo](https://open-meteo.com/) and needs no account, and, only once you join a neighbourhood, your flat's name, what you've bought for it and your level (see Neighbourhoods). If you watch for Coles specials, the words you're watching for and the postcode go to the neighbourhood service, which looks them up on Coles through ReefAPI (see Coles specials). Save a backup from the living room if it matters to you.
 
 ### Points and the flat
 
@@ -98,6 +98,25 @@ npm run build    # static files in dist/
 
 To see the apartment in any weather or at any hour, add `?weather=snow&time=21:00` to the address. The weather can be `clear`, `partly`, `cloudy`, `fog`, `drizzle`, `rain`, `snow` or `storm`.
 
+### On your phone and your computer: accounts
+
+Sign in on each device (Settings, in the living room, under **Your account**; the Android app asks on first launch) to have the same tasks, plans, shopping and flat everywhere, with changes showing on the others within a second. The first time, what the device already had moves into the new account. Signing in on another device doesn't overwrite what that device had: it stays saved there, and is back if you sign out.
+
+To share a home's lists with the people you live with, choose **Invite someone** and send them the link (or the code). They create an account from it, or sign in, and join. An invite lasts a week. Anyone can leave a shared home and take a copy of the lists with them.
+
+How it's kept safe:
+
+- **Your password never leaves the device.** It's stretched there first (PBKDF2-SHA-256, 600,000 rounds, salted with your email), and only the result is sent. The service keeps an HMAC of that, with a random salt per account and a key the database doesn't hold.
+- **Your email address isn't kept in the clear.** It's encrypted, and accounts are found by an HMAC of it.
+- **Your lists are encrypted where they're stored** (AES-256-GCM), each home's bound to that home, under a key that lives only as a Cloudflare secret. A copy of the storage alone can't be read. The service does read them while it's applying changes, so this is encryption at rest, not end to end.
+- **Devices sign in with a random token**, of which the service keeps only a hash. Settings lists every device signed in, and can sign any of them out at once. Changing the password signs out every other device. Signing out leaves nothing of the account's on the device.
+- Sign-in tries are limited, per account and per address, and say the same thing for a wrong password as for an unknown email.
+- **Delete the account** in Settings removes it and its sign-ins straight away, and the home's lists too unless someone else shares the home.
+
+There's no password reset by email yet (it would need an email service), so keep the password somewhere safe; while you're still signed in on any device, you can change it there.
+
+Accounts and the home hub are two ways to share; a device uses one or the other. Each screen keeps its own hallway display and quiet hours settings either way.
+
 ### On a hallway screen
 
 Turn on **Use as a hallway display** in Settings, in the living room (or add `?kiosk=1` to the address). The glance card stays up on any size of screen, so the time, the next plan, what's left to do and the weather are always there in large type, and it turns to a dusk card after dark. The room buttons fade after 20 seconds without a touch; the first tap only wakes the screen. Everything drifts a few pixels over a couple of hours so nothing burns into the panel, and the screen dims during quiet hours (23:00 to 06:30 unless you change them). It also runs in low-power mode, which suits a Raspberry Pi: fewer gradients and blends, no idle animation, and lighter rain. Add `?lowpower=0` to turn that off, or `?lowpower=1` to use it without the hallway display.
@@ -146,10 +165,10 @@ The hub is then at `https://lifeboard.<your-tailnet>.ts.net` from your phone, at
 
 ### On your phone
 
-Two ways, both talking to the same hub:
+Signed in to an account, both of these work anywhere with nothing more to set up. With a home hub instead, they both talk to the same hub:
 
 - **In the browser.** Open the hub's address (the Tailscale `https://` one works everywhere), pair with the code from the hallway screen, and use **Add to Home screen**. It opens full screen with its own icon. Voice works here if the hub has the speech model.
-- **The Android app.** Download it on the phone from the website's [download page](https://ijacab.github.io/Lifeboard/download/) (also linked from Settings) and open it. Android asks once to allow installs from your browser; Play Protect may say it doesn't know the developer, since it isn't on the Play Store (**Install anyway**). Each deploy of the site builds it afresh (see `.github/workflows/android.yml`, which `deploy.yml` runs); a branch's build is under that run's **Artifacts** on the **Actions** tab. On first launch it asks for the hub's address (`lifeboard.local:8080` at home, or the Tailscale address), then for the pairing code. Voice uses Android's own on-device recogniser. On Android 12 and later it never sends audio anywhere, but it needs English downloaded for offline speech: open Settings, search for "offline speech", and add English. A newer APK installs over the old one and keeps you paired.
+- **The Android app.** Download it on the phone from the website's [download page](https://ijacab.github.io/Lifeboard/download/) (also linked from Settings) and open it. Android asks once to allow installs from your browser; Play Protect may say it doesn't know the developer, since it isn't on the Play Store (**Install anyway**). Each deploy of the site builds it afresh (see `.github/workflows/android.yml`, which `deploy.yml` runs); a branch's build is under that run's **Artifacts** on the **Actions** tab. On first launch it asks you to sign in to your account (or to connect to a hub: give its address, `lifeboard.local:8080` at home or the Tailscale address, then the pairing code). Voice uses Android's own on-device recogniser. On Android 12 and later it never sends audio anywhere, but it needs English downloaded for offline speech: open Settings, search for "offline speech", and add English. A newer APK installs over the old one and keeps you paired.
 
 To build it yourself you need Android Studio (or its SDK) and JDK 21: `npm run android`, then `cd android && ./gradlew assembleDebug`.
 
@@ -168,18 +187,21 @@ Neighbourhoods need a small service that keeps the shared flats: `neighbourhood/
 
 Invite links point at this repository's GitHub Pages address. If the app lives somewhere else, add a `PUBLIC_URL` variable with its address (ending in `/`). Copies of the app on a private address, like a home hub on `.local`, use that variable too, and share the bare code when it's not set.
 
+Accounts switch themselves on: the first deploy makes the key that encrypts what they keep (`DATA_KEY`, 32 random bytes, put straight into the Worker's secrets and never shown), and later deploys leave it be. Don't delete or change it, or everything saved so far can no longer be read. Each home's lists live in a [Durable Object](https://developers.cloudflare.com/durable-objects/) (on SQLite storage, which the free plan includes), so the API token needs no more than step 3 gives it.
+
 Coles specials need a ReefAPI key as well. Make a free account at [reefapi.com](https://reefapi.com/), copy the key from its dashboard, add it as a repository secret named `REEF_API_KEY`, and run **Neighbourhood service** again. Until then, Shopping says specials aren't switched on. The service never spends more than 60 searches a day, or 20 for one address.
 
-To try it on your own machine with no account: `cd neighbourhood && npm install && npm run dev`, then open the app with `?hood=http://localhost:8787` (remembered after that; `?hood=` forgets it).
+To try it on your own machine with no account: `cd neighbourhood && npm install`, put a key for accounts in `neighbourhood/.dev.vars` (`echo "DATA_KEY=$(openssl rand -base64 32)" > .dev.vars`), `npm run dev`, then open the app with `?hood=http://localhost:8787` (remembered after that; `?hood=` forgets it).
 
 ## How it's built
 
 - `src/iso`: true isometric projection, plus primitives (faces, boxes and flat decals laid on walls and floors) that take each room's light.
 - `src/scene`: the apartment. `geometry.ts` lays out the two floors, the upper one set back one room behind and above the lower, so the open dollhouse view hides nothing. `Tower.tsx` draws the building, the city and the mountains around it. Each room is its own component. `Scene.tsx` draws them back to front and glides the camera to the room you open.
 - `src/data`: state and its reducer, dates, the calendar source, daylight, and weather. `commands.ts` understands a spoken or typed sentence. `game.ts` keeps the points inside the reducer, so every device and the hub agree on them; `catalogue.ts` lists what they buy.
-- `src/data/sync.ts`, `src/data/hub.ts`, `src/data/store.tsx`: keeping in step with the home hub. A change shows at once and is held until the hub confirms it; the view is always the hub's state with the unconfirmed changes on top, so every device ends up the same.
+- `src/data/sync.ts`, `src/data/hub.ts`, `src/data/cloud.ts`, `src/data/store.tsx`: keeping in step with the home hub, or with an account's home on the service; both speak the same messages (`protocol.ts`). A change shows at once and is held until it's confirmed; the view is always the confirmed state with the unconfirmed changes on top, so every device ends up the same. Each change carries the time zone it was made in, so "done today" means the same day wherever it's applied.
 - `android`: the Android app, a Capacitor shell around the same build, with a small plugin (`LocalSpeechPlugin.java`) for on-device speech.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
+- `neighbourhood/src/cloud.ts`, `home.ts`, `seal.ts`: accounts. `cloud.ts` signs devices in and out and handles invites; `home.ts` is a home's Durable Object, the hub's `core.ts` in the cloud, saving its state encrypted; `seal.ts` makes the encryption and HMAC keys from `DATA_KEY`. `src/sheets/Account.tsx` is the app's side.
 - `neighbourhood`: the neighbourhood service. `service.ts` handles requests against a small store, kept in D1 (`d1.ts`) when deployed and in memory (`memory.ts`) for the tests. Each flat's secret is kept only as a hash, and only names, bought things and levels are accepted. `src/data/neighbourhood.ts` is the app's side; `src/scene/Neighbours.tsx` places friends' flats in the city. `specials.ts` looks up Coles specials through ReefAPI and keeps each answer until the next check, under a hash of the words and postcode; `src/data/specials.ts` decides which products are what you meant, and `public/runners/specials.js` is the Android app's background check (`src/notify.ts` keeps it told what to look for).
 - `src/sheets`: the panel each room opens.
 - `src/voice`: the voice panel, what each command does (`outcome.ts`), and listening (`recognize.ts`, with Moonshine in `asr.worker.ts`).

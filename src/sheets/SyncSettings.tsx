@@ -86,6 +86,9 @@ export function SyncSettings() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // signed in, the account section says how this device is shared
+  if (status.mode === "cloud") return null;
+
   const connect = async (e: FormEvent) => {
     e.preventDefault();
     if (!address.trim()) return;

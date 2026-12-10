@@ -5,6 +5,34 @@ export function dayKey(d: Date): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
+/**
+ * When set, the day a moment falls on is worked out in this offset (minutes east of UTC) instead
+ * of this machine's own zone: a change made in Melbourne lands on Melbourne's day, even when it's
+ * applied by the cloud service, which runs on UTC.
+ */
+let zoneOffset: number | undefined;
+
+/** Run `f` with days worked out at `offset` minutes east of UTC (undefined: this machine's zone). */
+export function inZone<T>(offset: number | undefined, f: () => T): T {
+  const was = zoneOffset;
+  zoneOffset = typeof offset === "number" && Number.isFinite(offset) && Math.abs(offset) <= 16 * 60 ? offset : undefined;
+  try {
+    return f();
+  } finally {
+    zoneOffset = was;
+  }
+}
+
+/** The day, YYYY-MM-DD, that a moment falls on: locally, or in the zone `inZone` set. */
+export function dayOf(ms: number): string {
+  if (zoneOffset === undefined) return dayKey(new Date(ms));
+  const d = new Date(ms + zoneOffset * 60_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+/** This device's offset from UTC at a moment, in minutes east (Melbourne in summer: 660). */
+export const zoneAt = (ms: number) => -new Date(ms).getTimezoneOffset();
+
 export function fromDayKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(y, m - 1, d);

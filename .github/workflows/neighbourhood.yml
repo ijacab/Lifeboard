@@ -4,13 +4,18 @@ name: Neighbourhood service
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see the README).
 # Until they're set it does nothing, so it doesn't fail. A third, REEF_API_KEY, switches on Coles
 # specials for the watch list; without it the service says specials are off.
+#
+# Accounts need DATA_KEY, the key their data is encrypted with. The first deploy makes one (32
+# random bytes, straight into Cloudflare, never printed or kept anywhere else) and later deploys
+# leave it alone: a new key would make everything already saved unreadable.
 
 on:
   push:
     branches: [main]
     paths:
       - "neighbourhood/**"
-      - "src/data/catalogue.ts"
+      - "src/data/**"
+      - "server/core.ts"
       - ".github/workflows/neighbourhood.yml"
   workflow_dispatch:
 
@@ -72,6 +77,26 @@ jobs:
             echo
             echo "If the repository variable **NEIGHBOURHOOD_URL** isn't set to this yet, set it (Settings → Secrets and variables → Actions → Variables), then run **Deploy to GitHub Pages** again so the app knows where it is."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Make the data key, once
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          npx wrangler secret list --format json > secrets.json
+          # 0: it's there; 1: it isn't; anything else: the list couldn't be read, so touch nothing
+          set +e
+          node -e 'const s = JSON.parse(require("fs").readFileSync("secrets.json", "utf8")); if (!Array.isArray(s)) process.exit(2); process.exit(s.some((x) => x.name === "DATA_KEY") ? 0 : 1)'
+          has=$?
+          set -e
+          rm -f secrets.json
+          if [ "$has" = 0 ]; then
+            echo "DATA_KEY is already set; leaving it."
+          elif [ "$has" = 1 ]; then
+            openssl rand -base64 32 | tr -d '\n' | npx wrangler secret put DATA_KEY
+            echo "Made DATA_KEY."
+          else
+            echo "::error::Couldn't read the Worker's secrets, so DATA_KEY was left alone."
+            exit 1
+          fi
       - name: Give the service ReefAPI's key
         if: steps.ready.outputs.go == 'true' && env.REEF_API_KEY != ''
         run: printf '%s' "$REEF_API_KEY" | npx wrangler secret put REEF_KEY

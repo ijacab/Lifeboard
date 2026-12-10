@@ -1,5 +1,5 @@
 import type { Aisle, AppState, CalEvent, Neighbourhood, Repeat, RoomId, Settings, ShopHistory, ShopItem, Task, WatchItem } from "./types";
-import { dayKey } from "./dates";
+import { dayKey, dayOf } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
 import { buy, emptyGame, score, startOver, unbuy } from "./game";
@@ -72,7 +72,7 @@ export type Action =
 /** Ticking a repeating task moves it on to its next day instead of finishing it. */
 function complete(t: Task, now: number): Task {
   if (t.done || !t.repeat) return { ...t, done: !t.done, doneAt: t.done ? undefined : now };
-  const today = dayKey(new Date(now));
+  const today = dayOf(now);
   // done early: the next one after this one; done late or undated: the next one after today
   const after = t.due && t.due > today ? t.due : today;
   return { ...t, due: nextDue(t.repeat, after, t.due ?? today), lastDoneAt: now };
@@ -84,7 +84,7 @@ function complete(t: Task, now: number): Task {
  */
 function trackClear(before: AppState, after: AppState, now: number): AppState {
   if (after.tasks === before.tasks) return after;
-  const today = dayKey(new Date(now));
+  const today = dayOf(now);
   const was = openNow(before.tasks, today).length;
   const is = openNow(after.tasks, today).length;
   if (is > 0) return after.clearSince === undefined ? after : { ...after, clearSince: undefined };
@@ -119,8 +119,8 @@ function step(state: AppState, action: Action): AppState {
         task.repeat = action.repeat;
         // a repeating task always has a next day
         if (!task.due) {
-          const today = dayKey(new Date(action.now));
-          const yesterday = dayKey(new Date(action.now - 86400000));
+          const today = dayOf(action.now);
+          const yesterday = dayOf(action.now - 86400000);
           task.due = action.repeat.kind === "weekly" && action.repeat.days?.length ? nextDue(action.repeat, yesterday, today) : today;
         }
       }
