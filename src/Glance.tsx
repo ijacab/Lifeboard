@@ -473,7 +473,10 @@ export const PhoneToday = forwardRef<HTMLElement, {
   onCalendar: () => void;
   onTasks: () => void;
   onShopping: () => void;
-}>(function PhoneToday({ facts, sky, night, weather: w, now, unit, clock, onWeather, onCalendar, onTasks, onShopping }, ref) {
+  /** Today's Korean word (the admin's alone), its meaning shown or kept back as on the hallway card. */
+  meaning: "show" | "tap";
+  onKorean: () => void;
+}>(function PhoneToday({ facts, sky, night, weather: w, now, unit, clock, onWeather, onCalendar, onTasks, onShopping, meaning, onKorean }, ref) {
   const u = (c: number) => `${toUnit(c, unit)}°`;
   const sun = w ? cardUv(w, now, night) : undefined;
   const said = w ? outlook(w, now, unit, clock) : "";
@@ -533,6 +536,17 @@ export const PhoneToday = forwardRef<HTMLElement, {
           </span>
         </button>
       </div>
+      {facts.korean && (
+        <button type="button" className="daycard-row" onClick={onKorean}>
+          <span className="daycard-key">Korean</span>
+          <span className="daycard-val">
+            <strong lang="ko" className="daycard-ko">
+              {facts.korean.ko}
+            </strong>
+            {meaning === "show" && <span className="daycard-soft"> · {facts.korean.en}</span>}
+          </span>
+        </button>
+      )}
     </section>
   );
 });

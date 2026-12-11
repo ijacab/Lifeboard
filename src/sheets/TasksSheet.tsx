@@ -267,6 +267,7 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
   const { tasks } = useAppState();
   const dispatch = useDispatch();
   const [title, setTitle] = useState("");
+  const [engaged, setEngaged] = useState(false);
   const [due, setDue] = useState("");
   const [repeat, setRepeat] = useState<Repeat | undefined>();
   const today = dayKey(now);
@@ -290,7 +291,8 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
 
   return (
     <>
-      <form className="add-form composer" onSubmit={add}>
+      {/* on a phone the day chips wait until you start a task, so the list starts higher; once shown they stay */}
+      <form className={`add-form composer${engaged || title || due || repeat ? " is-open" : ""}`} onSubmit={add} onFocus={() => setEngaged(true)}>
         <div className="composer-line">
           <label className="sr-only" htmlFor="new-task">
             New task

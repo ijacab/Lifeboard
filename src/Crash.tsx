@@ -36,12 +36,15 @@ export class Crash extends Component<Props, { failed: boolean; key: unknown }> {
 const TRIES_KEY = "lifeboard:crash-reloads";
 /** Minutes before each unasked reload: a fault that comes back every time shouldn't flash the screen all night. */
 const BACKOFF = [1, 5, 15];
+/** Whether this page load has ended on the crash screen. */
+let crashed = false;
 
 /**
  * The whole app failed: offer a reload, and do it unasked after a while (the hallway display has
  * nobody to tap it), waiting longer each time it fails again. Dark at night, not a glaring page.
  */
 export function CrashScreen() {
+  crashed = true;
   const tries = Number(sessionStorage.getItem(TRIES_KEY) ?? 0);
   const minutes = BACKOFF[Math.min(tries, BACKOFF.length - 1)];
   const hour = new Date().getHours();
@@ -66,5 +69,7 @@ export function CrashScreen() {
 
 /** Once the app has drawn and stayed up a while, a later crash starts the waiting over. */
 export function crashRecovered() {
-  window.setTimeout(() => sessionStorage.removeItem(TRIES_KEY), 10 * 60_000);
+  window.setTimeout(() => {
+    if (!crashed) sessionStorage.removeItem(TRIES_KEY);
+  }, 10 * 60_000);
 }

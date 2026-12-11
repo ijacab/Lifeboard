@@ -494,6 +494,8 @@ export function App() {
           onCalendar={() => openRoom("kitchen", "calendar")}
           onTasks={() => openRoom("study")}
           onShopping={() => openRoom("kitchen", "shopping")}
+          meaning={state.settings.koreanMeaning}
+          onKorean={() => openRoom("bedroom")}
         />
       )}
 

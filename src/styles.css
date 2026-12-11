@@ -4834,3 +4834,29 @@ kbd {
   background: #15142a;
   color: #b9b0c4;
 }
+
+@media (max-width: 759px) {
+  .composer:not(.is-open) .due-picker {
+    display: none;
+  }
+}
+
+.daycard-ko {
+  font-family: var(--ko);
+  font-weight: 700;
+}
+
+/* the hallway screen's sheets are used with a finger on a 7" panel, where 36px is under 5mm */
+.is-kiosk .sheet-body {
+  font-size: 1.05rem;
+}
+
+.is-kiosk .sheet .icon-btn {
+  width: 46px;
+  height: 46px;
+}
+
+.is-kiosk .sheet .tick {
+  width: 30px;
+  height: 30px;
+}
