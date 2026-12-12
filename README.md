@@ -125,7 +125,7 @@ There's no password reset by email yet (it would need an email service), so keep
 
 One account, the admin's, gets the Korean word and Coles specials (with their alerts); nobody else sees either, and the bedroom is just a room for them. Which account that is comes from its email address, set as `ADMIN_EMAIL` on the service: the service works it out from the signed-in account each time, so a device can't claim it, and it refuses specials and alerts to anyone else. A device that isn't signed in (one paired to a home hub, or keeping to itself) never counts as the admin.
 
-To set it, once: in this repository on GitHub, **Settings → Secrets and variables → Actions → New repository secret**, name `ADMIN_EMAIL`, value the email address you sign in with. Then run **Neighbourhood service** from the **Actions** tab. Sign in to Lifeboard with that address (or, if you already are, reopen the app) and the bedroom, the word on the card and the watch list appear. More than one admin: separate the addresses with commas. Until it's set nobody is the admin.
+To set it, once: in this repository on GitHub, **Settings → Secrets and variables → Actions → New repository secret** (or, once you've set up the `production` environment as under Security below, as a secret there), name `ADMIN_EMAIL`, value the email address you sign in with. Then run **Neighbourhood service** from the **Actions** tab. Sign in to Lifeboard with that address (or, if you already are, reopen the app) and the bedroom, the word on the card and the watch list appear. More than one admin: separate the addresses with commas. Until it's set nobody is the admin.
 
 Accounts and the home hub are two ways to share; a device uses one or the other. Each screen keeps its own hallway display and quiet hours settings either way.
 
@@ -194,7 +194,7 @@ Every copy of the app follows the website, so a change pushed to `main` reaches 
 
 The APK on the website is signed with Lifeboard's own key, so only those builds can install over it. The Android build makes the key the first time (`scripts/signing-key.mjs`) and keeps it in a Cloudflare D1 database of its own, `lifeboard-build`, which no Worker is bound to; it reaches it with the same Cloudflare secrets as the service. Each build prints the certificate's SHA-256 in its summary, and the download page shows it. Don't delete that database: a new key would mean every phone uninstalling the app once more. Builds without the Cloudflare secrets (a fork, or `./gradlew` on your own machine) use the public debug key in `android/app/debug.keystore`. Apps installed before December 2026 were signed with that debug key, so they need uninstalling once (after signing in, so nothing's lost) and installing afresh.
 
-To build it yourself you need Android Studio (or its SDK) and JDK 21: `npm run android`, then `cd android && ./gradlew assembleDebug`. Each deploy of the site builds it afresh (see `.github/workflows/android.yml`, which `deploy.yml` runs); a branch's build is under that run's **Artifacts** on the **Actions** tab.
+To build it yourself you need Android Studio (or its SDK) and JDK 21: `npm run android`, then `cd android && ./gradlew assembleDebug`. Each deploy of the site builds it afresh (see `.github/workflows/android.yml`, which `deploy.yml` runs). To build one without deploying, run **Android app** from the **Actions** tab and download it from that run's **Artifacts**.
 
 Pushing to `main` builds the site and publishes it with GitHub Pages (see `.github/workflows/deploy.yml`). Turn Pages on in the repository settings with "GitHub Actions" as the source.
 
@@ -216,6 +216,17 @@ Accounts switch themselves on: the first deploy makes the key that encrypts what
 Coles specials need a ReefAPI key as well. Make a free account at [reefapi.com](https://reefapi.com/), copy the key from its dashboard, add it as a repository secret named `REEF_API_KEY`, and run **Neighbourhood service** again. Until then, Shopping says specials aren't switched on. The service never spends more than 60 searches a day, or 20 for one address.
 
 To try it on your own machine with no account: `cd neighbourhood && npm install`, put keys for accounts and alerts in `neighbourhood/.dev.vars` (`echo "DATA_KEY=$(node ../scripts/make-key.mjs DATA_KEY)" > .dev.vars; echo "VAPID_KEY='$(node ../scripts/make-key.mjs VAPID_KEY)'" >> .dev.vars`), `npm run dev`, then open the app with `?hood=http://localhost:8787` (remembered after that; `?hood=` forgets it).
+
+### Security
+
+The workflows are set up so that something pushed to the repository can't easily reach the Cloudflare secrets (which deploy the service and hold the app's signing key):
+
+- Only pushes to `main` and runs started by hand run anything. Nothing runs for pull requests or forks, and nothing that holds a secret runs for other branches.
+- The jobs that use the Cloudflare secrets run in an environment called `production`. Limit it to `main` once: **Settings → Environments → production → Deployment branches and tags → Selected branches and tags → Add rule `main`**. Then move the secrets into it: add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `REEF_API_KEY` and `ADMIN_EMAIL` under **Environment secrets** there, and delete them from **Settings → Secrets and variables → Actions → Repository secrets**. After that a workflow on any other branch gets no secrets, even if it's been rewritten. (The environment appears after the first run that uses it.)
+- Each workflow's token can only read the code; only the step that publishes the site can publish it.
+- Actions are pinned to exact commits (with the version in a comment), so a moved tag can't change what runs.
+- `npm ci --ignore-scripts`: packages' install scripts never run in CI, so a bad package can't use one to read the secrets. Nothing here needs them (`@capacitor/background-runner`'s only edits `android/app/build.gradle`, and that change is already committed).
+- Keep the Cloudflare token to what step 3 gives it, and turn on two-factor sign-in for GitHub and Cloudflare.
 
 ## How it's built
 
