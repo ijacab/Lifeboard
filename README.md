@@ -47,7 +47,7 @@ You live in the flat too: a small round figure (a "mochi"). When there's a lot o
 
 In a neighbourhood, friends drop by: three times a day, between 9am and 9pm, one of them visits for 40 minutes, standing by the fire (or in the study) with their name above them. Who and when is worked out from the date, so every device shows the same visit. Nobody visits while you're asleep.
 
-The flat is drawn as pixel art: the scene is still drawn as it always was, then turned into chunky pixels, with a 32-colour palette taken from the picture and dark outlines where colours meet. Words (the clock, the board, name tags) stay sharp on top. Switch it off in **Settings → Look** for the smooth drawing. `?pixel=0` or `?pixel=1` overrides the setting for one visit, and `?visit=Name` shows a visitor now.
+The flat is drawn as pixel art: the scene is still drawn as it always was, then turned into chunky pixels, with a 32-colour palette taken from the picture and dark outlines where colours meet. Words (the clock, the board, name tags) stay sharp on top. **Settings → Look** has a **Pixel size** slider, from 1 (most detail) to 4 (chunkiest; 2 unless you change it), and a switch back to the smooth drawing. Both are kept per screen, so the hallway display and a phone can differ. `?pixel=0` or `?pixel=1` and `?pixelsize=1` to `4` override them for one visit, and `?visit=Name` shows a visitor now.
 
 ### Coles specials
 

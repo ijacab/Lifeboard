@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { Rect } from "../iso/projection";
-import { pixelFactor, type PixelOptions, type PixelResult } from "./pixelate";
+import { pixelSizeOf, type PixelOptions, type PixelResult } from "./pixelate";
 import { TOPS, SKINS, HAIRS } from "../data/look";
 
 /** Kept in every palette: the avatars' colours (so a small one keeps its clothes) and their ink. */
@@ -121,6 +121,7 @@ export function usePixelArt({
   view,
   version,
   lowPower,
+  pixelSize,
 }: {
   on: boolean;
   svg: RefObject<SVGSVGElement | null>;
@@ -130,6 +131,8 @@ export function usePixelArt({
   view: Rect | null;
   version: string;
   lowPower: boolean;
+  /** Screen pixels per art pixel, 1 to 4; left out, DEFAULT_PIXEL_SIZE. */
+  pixelSize?: number;
 }): { ready: boolean; glide: (r: Rect) => void } {
   const [ready, setReady] = useState(false);
   const shot = useRef<Shot | null>(null);
@@ -160,7 +163,7 @@ export function usePixelArt({
     if (!s || !g || !c || !sz || !v || sz.w < 8 || sz.h < 8 || document.hidden) return;
     busy.current = true;
     try {
-      const f = pixelFactor(sz.w, sz.h);
+      const f = pixelSizeOf(pixelSize);
       // whole art pixels, enough to cover the screen (the last row and column run off the edge)
       const sw = Math.ceil(sz.w / f), sh = Math.ceil(sz.h / f);
       const W = sw * f, H = sh * f;
@@ -202,10 +205,10 @@ export function usePixelArt({
         void take();
       }
     }
-  }, [on, svg, world, canvas, lowPower]);
+  }, [on, svg, world, canvas, lowPower, pixelSize]);
 
   // a new picture once the scene has changed and the camera has come to rest
-  const key = `${version}|${size?.w}x${size?.h}|${view ? `${view.x},${view.y},${view.w},${view.h}` : ""}`;
+  const key = `${version}|${pixelSizeOf(pixelSize)}|${size?.w}x${size?.h}|${view ? `${view.x},${view.y},${view.w},${view.h}` : ""}`;
   useEffect(() => {
     if (!on) {
       setReady(false);

@@ -34,6 +34,8 @@ export interface PixelResult {
 }
 
 const STEP = 38;
+/** At most this many pixels teach the palette. */
+const TRAIN = 40000;
 
 export function pixelate(data: Uint8ClampedArray, w: number, h: number, o: PixelOptions): PixelResult {
   const f = Math.max(1, Math.floor(o.factor));
@@ -76,29 +78,32 @@ export function pixelate(data: Uint8ClampedArray, w: number, h: number, o: Pixel
   // the palette: last time's, or k-means++ from a deterministic start
   const opaque: number[] = [];
   for (let i = 0; i < N; i++) if (alpha[i]) opaque.push(i);
+  // the palette is learned from an even sample, so a fine picture costs no more to learn from
+  const stride = Math.max(1, Math.ceil(opaque.length / TRAIN));
+  const train = stride === 1 ? opaque : opaque.filter((_, q) => q % stride === 0);
   let pal: number[][] = o.seed && o.seed.length === k ? o.seed.map((c) => [...c]) : [];
-  if (!pal.length && opaque.length) {
+  if (!pal.length && train.length) {
     let s = 7;
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const first = opaque[0];
+    const first = train[0];
     pal.push([small[first * 3], small[first * 3 + 1], small[first * 3 + 2]]);
-    const d2 = new Float32Array(opaque.length).fill(1e12);
+    const d2 = new Float32Array(train.length).fill(1e12);
     while (pal.length < k) {
       const c = pal[pal.length - 1];
       let sum = 0;
-      for (let q = 0; q < opaque.length; q++) {
-        const i = opaque[q] * 3;
+      for (let q = 0; q < train.length; q++) {
+        const i = train[q] * 3;
         const dr = small[i] - c[0], dg = small[i + 1] - c[1], db = small[i + 2] - c[2];
         const d = dr * dr + dg * dg + db * db;
         if (d < d2[q]) d2[q] = d;
         sum += d2[q];
       }
       let t = rnd() * sum;
-      let pick = opaque[0];
-      for (let q = 0; q < opaque.length; q++) {
+      let pick = train[0];
+      for (let q = 0; q < train.length; q++) {
         t -= d2[q];
         if (t <= 0) {
-          pick = opaque[q];
+          pick = train[q];
           break;
         }
       }
@@ -121,7 +126,7 @@ export function pixelate(data: Uint8ClampedArray, w: number, h: number, o: Pixel
   };
   for (let it = 0; it < rounds && pal.length; it++) {
     const acc = pal.map(() => [0, 0, 0, 0]);
-    for (const i of opaque) {
+    for (const i of train) {
       const c = near(pal, small[i * 3], small[i * 3 + 1], small[i * 3 + 2]);
       const a = acc[c];
       a[0] += small[i * 3];
@@ -165,7 +170,10 @@ export function pixelate(data: Uint8ClampedArray, w: number, h: number, o: Pixel
   return { out, sw, sh, palette: learned };
 }
 
-/** Screen pixels per art pixel for a screen this size: chunky on a phone, finer on a big screen. */
-export function pixelFactor(w: number, h: number): number {
-  return Math.max(2, Math.min(4, Math.round(Math.max(w, h) / 320)));
+/** Screen pixels per art pixel unless Settings says otherwise: fine enough to make out the furniture. */
+export const DEFAULT_PIXEL_SIZE = 2;
+
+/** Screen pixels per art pixel for a chosen size: a whole number from 1 (finest) to 4 (chunkiest). */
+export function pixelSizeOf(chosen?: number): number {
+  return chosen === undefined || !Number.isFinite(chosen) ? DEFAULT_PIXEL_SIZE : Math.max(1, Math.min(4, Math.round(chosen)));
 }

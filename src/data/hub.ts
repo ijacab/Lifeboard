@@ -6,6 +6,9 @@ export interface DeviceConfig {
   kiosk: boolean;
   dimFrom: string;
   dimTo: string;
+  /** Pixel art on this screen (unset: on), and how big its pixels are (unset: the default). */
+  pixel?: boolean;
+  pixelSize?: number;
   /** The hub's address, for a device that isn't served by it (the Android app). */
   hub?: string;
   /** Given by the hub when this device paired. */

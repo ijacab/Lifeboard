@@ -1,11 +1,15 @@
 import { useAppState, useDispatch } from "../data/store";
 import { TimeField } from "./TimeField";
+import { pixelSizeOf } from "../scene/pixelate";
+
+const SIZE_NAMES = ["Finest", "Fine", "Chunky", "Chunkiest"];
 
 /** Part of Settings: how the hallway display behaves, and when it goes quiet for the night. */
 export function DisplaySettings() {
   const { settings } = useAppState();
   const dispatch = useDispatch();
   const pixel = settings.pixel !== false;
+  const size = pixelSizeOf(settings.pixelSize);
   return (
     <>
       <section className="group">
@@ -18,6 +22,25 @@ export function DisplaySettings() {
             </button>
           </li>
         </ul>
+        {pixel && (
+          <label className="pixel-size">
+            <span>Pixel size</span>
+            <input
+              type="range"
+              min={1}
+              max={4}
+              step={1}
+              value={size}
+              aria-valuetext={SIZE_NAMES[size - 1]}
+              onChange={(e) => dispatch({ type: "settings/set", patch: { pixelSize: Number(e.target.value) } })}
+            />
+            <span className="pixel-size-ends muted small" aria-hidden="true">
+              <span>More detail</span>
+              <span>Chunkier</span>
+            </span>
+          </label>
+        )}
+        <p className="muted small">Just for this screen.</p>
       </section>
 
       <section className="group">

@@ -124,8 +124,10 @@ export interface Settings {
   colesPostcode: string;
   /** Your avatar: how it looks (neighbours see it too). Unset: the default look. */
   look?: Look;
-  /** The flat drawn as pixel art (the default) or smooth. */
+  /** The flat drawn as pixel art (the default) or smooth. This screen's own, like `kiosk`. */
   pixel?: boolean;
+  /** Screen pixels per art pixel, 1 (most detail) to 4 (chunkiest); unset, 2. */
+  pixelSize?: number;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pixelate, pixelFactor } from "../src/scene/pixelate";
+import { DEFAULT_PIXEL_SIZE, pixelate, pixelSizeOf } from "../src/scene/pixelate";
 import { follow, shownRegion } from "../src/scene/usePixelArt";
 
 /** A w×h picture from a function giving each pixel's [r,g,b,a]. */
@@ -70,10 +70,14 @@ describe("pixelate", () => {
     expect(r.out[(r.sw - 1) * 4 + 3]).toBe(255);
   });
 
-  it("uses chunkier pixels on small screens than on big ones, within 2..4", () => {
-    expect(pixelFactor(390, 844)).toBe(3);
-    expect(pixelFactor(400, 300)).toBe(2);
-    expect(pixelFactor(1920, 1080)).toBe(4);
+  it("uses the chosen pixel size, a whole number from 1 to 4, or 2", () => {
+    expect(pixelSizeOf()).toBe(DEFAULT_PIXEL_SIZE);
+    expect(DEFAULT_PIXEL_SIZE).toBe(2);
+    expect(pixelSizeOf(3)).toBe(3);
+    expect(pixelSizeOf(0)).toBe(1);
+    expect(pixelSizeOf(9)).toBe(4);
+    expect(pixelSizeOf(2.4)).toBe(2);
+    expect(pixelSizeOf(NaN)).toBe(2);
   });
 });
 

@@ -65,6 +65,8 @@ interface Props {
   visitor?: { look: Look; name: string } | null;
   /** Drawn as pixel art. */
   pixel?: boolean;
+  /** Screen pixels per art pixel (1 is the most detailed, 4 the chunkiest); left out, the default. */
+  pixelSize?: number;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -116,7 +118,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false, pixelSize }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -373,7 +375,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   );
 
   // pixel art: the picture above, redrawn through a canvas; the camera keeps it lined up as it moves
-  const art = usePixelArt({ on: pixel, svg, world: worldRef, canvas, size, view: target, version: worldKey, lowPower });
+  const art = usePixelArt({ on: pixel, svg, world: worldRef, canvas, size, view: target, version: worldKey, lowPower, pixelSize });
   glideRef.current = art.glide;
 
   const press = (fn: () => void) => (e: KeyboardEvent) => {

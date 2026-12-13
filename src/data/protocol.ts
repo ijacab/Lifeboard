@@ -45,5 +45,5 @@ export interface HubInfo {
 }
 
 /** Settings that belong to one screen, not the household: a phone is not a hallway display. */
-export const DEVICE_SETTINGS = ["kiosk", "dimFrom", "dimTo"] as const;
+export const DEVICE_SETTINGS = ["kiosk", "dimFrom", "dimTo", "pixel", "pixelSize"] as const;
 export type DeviceSettingKey = (typeof DEVICE_SETTINGS)[number];

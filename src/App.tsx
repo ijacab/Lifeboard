@@ -37,6 +37,8 @@ import type { Reserve } from "./scene/camera";
 
 const FLAT_PREVIEW = new URLSearchParams(window.location.search).get("flat") === "full" ? FULL : undefined;
 /** `?pixel=0` or `?pixel=1`: smooth or pixel art on this page, whatever Settings says. */
+/** `?pixelsize=1` to `4`: screen pixels per art pixel on this page, whatever Settings says. */
+const PIXEL_SIZE_PREVIEW = ((p) => (p && /^[1-4]$/.test(p) ? Number(p) : undefined))(new URLSearchParams(window.location.search).get("pixelsize"));
 const PIXEL_PREVIEW = ((p) => (p === "0" ? false : p === "1" ? true : undefined))(new URLSearchParams(window.location.search).get("pixel"));
 /** `?visit=Name`: someone dropping by now, for trying the look out (nothing is saved). */
 const VISIT_PREVIEW = new URLSearchParams(window.location.search).get("visit")?.slice(0, 18) || undefined;
@@ -404,6 +406,7 @@ export function App() {
         you={visiting ? (cleanLook(visiting.look) ?? lookFor(visiting.id)) : (state.settings.look ?? DEFAULT_LOOK)}
         visitor={visiting ? null : guest}
         pixel={PIXEL_PREVIEW ?? state.settings.pixel !== false}
+        pixelSize={PIXEL_SIZE_PREVIEW ?? state.settings.pixelSize}
       />
       </Crash>
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
