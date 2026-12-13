@@ -3,11 +3,12 @@
  * the flats of everyone in the neighbourhoods it's in.
  *
  * Only what `publicFlat` returns ever leaves the device: a name chosen for it, what's been bought,
- * and the level. Nothing is sent until the flat is in a neighbourhood.
+ * the level, and how its avatar looks. Nothing is sent until the flat is in a neighbourhood.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LEVELS, levelOf, type Owned } from "./catalogue";
 import type { AppState, Neighbourhood } from "./types";
+import { DEFAULT_LOOK, type Look } from "./look";
 
 /** Where the service is: set at build time, or for testing with `?hood=<url>` once (it's remembered). */
 const BUILT = (import.meta.env.VITE_NEIGHBOURHOOD_URL as string | undefined) ?? "";
@@ -85,6 +86,8 @@ export interface PublicFlat {
   name: string;
   owned: Owned;
   level: number;
+  /** How its avatar looks, when it drops by (older apps don't send one). */
+  look?: Look;
 }
 
 /** A neighbour's flat, as the service gives it. */
@@ -100,12 +103,13 @@ export interface Hood {
   flats: NeighbourFlat[];
 }
 
-/** The whole of what's shared: nothing from tasks, plans, shopping, Korean, places or times. */
+/** The whole of what's shared: nothing from tasks, plans, shopping, Korean, places or times (the avatar's look is chosen for showing). */
 export function publicFlat(state: AppState): PublicFlat {
   return {
     name: state.neighbourhood.name.trim().slice(0, 40),
     owned: { ...state.game.owned },
     level: levelOf(state.game.lifetime).level.n,
+    look: { ...(state.settings.look ?? DEFAULT_LOOK) },
   };
 }
 

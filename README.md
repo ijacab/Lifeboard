@@ -41,6 +41,14 @@ The flat also shows how much is waiting. A couple of things is a mug left out; t
 
 Add `?flat=full` to the address to see the flat with everything in it.
 
+### You, your friends, and pixel art
+
+You live in the flat too: a small round figure (a "mochi"). When there's a lot on (three or more things due today or overdue, or five with dates coming up) you're at the desk typing; otherwise you're on the sofa with a mug, or in the reading nook, on the cushions or on the floor, depending on what you've bought. From 11pm to 7am you're asleep in bed (or on the futon or mattress). Choose your skin, hair, hairstyle and top in **Settings → Your avatar**.
+
+In a neighbourhood, friends drop by: three times a day, between 9am and 9pm, one of them visits for 40 minutes, standing by the fire (or in the study) with their name above them. Who and when is worked out from the date, so every device shows the same visit. Nobody visits while you're asleep.
+
+The flat is drawn as pixel art: the scene is still drawn as it always was, then turned into chunky pixels, with a 32-colour palette taken from the picture and dark outlines where colours meet. Words (the clock, the board, name tags) stay sharp on top. Switch it off in **Settings → Look** for the smooth drawing. `?pixel=0` or `?pixel=1` overrides the setting for one visit, and `?visit=Name` shows a visitor now.
+
 ### Coles specials
 
 *The admin's alone (see The admin, below), since each search costs ReefAPI credits.*
@@ -89,7 +97,7 @@ A flat that isn't in any neighbourhood gets a small card offering to find neighb
 
 Friends' flats stand on towers in the city to the left of yours, as many as there's room for: two on a laptop, one on the hallway screen, none on a phone, where your building fills the width. While your flat is only a room or two the view is close in and they're out of frame, but you can still visit them from Your flat. Tap one, or **Visit** in Your flat, to look round. Tapping a room brings it closer; nothing opens or can be changed. Esc, Back or **← Home** returns.
 
-What friends see is only your flat's name (you choose it), what you've bought for it and your level. Never your tasks, plans, shopping, Korean, points, streak, where you are or your weather. To them it's always tidy, with no clutter or All clear lights, and their own time of day and weather outside. Nothing is sent until you start or join a neighbourhood. Leaving one takes you out of it; leaving the last deletes your flat from the service. The service sees the address you connect from, like any website.
+What friends see is only your flat's name (you choose it), what you've bought for it, your level and your avatar's look. Never your tasks, plans, shopping, Korean, points, streak, where you are or your weather. To them it's always tidy, with no clutter or All clear lights, and their own time of day and weather outside. Nothing is sent until you start or join a neighbourhood. Leaving one takes you out of it; leaving the last deletes your flat from the service. The service sees the address you connect from, like any website.
 
 The flat's name and neighbourhoods are part of the household's state, so every device on the hub shows the same flat.
 
@@ -237,6 +245,8 @@ The workflows are set up so that something pushed to the repository can't easily
 - `android`: the Android app, a Capacitor shell around the same build, with a small plugin (`LocalSpeechPlugin.java`) for on-device speech.
 - `server`: the home hub. `core.ts` applies changes with the app's own reducer and numbers them; `disk.ts` keeps the files; `hub.ts` serves the app, pairs devices and passes changes on over a WebSocket.
 - `neighbourhood/src/cloud.ts`, `home.ts`, `seal.ts`: accounts. `cloud.ts` signs devices in and out and handles invites; `home.ts` is a home's Durable Object, the hub's `core.ts` in the cloud, saving its state encrypted; `seal.ts` makes the encryption and HMAC keys from `DATA_KEY`. `src/sheets/Account.tsx` is the app's side.
-- `neighbourhood`: the neighbourhood service. `service.ts` handles requests against a small store, kept in D1 (`d1.ts`) when deployed and in memory (`memory.ts`) for the tests. Each flat's secret is kept only as a hash, and only names, bought things and levels are accepted. `src/data/neighbourhood.ts` is the app's side; `src/scene/Neighbours.tsx` places friends' flats in the city. `specials.ts` looks up Coles specials through ReefAPI and keeps each answer until the next check, under a hash of the words and postcode; `src/data/specials.ts` decides which products are what you meant, and `public/runners/specials.js` is the Android app's background check (`src/notify.ts` keeps it told what to look for).
+- `neighbourhood`: the neighbourhood service. `service.ts` handles requests against a small store, kept in D1 (`d1.ts`) when deployed and in memory (`memory.ts`) for the tests. Each flat's secret is kept only as a hash, and only names, bought things, levels and avatar looks are accepted. `src/data/neighbourhood.ts` is the app's side; `src/scene/Neighbours.tsx` places friends' flats in the city. `specials.ts` looks up Coles specials through ReefAPI and keeps each answer until the next check, under a hash of the words and postcode; `src/data/specials.ts` decides which products are what you meant, and `public/runners/specials.js` is the Android app's background check (`src/notify.ts` keeps it told what to look for).
+- `src/scene/Avatar.tsx`, `avatarSpot.ts`, `src/data/look.ts`, `src/data/visits.ts`: you and your visitors: how they look, where they are, and when friends drop by.
+- `src/scene/usePixelArt.ts`, `pixelate.ts`, `pixelWorker.ts`: the pixel art. A snapshot of the scene's SVG is turned into pixel art in a worker and shown on a canvas behind the SVG's text, moved and scaled to follow the camera until the next snapshot.
 - `src/sheets`: the panel each room opens.
 - `src/voice`: the voice panel, what each command does (`outcome.ts`), and listening (`recognize.ts`, with Moonshine in `asr.worker.ts`).

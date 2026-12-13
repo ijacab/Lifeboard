@@ -189,7 +189,7 @@ function Zabuton({ at, color }: { at: P3; color: string }) {
   return <Cushion at={at} size={[0.78, 0.78, 0.14]} color={color} tuft />;
 }
 
-export function Living({ env, lit, glance, cat }: RoomProps) {
+export function Living({ env, lit, glance, cat, people }: RoomProps) {
   const home = homeOf(glance.home);
   return (
     <RoomLight env={env} center={[7.6, 2.75, 1.5]}>
@@ -219,6 +219,7 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
         {home.has("low-table") && <FloorShadow at={[6.75, 3.6, 0]} size={[2.05, 1.05]} h={0.55} />}
         <Clutter room="hearth" load={glance.load} home={home} />
         {cat}
+        {people?.main}
         {home.has("paper-lamp") ? (
           <>
             <FloorShadow at={[9.3, 1.5, 0]} size={[0.5, 0.5]} h={1.9} />
@@ -235,6 +236,7 @@ export function Living({ env, lit, glance, cat }: RoomProps) {
           </>
         )}
         {home.has("monstera") && <Plant at={[5.75, 4.95, 0]} scale={1.2} pot={PAL.white} kind="monstera" />}
+        {people?.front}
       </g>
     </RoomLight>
   );

@@ -1,3 +1,4 @@
+import type { Look } from "./look";
 export type RoomId = "attic" | "study" | "kitchen" | "hearth" | "bedroom";
 
 /** Rooms that open a sheet: all of them. */
@@ -121,6 +122,10 @@ export interface Settings {
   koreanAutoSay: boolean;
   /** Where Coles specials are looked up: the nearest Coles to this postcode. */
   colesPostcode: string;
+  /** Your avatar: how it looks (neighbours see it too). Unset: the default look. */
+  look?: Look;
+  /** The flat drawn as pixel art (the default) or smooth. */
+  pixel?: boolean;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

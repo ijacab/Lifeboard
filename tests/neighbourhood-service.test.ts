@@ -52,6 +52,14 @@ describe("flats", () => {
     expect(saved).not.toMatch(/SECRET|milk|Melbourne/);
   });
 
+  it("keep an avatar's look only when every part of it is one of the app's", async () => {
+    const look = { skin: 2, hair: 1, style: 3, top: 4 };
+    expect((await share(A, { name: "", owned: {}, level: 1, look })).body.look).toEqual(look);
+    expect((await share(A, { name: "", owned: {}, level: 1, look: { ...look, top: 99 } })).body.look).toBeUndefined();
+    expect((await share(A, { name: "", owned: {}, level: 1, look: { ...look, extra: "SECRET" } })).body.look).toEqual(look);
+    expect(JSON.stringify(store.flats.get(A.id))).not.toMatch(/SECRET/);
+  });
+
   it("can be deleted, which takes them out of every neighbourhood", async () => {
     await share(A);
     await share(B);

@@ -241,7 +241,7 @@ function FootBench() {
   );
 }
 
-export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
+export function Bedroom({ amb, env, lit, glance, cat, people }: RoomProps) {
   const home = homeOf(glance.home);
   const stands = home.has("nightstands");
   return (
@@ -276,6 +276,7 @@ export function Bedroom({ amb, env, lit, glance, cat }: RoomProps) {
         <Bed frame={home.has("bed")} knit={home.tier("bed") >= 2} />
         <Clutter room="bedroom" load={glance.load} home={home} />
         {cat}
+        {people?.main}
         {stands && <Nightstand x={3.7} />}
         {home.has("bedside-lamp") ? <TableLamp bulb={room.lamp} lit={lit} table={UZ + 0.55} /> : <BareBulb bulb={room.lamp} lit={lit} ceiling={BED_CEIL} />}
         {home.has("foot-bench") && <FootBench />}

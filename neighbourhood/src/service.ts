@@ -2,7 +2,8 @@
  * The neighbourhood service: where friends' flats are shared. It also looks up Coles specials
  * for the app's watch list (see specials.ts), told only the words and a postcode.
  *
- * It holds, for each flat, a name its owner chose, which upgrades it has, and its level. Never
+ * It holds, for each flat, a name its owner chose, which upgrades it has, its level and how its
+ * avatar looks (a few picks from the app's lists). Never
  * tasks, plans, shopping, places or anything else from the app. A neighbourhood is a name and an
  * invite code; whoever has the code can see its flats. A flat can be in several.
  *
@@ -14,6 +15,7 @@
  * where they're stored, and never mix with what neighbourhoods see.
  */
 import { CATALOGUE, LEVELS } from "../../src/data/catalogue";
+import { cleanLook, type Look } from "../../src/data/look";
 import { checkSlot, cleanTerm, searchSpecials, type Special } from "./specials";
 import { adminRequest, handleCloud, type CloudStore, type Homes } from "./cloud";
 import type { Vapid } from "./push";
@@ -26,6 +28,8 @@ export interface FlatRow {
   level: number;
   /** The day it last changed, YYYY-MM-DD (UTC). */
   updated: string;
+  /** How its avatar looks; none from older apps. */
+  look?: Look | null;
 }
 
 export interface HoodRow {
@@ -158,7 +162,7 @@ const bearer = (req: Request) => req.headers.get("authorization")?.match(/^Beare
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** What anyone with the code sees of a flat. */
-const shown = (f: FlatRow) => ({ id: f.id, name: f.name, owned: f.owned, level: f.level, updated: f.updated });
+const shown = (f: FlatRow) => ({ id: f.id, name: f.name, owned: f.owned, level: f.level, updated: f.updated, ...(f.look ? { look: f.look } : {}) });
 
 async function readBody(req: Request): Promise<Record<string, unknown> | null> {
   const text = await req.text();
@@ -266,7 +270,7 @@ export async function handle(req: Request, store: Store, now = Date.now(), deps:
       const hash = await sha256(secret);
       const was = await store.getFlat(id);
       if (was && !same(was.secretHash, hash)) return fail(403, "That isn't your flat.");
-      const row: FlatRow = { id, secretHash: hash, name: cleanName(body.name), owned: cleanOwned(body.owned), level: cleanLevel(body.level), updated: day(now) };
+      const row: FlatRow = { id, secretHash: hash, name: cleanName(body.name), owned: cleanOwned(body.owned), level: cleanLevel(body.level), updated: day(now), look: cleanLook(body.look) };
       await store.putFlat(row);
       return json(200, shown(row));
     }

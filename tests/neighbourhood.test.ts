@@ -14,11 +14,16 @@ const busy: AppState = {
 };
 
 describe("what friends see", () => {
-  it("is the flat's name, its furniture and its level, and nothing else", () => {
+  it("is the flat's name, its furniture, its level and its avatar's look, and nothing else", () => {
     const p = publicFlat(busy);
-    expect(p).toEqual({ name: "Sam's place", owned: { "bedroom-rug": 1, bed: 2 }, level: 3 });
-    expect(Object.keys(p).sort()).toEqual(["level", "name", "owned"]);
+    expect(p).toEqual({ name: "Sam's place", owned: { "bedroom-rug": 1, bed: 2 }, level: 3, look: { skin: 1, hair: 0, style: 0, top: 0 } });
+    expect(Object.keys(p).sort()).toEqual(["level", "look", "name", "owned"]);
     expect(JSON.stringify(p)).not.toMatch(/SECRET/);
+  });
+
+  it("shares the look you chose", () => {
+    const look = { skin: 3, hair: 2, style: 1, top: 5 };
+    expect(publicFlat({ ...busy, settings: { ...busy.settings, look } }).look).toEqual(look);
   });
 
   it("lists each neighbour once, without this flat, latest first", () => {

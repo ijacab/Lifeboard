@@ -1,3 +1,4 @@
+import { cleanLook, type Look } from "../../src/data/look";
 import type { FlatRow, HoodRow, Store } from "./service";
 import type { Special } from "./specials";
 import type { AccountRow, SessionRow } from "./cloud";
@@ -21,6 +22,7 @@ interface FlatSql {
   owned_json: string;
   level: number;
   updated_day: string;
+  look_json?: string;
 }
 
 interface AccountSql {
@@ -44,7 +46,15 @@ interface SessionSql {
 }
 const session = (r: SessionSql): SessionRow => ({ id: r.id, tokenHash: r.token_hash, account: r.account, name: r.name, created: r.created_at, seen: r.seen_at });
 
-const flat = (r: FlatSql): FlatRow => ({ id: r.id, secretHash: r.secret_hash, name: r.name, owned: JSON.parse(r.owned_json), level: r.level, updated: r.updated_day });
+function lookOf(json: string | undefined): Look | null {
+  try {
+    return json ? cleanLook(JSON.parse(json)) : null;
+  } catch {
+    return null;
+  }
+}
+
+const flat = (r: FlatSql): FlatRow => ({ id: r.id, secretHash: r.secret_hash, name: r.name, owned: JSON.parse(r.owned_json), level: r.level, updated: r.updated_day, look: lookOf(r.look_json) });
 
 /** The store in Cloudflare D1 (SQLite). Tables are in ../migrations. */
 export class D1Store implements Store {
@@ -57,10 +67,10 @@ export class D1Store implements Store {
   async putFlat(f: FlatRow) {
     await this.db
       .prepare(
-        `INSERT INTO flats (id, secret_hash, name, owned_json, level, updated_day) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, owned_json = excluded.owned_json, level = excluded.level, updated_day = excluded.updated_day`,
+        `INSERT INTO flats (id, secret_hash, name, owned_json, level, updated_day, look_json) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, owned_json = excluded.owned_json, level = excluded.level, updated_day = excluded.updated_day, look_json = excluded.look_json`,
       )
-      .bind(f.id, f.secretHash, f.name, JSON.stringify(f.owned), f.level, f.updated)
+      .bind(f.id, f.secretHash, f.name, JSON.stringify(f.owned), f.level, f.updated, f.look ? JSON.stringify(f.look) : "")
       .run();
   }
   async deleteFlat(id: string) {

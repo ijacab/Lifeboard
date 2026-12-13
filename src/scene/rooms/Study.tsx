@@ -295,7 +295,7 @@ function Bookcase() {
   );
 }
 
-export function Study({ amb, env, lit, glance, cat }: RoomProps) {
+export function Study({ amb, env, lit, glance, cat, people }: RoomProps) {
   const home = homeOf(glance.home);
   const bedroom = roomBuilt(glance.home, "bedroom");
   const desk = home.has("plain-desk");
@@ -318,6 +318,7 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
             <FloorShadow at={[DESK_X, Y0 + 0.05, UZ]} size={[2.3, 1.0]} h={1.45} />
             <FloorShadow at={[5.4, -3.95, UZ]} size={[0.9, 0.9]} h={home.has("desk-chair") ? 1.1 : 0.5} />
             <Desk lit={lit} />
+            {people?.desk}
             {home.has("desk-chair") ? (
               <Chair at={[5.4, -3.95, UZ]} back="y1" color={PAL.lightOak} pad={PAL.indigo2} />
             ) : (
@@ -346,6 +347,7 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
         )}
         <Clutter room="study" load={glance.load} home={home} />
         {cat}
+        {people?.main}
         {!desk && <BareBulb bulb={room.lamp} lit={lit} ceiling={studyTop(room.lamp[0])} />}
 
         {/* a reading corner on the open side: a big rubber plant, a lounge chair and a stool */}
@@ -365,6 +367,7 @@ export function Study({ amb, env, lit, glance, cat }: RoomProps) {
             <Box at={[9.63, -1.25, UZ + 0.54]} size={[0.34, 0.25, 0.05]} color="#E9E2D6" />
           </>
         )}
+        {people?.front}
       </g>
     </RoomLight>
   );

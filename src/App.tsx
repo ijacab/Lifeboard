@@ -20,6 +20,8 @@ import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance, PhoneToday } from "./Glance";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
+import { cleanLook, DEFAULT_LOOK, lookFor } from "./data/look";
+import { visitorAt } from "./data/visits";
 import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
 import { AccountNudge, useAccountNudge } from "./sheets/Account";
 import { UpdateNotices } from "./UpdateNotices";
@@ -34,6 +36,10 @@ import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from ".
 import type { Reserve } from "./scene/camera";
 
 const FLAT_PREVIEW = new URLSearchParams(window.location.search).get("flat") === "full" ? FULL : undefined;
+/** `?pixel=0` or `?pixel=1`: smooth or pixel art on this page, whatever Settings says. */
+const PIXEL_PREVIEW = ((p) => (p === "0" ? false : p === "1" ? true : undefined))(new URLSearchParams(window.location.search).get("pixel"));
+/** `?visit=Name`: someone dropping by now, for trying the look out (nothing is saved). */
+const VISIT_PREVIEW = new URLSearchParams(window.location.search).get("visit")?.slice(0, 18) || undefined;
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
 const SHEET_ROOMS = ROOMS.map((r) => r.id);
 /** Each sheet is titled by what it holds; the room it opens from is its kicker. */
@@ -170,6 +176,9 @@ export function App() {
   // an invite being looked at, from a `#join=` link
   const [joinCode, setJoinCode] = useState<string | null>(joinCodeFromHash);
   const visiting = visitId ? (neighbours.flats.find((f) => f.id === visitId) ?? null) : null;
+  // a neighbour dropping by, a few times a day
+  const dropIn = VISIT_PREVIEW ? { id: `preview-${VISIT_PREVIEW}`, name: VISIT_PREVIEW } : visitorAt(amb.now, neighbours.flats);
+  const guest = dropIn ? { look: cleanLook((dropIn as { look?: unknown }).look) ?? lookFor(dropIn.id), name: flatName(dropIn) } : null;
   const openVoice = useCallback(() => setVoice(true), []);
   const closeVoice = useCallback(() => setVoice(false), []);
   const framed = open ?? (homeOpen ? shopRoom : null);
@@ -392,6 +401,9 @@ export function App() {
         label={visiting ? `${flatName(visiting)}, a friend's flat` : undefined}
         sheets={!visiting}
         closed={visiting || admin ? undefined : ["bedroom"]}
+        you={visiting ? (cleanLook(visiting.look) ?? lookFor(visiting.id)) : (state.settings.look ?? DEFAULT_LOOK)}
+        visitor={visiting ? null : guest}
+        pixel={PIXEL_PREVIEW ?? state.settings.pixel !== false}
       />
       </Crash>
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />

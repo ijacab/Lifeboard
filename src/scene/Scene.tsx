@@ -16,7 +16,11 @@ import { FLAT, ROOMS, SCENE, overviewFrame, roomFrame, roomHull } from "./geomet
 import { FIRE_GLOW, LAMP_WARM, ambientFor, makeLighting, type Light, type LightEnv, type LightKind } from "./lighting";
 import { CANDLE_AT } from "./rooms/Living";
 import { SunCtx, sunAt } from "./sun";
-import type { Glance } from "./types";
+import type { Glance, People } from "./types";
+import { Avatar } from "./Avatar";
+import { asleep, avatarSpot, visitorSpot } from "./avatarSpot";
+import type { Look } from "../data/look";
+import { usePixelArt } from "./usePixelArt";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
@@ -55,6 +59,12 @@ interface Props {
   closed?: RoomId[];
   /** Frame a room that isn't built yet (its bare roof), as Your flat does when shopping for it. */
   frameUnbuilt?: boolean;
+  /** The flat's owner, as their avatar: at the desk, on the sofa or asleep. */
+  you?: Look;
+  /** A neighbour dropping by. */
+  visitor?: { look: Look; name: string } | null;
+  /** Drawn as pixel art. */
+  pixel?: boolean;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -106,11 +116,15 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const worldRef = useRef<SVGGElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const size = useSize(wrap);
   const view = useRef<Rect | null>(null);
+  // the pixel-art layer follows the camera (set once the hook below is ready)
+  const glideRef = useRef<(r: Rect) => void>(() => {});
 
   const built = builtRooms(glance.home);
   const builtKey = (Object.keys(built) as RoomId[]).map((r) => (built[r] ? 1 : 0)).join("");
@@ -148,6 +162,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     if (!from || reducedMotion()) {
       view.current = target;
       el.setAttribute("viewBox", viewBoxString(target));
+      glideRef.current(target);
       return;
     }
     const start = performance.now();
@@ -158,6 +173,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
       const r = lerpRect(from, target, easeInOut(t));
       view.current = r;
       el.setAttribute("viewBox", viewBoxString(r));
+      glideRef.current(r);
       if (t < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -167,6 +183,15 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   const spot = catSpot(amb, glance.home);
   const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} content={glance.clear} />;
   const catIn = (room: RoomId) => (spot.room === room ? cat : null);
+  // you, somewhere in the flat, and a neighbour if one has dropped by (never while you're asleep)
+  const me = you ? avatarSpot(amb, glance, glance.home) : null;
+  const guest = visitor && !asleep(amb.now) ? { ...visitorSpot(glance.home), ...visitor } : null;
+  const peopleIn = (room: RoomId): People | undefined => {
+    const here: People = {};
+    if (me && you && me.room === room) here[me.slot] = <Avatar at={me.at} look={you} pose={me.pose} />;
+    if (guest && guest.room === room) here.front = <Avatar at={guest.at} look={guest.look} pose="stand" name={guest.name} />;
+    return here.desk || here.main || here.front ? here : undefined;
+  };
   const litKey = (Object.keys(lit) as RoomId[]).map((r) => (lit[r] ? 1 : 0)).join("");
   const { inside: env, outside } = useMemo(() => lightEnvs(amb, lit, lowPower, built), [amb.phase, amb.sky, amb.dark, litKey, lowPower, builtKey]);
   const ext = useMemo(() => makeLighting(outside, [5, 3, 0]), [outside]);
@@ -206,6 +231,8 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     catHappy,
     lowPower,
     JSON.stringify(glance),
+    JSON.stringify(you ?? null),
+    JSON.stringify(guest ?? null),
     ...sigs,
   ].join("|");
   const world = useMemo(
@@ -337,13 +364,17 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
           <LightCtx.Provider value={ext}>
             <TowerBody amb={amb} built={built} />
           </LightCtx.Provider>
-          <Flat amb={amb} glance={glance} lit={lit} env={env} ext={ext} catIn={catIn} />
+          <Flat amb={amb} glance={glance} lit={lit} env={env} ext={ext} catIn={catIn} peopleIn={peopleIn} />
         </SunCtx.Provider>
 
       </>
     ),
     [worldKey, env, ext],
   );
+
+  // pixel art: the picture above, redrawn through a canvas; the camera keeps it lined up as it moves
+  const art = usePixelArt({ on: pixel, svg, world: worldRef, canvas, size, view: target, version: worldKey, lowPower });
+  glideRef.current = art.glide;
 
   const press = (fn: () => void) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -353,17 +384,20 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   };
 
   return (
-    <div ref={wrap} className="scene-wrap">
+    <div ref={wrap} className={`scene-wrap${art.ready ? " is-pixel" : ""}`}>
+      <canvas ref={canvas} className="pixel-layer" aria-hidden="true" />
       <svg
         ref={svg}
-        className={`scene sky-${amb.sky} phase-${amb.phase}${open ? " has-open" : ""}`}
+        className={`scene sky-${amb.sky} phase-${amb.phase}${open ? " has-open" : ""}${art.ready ? " is-pixel" : ""}`}
         viewBox={viewBoxString(target ?? SCENE)}
         preserveAspectRatio="xMidYMid meet"
         role="group"
         aria-label={label}
         onClick={() => open && onClose()}
       >
-        {world}
+        <g className="world" ref={worldRef}>
+          {world}
+        </g>
         {/* shopping for a room not built yet: a faint dashed outline where it will go */}
         {frameUnbuilt && open && !built[open] && <polygon className="planned-room" points={pts2(roomHull(ROOMS.find((r) => r.id === open)!))} aria-hidden="true" />}
         {/* hit areas */}

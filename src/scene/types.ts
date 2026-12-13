@@ -51,4 +51,12 @@ export interface RoomProps {
   lit: boolean;
   glance: Glance;
   cat: ReactNode;
+  /** People in this room: at the desk (behind the chair's back), with the cat, or at the front (a visitor). */
+  people?: People;
+}
+
+export interface People {
+  desk?: ReactNode;
+  main?: ReactNode;
+  front?: ReactNode;
 }

@@ -5,6 +5,7 @@ import { builtRooms } from "../data/catalogue";
 import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
 import { DisplaySettings } from "./DisplaySettings";
+import { AvatarSettings } from "./AvatarSettings";
 import { SyncSettings } from "./SyncSettings";
 import { AccountSettings } from "./Account";
 import { publicAppUrl } from "../data/neighbourhood";
@@ -102,6 +103,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
         />
       </section>
 
+      <AvatarSettings />
       <DisplaySettings />
       <AccountSettings />
       <SyncSettings />

@@ -5,8 +5,21 @@ import { TimeField } from "./TimeField";
 export function DisplaySettings() {
   const { settings } = useAppState();
   const dispatch = useDispatch();
+  const pixel = settings.pixel !== false;
   return (
     <>
+      <section className="group">
+        <h3>Look</h3>
+        <ul className="switches">
+          <li>
+            <span>Draw the flat as pixel art</span>
+            <button type="button" role="switch" aria-checked={pixel} className="switch" onClick={() => dispatch({ type: "settings/set", patch: { pixel: !pixel } })}>
+              <span className="sr-only">Draw the flat as pixel art</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <section className="group">
         <h3>Hallway display</h3>
         <p className="muted small">
