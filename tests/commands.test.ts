@@ -87,6 +87,7 @@ describe("questions", () => {
     expect(p("what's the word of the day")).toEqual({ kind: "ask", about: "word" });
     expect(p("how many points do I have")).toEqual({ kind: "ask", about: "points" });
     expect(p("what do we need")).toEqual({ kind: "ask", about: "shopping" });
+    expect(p("what's on the shopping list?")).toEqual({ kind: "ask", about: "shopping" });
   });
   it("says so when it doesn't follow", () => {
     expect(p("what is the meaning of life")).toEqual({ kind: "unknown", heard: "what is the meaning of life" });

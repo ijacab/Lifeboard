@@ -10,6 +10,8 @@
  *   password or deleting the account ends sessions at once, open connections included.
  * - A home's lists live in its own Durable Object (home.ts), encrypted.
  * - People share a home with an invite code that lasts a week.
+ * - A home can have quick-add keys (home.ts) for a phone's Shortcut or widget. A key is the home's
+ *   id and a secret ("home.secret"): it can add what a spoken sentence can, and nothing else.
  * - The admin (ADMIN_EMAIL) gets features nobody else does: Coles specials and the Korean word.
  *   Who that is, is worked out here from the signed-in account, so it can't be claimed by a device.
  */
@@ -84,6 +86,9 @@ export const CLOUD_LIMITS = {
   misses: 20,
   inviteMs: 7 * 86_400_000,
   sessionsPerAccount: 20,
+  /** Quick adds from one address a minute, and to one home an hour. */
+  quickPerAddress: 30,
+  quickPerHome: 200,
 };
 
 const CODE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -192,6 +197,9 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
     return json(200, { key: deps.vapid.publicKey });
   }
 
+  // a sentence from a phone's quick-add key (no session: the key is all it has)
+  if (path === "/cloud/quick" && req.method === "POST") return quick(req, store, deps.homes, ip, now);
+
   const passwordOk = async (a: AccountRow, key: unknown) => typeof key === "string" && KEY_RE.test(key) && same(a.verifier, await verifierOf(keys, a.salt, key));
 
   // the sync connection: the token comes as a WebSocket subprotocol ("lifeboard", token), since a browser can't set headers on one
@@ -278,7 +286,25 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
     return json(200, { ok: true });
   }
 
+  // this home's quick-add keys
+  if (path === "/cloud/quick/keys" && req.method === "GET") {
+    const res = await deps.homes.fetch(account.home, new Request("https://home/quick/keys"));
+    return json(res.status, await res.json());
+  }
+  if (path === "/cloud/quick/keys" && req.method === "POST") {
+    const b = await body(req);
+    const res = await deps.homes.fetch(account.home, new Request("https://home/quick/keys/add", { method: "POST", body: JSON.stringify({ name: b?.name, zone: b?.zone, account: account.id }) }));
+    const got = (await res.json()) as { id?: string; secret?: string; error?: string };
+    if (!res.ok || !got.secret) return fail(res.status === 200 ? 500 : res.status, got.error ?? "Couldn't make a key just now.");
+    return json(200, { id: got.id, key: `${account.home}.${got.secret}` });
+  }
+
   let m: RegExpMatchArray | null;
+  if ((m = path.match(/^\/cloud\/quick\/keys\/([A-Za-z0-9_-]{1,64})$/)) && req.method === "DELETE") {
+    const res = await deps.homes.fetch(account.home, new Request("https://home/quick/keys/remove", { method: "POST", body: JSON.stringify({ id: m[1] }) }));
+    if (res.status === 404) return fail(404, "No such key.");
+    return json(200, { ok: true });
+  }
   if ((m = path.match(/^\/cloud\/sessions\/([A-Za-z0-9_-]{1,64})$/)) && req.method === "DELETE") {
     const target = (await store.sessionsOf(account.id)).find((s) => s.id === m![1]);
     if (!target) return fail(404, "No such device.");
@@ -317,6 +343,8 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
   const move = async (to: string) => {
     const from = account.home;
     await store.putAccount({ ...account, home: to });
+    // the keys this account made for its phones don't follow it, and stop working in the old home
+    await forgetKeys(deps.homes!, from, account.id);
     const sessions = (await store.sessionsOf(account.id)).map((s) => s.id);
     if ((await store.accountsIn(from)) === 0) {
       await store.deleteInvites(from);
@@ -348,6 +376,7 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
     if (!(await passwordOk(account, b?.key))) return fail(403, "That isn't your password.");
     const sessions = (await store.sessionsOf(account.id)).map((s) => s.id);
     await store.deleteAccount(account.id);
+    await forgetKeys(deps.homes, account.home, account.id);
     if ((await store.accountsIn(account.home)) === 0) {
       await store.deleteInvites(account.home);
       await wipeHome(deps, account.home);
@@ -356,4 +385,50 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
   }
 
   return fail(404, "Nothing here.");
+}
+
+async function forgetKeys(homes: Homes, home: string, account: string) {
+  await homes.fetch(home, new Request("https://home/quick/keys/forget", { method: "POST", body: JSON.stringify({ account }) }));
+}
+
+/** A quick-add key: "<home>.<secret>". */
+const QUICK_KEY_RE = /^([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/;
+
+/**
+ * POST /cloud/quick: what a phone heard, from an iPhone Shortcut or the Android widget. The key
+ * comes as `Authorization: Bearer <key>` (or a `key` field); the sentence as JSON `{"text": …}`, a
+ * form field `text`, or the plain body. The reply is the sentence to say back: plain text, which a
+ * Shortcut can speak as it is, or JSON `{said, ok}` when asked for.
+ */
+async function quick(req: Request, store: CloudStore, homes: Homes, ip: string, now: number): Promise<Response> {
+  const wantsJson = (req.headers.get("accept") ?? "").includes("application/json");
+  const reply = (status: number, said: string, ok = status === 200) =>
+    wantsJson ? json(status, { said, ok }) : new Response(said, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...CORS } });
+  const raw = await req.text();
+  if (raw.length > CLOUD_LIMITS.body) return reply(413, "That's too long.");
+  let text: unknown;
+  let key: unknown = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  const type = req.headers.get("content-type") ?? "";
+  if (type.includes("application/json")) {
+    try {
+      const v = JSON.parse(raw || "{}") as Record<string, unknown>;
+      text = v?.text;
+      key ??= v?.key;
+    } catch {
+      return reply(400, "That doesn't look right.");
+    }
+  } else if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
+    const f = type.includes("multipart") ? await new Request("https://x", { method: "POST", headers: { "content-type": type }, body: raw }).formData() : new URLSearchParams(raw);
+    text = f.get("text");
+    key ??= f.get("key");
+  } else text = raw;
+  const m = typeof key === "string" ? QUICK_KEY_RE.exec(key.trim()) : null;
+  if (!m) return reply(401, "This needs a Lifeboard key. Make one in Lifeboard's Settings, under Add from your phone.");
+  if (typeof text !== "string" || !text.trim()) return reply(400, "I didn't catch anything.");
+  if (!(await store.hit(`quick:${ip}`, 60_000, CLOUD_LIMITS.quickPerAddress, now)) || !(await store.hit(`quick:${m[1]}`, 60 * 60_000, CLOUD_LIMITS.quickPerHome, now)))
+    return reply(429, "That's a lot at once. Try again in a minute.");
+  const res = await homes.fetch(m[1], new Request("https://home/quick", { method: "POST", body: JSON.stringify({ secret: m[2], text }) }));
+  const got = (await res.json().catch(() => ({}))) as { said?: string; ok?: boolean; error?: string };
+  if (!res.ok) return reply(res.status === 401 ? 401 : 503, got.error ?? "Lifeboard couldn't be reached just now.");
+  return reply(200, got.said ?? "Done.", got.ok ?? true);
 }

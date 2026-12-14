@@ -13,13 +13,20 @@
  * It also sends the home's phone alerts (push.ts): devices that asked for them are kept here,
  * encrypted like the lists, and an alarm looks up the watch list's specials each Wednesday and
  * Saturday morning.
+ *
+ * And it keeps the home's quick-add keys: what an iPhone Shortcut or the Android widget uses to
+ * add a sentence's worth ("add milk", "dentist on Friday at 3") without signing in. A key can only
+ * do what a spoken sentence can; it can't read the lists or sync. Only their hashes are kept.
  */
 import { HubCore, isOp, type Saved } from "../../server/core";
 import type { ClientMessage, HubMessage } from "../../src/data/protocol";
 import type { SpecialsAnswer } from "../../src/data/specialsMatch";
 import { cleanTerm } from "./specials";
 import { newAlert, nextCheck, type Alert, type PushSub } from "./push";
-import { keysFrom, open, openText, seal, type Bytes } from "./seal";
+import { keysFrom, open, openText, randomId, same, seal, sha256, type Bytes } from "./seal";
+import type { Action } from "../../src/data/reducer";
+import type { Op } from "../../src/data/protocol";
+import { isUndo, quickAdd, quickUndo, zoneOk } from "../../src/data/quick";
 
 /** As much of Cloudflare's Durable Object API as this uses. */
 export interface HomeSocket {
@@ -69,6 +76,29 @@ interface Alerts {
 }
 
 export const PUSH_LIMITS = { devices: 20, told: 300 };
+
+/** A quick-add key: a phone's Shortcut or widget. */
+export interface QuickKey {
+  id: string;
+  /** "iPhone Shortcut", "Android widget"… */
+  name: string;
+  /** SHA-256 of its secret. */
+  hash: string;
+  /** The phone's time zone, for "tomorrow" and "at 3". */
+  zone: string;
+  /** The account that made it: its keys go if it leaves the home. */
+  account: string;
+  created: number;
+  used?: number;
+}
+
+/** What's kept for quick add: the keys, and the last thing each did, so "undo" can take it back. */
+interface Quick {
+  keys: QuickKey[];
+  last?: { key: string; undo: Action[]; said: string; at: number };
+}
+
+export const QUICK_LIMITS = { keys: 10, undoMs: 15 * 60_000, name: 40 };
 
 /** Saved in pieces this size, well inside what one stored value may be. */
 export const CHUNK = 100_000;
@@ -160,6 +190,48 @@ export class Home {
       const { session } = (await req.json()) as { session: string };
       await this.unsubscribe([session]);
       return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/quick/keys" && req.method === "GET") {
+      const q = await this.quick();
+      return Response.json({ keys: q.keys.map(({ id, name, zone, created, used }) => ({ id, name, zone, created, used })) });
+    }
+    if (url.pathname === "/quick/keys/add" && req.method === "POST") {
+      const { name, zone, account } = (await req.json()) as { name?: unknown; zone?: unknown; account?: unknown };
+      if (typeof account !== "string" || !account) return Response.json({ error: "Whose key?" }, { status: 400 });
+      if (!zoneOk(zone)) return Response.json({ error: "That time zone isn't one I know." }, { status: 400 });
+      const q = await this.quick();
+      const secret = randomId(32);
+      const key: QuickKey = { id: randomId(), name: cleanName(name), hash: await sha256(secret), zone, account, created: this.now() };
+      // the oldest go once there are too many
+      q.keys = [...q.keys, key].slice(-QUICK_LIMITS.keys);
+      await this.keepQuick(q);
+      return Response.json({ id: key.id, secret });
+    }
+    if (url.pathname === "/quick/keys/remove" && req.method === "POST") {
+      const { id } = (await req.json()) as { id?: unknown };
+      const q = await this.quick();
+      const left = q.keys.filter((k) => k.id !== id);
+      if (left.length === q.keys.length) return Response.json({ error: "No such key." }, { status: 404 });
+      q.keys = left;
+      if (q.last && !left.some((k) => k.id === q.last!.key)) delete q.last;
+      await this.keepQuick(q);
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/quick/keys/forget" && req.method === "POST") {
+      const { account } = (await req.json()) as { account?: unknown };
+      const q = await this.quick();
+      const left = q.keys.filter((k) => k.account !== account);
+      if (left.length !== q.keys.length) {
+        q.keys = left;
+        if (q.last && !left.some((k) => k.id === q.last!.key)) delete q.last;
+        await this.keepQuick(q);
+      }
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/quick" && req.method === "POST") {
+      const { secret, text } = (await req.json()) as { secret?: unknown; text?: unknown };
+      if (typeof secret !== "string" || typeof text !== "string") return Response.json({ error: "That doesn't look right." }, { status: 400 });
+      return this.quickSay(secret, text);
     }
     if (url.pathname === "/wipe" && req.method === "POST") {
       for (const ws of this.ctx.getWebSockets()) closeQuietly(ws, CLOSE.signedOut, "Home closed");
@@ -261,14 +333,86 @@ export class Home {
     if (!done) return ws.send(JSON.stringify({ t: "ack", id: msg.op.id, rev: this.core.rev } satisfies HubMessage));
     // saved before anyone hears of it: a change a device was told about is never lost
     await this.save();
-    const text = JSON.stringify({ t: "op", rev: done.rev, op: done.op } satisfies HubMessage);
-    for (const other of this.ctx.getWebSockets()) {
-      try {
-        other.send(text);
-      } catch {
-        // gone; its close will follow
+    this.tell([done]);
+  }
+
+  /** Pass applied changes on to every connected device. */
+  private tell(done: { rev: number; op: Op }[]) {
+    for (const d of done) {
+      const text = JSON.stringify({ t: "op", rev: d.rev, op: d.op } satisfies HubMessage);
+      for (const other of this.ctx.getWebSockets()) {
+        try {
+          other.send(text);
+        } catch {
+          // gone; its close will follow
+        }
       }
     }
+  }
+
+  /** Apply changes made here (quick add), save them, and tell the devices. */
+  private async commit(ops: Op[]): Promise<boolean> {
+    const done: { rev: number; op: Op }[] = [];
+    try {
+      for (const op of ops) {
+        const d = this.core.apply(op);
+        if (d) done.push(d);
+      }
+    } finally {
+      // whatever got applied is saved and told, even if a later change failed
+      if (done.length) {
+        await this.save();
+        this.tell(done);
+      }
+    }
+    return done.length === ops.length;
+  }
+
+  private async quick(): Promise<Quick> {
+    const sealed = (await this.ctx.storage.get<Uint8Array>(["quick"])).get("quick");
+    if (!sealed || !this.env.DATA_KEY) return { keys: [] };
+    const { state } = await keysFrom(this.env.DATA_KEY);
+    return JSON.parse(await openText(state, sealed as Bytes, `quick:${this.ctx.id.toString()}`)) as Quick;
+  }
+
+  private async keepQuick(q: Quick) {
+    if (!q.keys.length) {
+      await this.ctx.storage.delete(["quick"]);
+      return;
+    }
+    const { state } = await keysFrom(this.env.DATA_KEY!);
+    await this.ctx.storage.put({ quick: await seal(state, JSON.stringify(q), `quick:${this.ctx.id.toString()}`) });
+  }
+
+  /** A sentence from a phone's quick-add key: do it, and say what was done. */
+  private async quickSay(secret: string, text: string): Promise<Response> {
+    const q = await this.quick();
+    const hash = await sha256(secret);
+    const key = q.keys.find((k) => same(k.hash, hash));
+    if (!key) return Response.json({ error: "That key has been removed. Make a new one in Lifeboard's Settings." }, { status: 401 });
+    const now = this.now();
+    const newId = () => crypto.randomUUID();
+    key.used = now;
+    let said: string;
+    let ok: boolean;
+    if (isUndo(text)) {
+      const last = q.last;
+      if (last && last.key === key.id && now - last.at <= QUICK_LIMITS.undoMs && last.undo.length) {
+        ok = await this.commit(quickUndo(last.undo, now, key.zone, newId));
+        said = ok ? `Took that back: ${last.said.replace(/^./, (c) => c.toLowerCase())}` : "Couldn't take that back.";
+        delete q.last;
+      } else {
+        said = "There's nothing to take back.";
+        ok = false;
+      }
+    } else {
+      const r = quickAdd(this.core.state, text, now, key.zone, newId);
+      ok = r.ok && (await this.commit(r.ops));
+      said = r.ok && !ok ? "Something went wrong saving that. Try again." : r.said;
+      if (ok && r.ops.length && r.undo?.length) q.last = { key: key.id, undo: r.undo, said: r.said, at: now };
+    }
+    await this.keepQuick(q);
+    return Response.json({ said, ok });
   }
 
   webSocketClose(ws: HomeSocket, code: number) {
@@ -286,4 +430,10 @@ function closeQuietly(ws: HomeSocket, code: number, reason: string) {
   } catch {
     // already closed
   }
+}
+
+/** A key's name as given, tidied: letters, numbers and a little punctuation. */
+function cleanName(raw: unknown): string {
+  const s = typeof raw === "string" ? raw.replace(/[^\p{L}\p{N} .'()-]/gu, "").trim().slice(0, QUICK_LIMITS.name) : "";
+  return s || "A phone";
 }

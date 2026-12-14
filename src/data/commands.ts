@@ -201,9 +201,10 @@ const QUESTIONS: [RegExp, Extract<Command, { kind: "ask" }>["about"]][] = [
   [/\b(?:weather|rain(?:ing)?|temperature|how (?:hot|cold|warm)|umbrella|forecast)\b/, "weather"],
   [/\b(?:word of the day|korean word|today's word|the word today)\b/, "word"],
   [/\b(?:points|stars|my score|how many points)\b/, "points"],
+  // before "today", whose "what's on" would catch "what's on the shopping list"
+  [/\bwhat do (?:we|i) need(?: to buy)?\b|\bshopping list\b|\bwhat'?s? on the list\b/, "shopping"],
   [/\b(?:on|planned|happening|do i have|to do) tomorrow\b|\btomorrow's plans?\b/, "tomorrow"],
   [/\bwhat'?s? (?:is )?on\b|\bwhat do i (?:have|need to do)\b|\bmy day\b|\bwhat'?s? (?:is )?(?:left|planned|happening)\b|\bto ?do list\b/, "today"],
-  [/\bwhat do (?:we|i) need(?: to buy)?\b|\bshopping list\b|\bwhat'?s? on the list\b/, "shopping"],
 ];
 
 /** Understand one sentence. `now` sets what "today" and "Friday" mean. */

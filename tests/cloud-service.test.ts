@@ -571,3 +571,122 @@ describe("the admin", () => {
     expect((await call("/cloud/push", { token: kim.token, body: { subscription: await browserSub() } })).status).toBe(403);
   });
 });
+
+describe("quick add from a phone", () => {
+  /** What a Shortcut or the widget sends: the key as a bearer token, and the sentence. */
+  const say = async (k: string, text: string, opts: { json?: boolean; form?: boolean; keyInBody?: boolean } = {}) => {
+    const headers: Record<string, string> = { "cf-connecting-ip": ip };
+    if (!opts.keyInBody) headers.authorization = `Bearer ${k}`;
+    if (opts.json) headers.accept = "application/json";
+    let body: string;
+    if (opts.form) {
+      headers["content-type"] = "application/x-www-form-urlencoded";
+      body = new URLSearchParams({ text, ...(opts.keyInBody ? { key: k } : {}) }).toString();
+    } else {
+      headers["content-type"] = "application/json";
+      body = JSON.stringify({ text, ...(opts.keyInBody ? { key: k } : {}) });
+    }
+    const res = await handle(new Request(`${BASE}/cloud/quick`, { method: "POST", headers, body }), store, now, { dataKey: DATA_KEY, homes });
+    return { status: res.status, type: res.headers.get("content-type") ?? "", text: await res.text() };
+  };
+  const makeKey = async (token: string, name = "iPhone Shortcut", zone = "Australia/Melbourne") => {
+    const r = await call("/cloud/quick/keys", { token, body: { name, zone } });
+    expect(r.status).toBe(200);
+    return r.body as { id: string; key: string };
+  };
+  const stateOf = (home: string) => homes.get(home).home["core"].state;
+
+  beforeEach(() => {
+    homes.tools = { now: () => now };
+  });
+
+  it("adds what was said to the home, tells its devices, and says what it did", async () => {
+    const sam = await signUp("sam@example.com");
+    const { key: k } = await makeKey(sam.token);
+    expect(k.startsWith(`${sam.home}.`)).toBe(true);
+    // a device that's open sees it straight away
+    const desk = new FakeSocket();
+    homes.get(sam.home).ctx.acceptWebSocket(desk, ["s"]);
+
+    const r = await say(k, "add milk and eggs");
+    expect(r).toMatchObject({ status: 200, text: "Added milk and eggs to the shopping list" });
+    expect(r.type).toContain("text/plain");
+    expect(stateOf(sam.home).shopping.map((i: { name: string }) => i.name)).toEqual(["milk", "eggs"]);
+    expect(desk.sent.filter((m) => m.t === "op")).toHaveLength(2);
+
+    // in the phone's zone: at T0 it's already the 10th in Melbourne
+    await say(k, "remind me to call Mum tomorrow");
+    expect(stateOf(sam.home).tasks.find((t: { title: string }) => t.title === "Call Mum")?.due).toBe("2025-12-11");
+  });
+
+  it("takes JSON, a form, or the key in the body, and answers in JSON when asked", async () => {
+    const sam = await signUp("sam@example.com");
+    const { key: k } = await makeKey(sam.token);
+    expect(JSON.parse((await say(k, "add bread", { json: true })).text)).toEqual({ said: "Added bread to the shopping list", ok: true });
+    expect((await say(k, "add jam", { form: true })).text).toBe("Added jam to the shopping list");
+    expect((await say(k, "add butter", { keyInBody: true })).text).toBe("Added butter to the shopping list");
+    expect((await say(k, "add tea", { form: true, keyInBody: true })).text).toBe("Added tea to the shopping list");
+    const unsure = JSON.parse((await say(k, "how is the cat", { json: true })).text);
+    expect(unsure.ok).toBe(false);
+  });
+
+  it("can take back the last thing it did, once, for a while", async () => {
+    const sam = await signUp("sam@example.com");
+    const { key: k } = await makeKey(sam.token);
+    await say(k, "add milk");
+    expect((await say(k, "undo that")).text).toBe("Took that back: added milk to the shopping list");
+    expect(stateOf(sam.home).shopping).toEqual([]);
+    expect((await say(k, "undo")).text).toBe("There's nothing to take back.");
+    await say(k, "add milk");
+    now += 16 * 60_000;
+    expect((await say(k, "undo")).text).toBe("There's nothing to take back.");
+    expect(stateOf(sam.home).shopping).toHaveLength(1);
+  });
+
+  it("refuses a wrong, removed or malformed key, and lists keys without their secrets", async () => {
+    const sam = await signUp("sam@example.com");
+    const { id, key: k } = await makeKey(sam.token);
+    expect((await say(`${sam.home}.${"x".repeat(43)}`, "add milk")).status).toBe(401);
+    expect((await say("nonsense", "add milk")).status).toBe(401);
+    expect((await say(k, "")).status).toBe(400);
+
+    const listed = await call("/cloud/quick/keys", { token: sam.token });
+    expect(listed.body.keys).toEqual([{ id, name: "iPhone Shortcut", zone: "Australia/Melbourne", created: now, used: undefined }].map(({ used, ...rest }) => rest));
+    expect(JSON.stringify(listed.body)).not.toContain(k.split(".")[1]);
+    // nothing about the keys is kept in the clear
+    expect(JSON.stringify([...homes.get(sam.home).ctx.data.values()].map((v) => (v instanceof Uint8Array ? [...v] : v)))).not.toContain("iPhone");
+
+    expect((await call(`/cloud/quick/keys/${id}`, { token: sam.token, method: "DELETE" })).status).toBe(200);
+    const gone = await say(k, "add milk");
+    expect(gone.status).toBe(401);
+    expect(gone.text).toMatch(/Make a new one/);
+    // keys are made only for a signed-in account, with a real time zone
+    expect((await call("/cloud/quick/keys", { body: { name: "x", zone: "Australia/Melbourne" } })).status).toBe(401);
+    expect((await call("/cloud/quick/keys", { token: sam.token, body: { name: "x", zone: "Nowhere/Land" } })).status).toBe(400);
+  });
+
+  it("stops working for someone who leaves the home or deletes their account", async () => {
+    const sam = await signUp("sam@example.com");
+    const kim = await signUp("kim@example.com");
+    const inv = await call("/cloud/invite", { token: sam.token, body: {} });
+    await call("/cloud/join", { token: kim.token, body: { code: inv.body.code } });
+    const kims = await makeKey(kim.token, "Kim's widget");
+    const sams = await makeKey(sam.token);
+    expect((await say(kims.key, "add milk")).status).toBe(200);
+    await call("/cloud/leave", { token: kim.token, body: {} });
+    expect((await say(kims.key, "add milk")).status).toBe(401);
+    // Sam's still works
+    expect((await say(sams.key, "add eggs")).status).toBe(200);
+    await call("/cloud/delete", { token: sam.token, body: { key: sam.key } });
+    expect((await say(sams.key, "add eggs")).status).toBe(401);
+  });
+
+  it("slows down a flood", async () => {
+    const sam = await signUp("sam@example.com");
+    const { key: k } = await makeKey(sam.token);
+    for (let i = 0; i < CLOUD_LIMITS.quickPerAddress; i++) expect((await say(k, `what's on today`)).status).toBe(200);
+    expect((await say(k, "add milk")).status).toBe(429);
+    now += 61_000;
+    expect((await say(k, "add milk")).status).toBe(200);
+  });
+});
