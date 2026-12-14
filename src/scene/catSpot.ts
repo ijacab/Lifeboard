@@ -3,6 +3,8 @@ import type { P3 } from "../iso/projection";
 import type { CatPose } from "./Cat";
 import { FULL, homeOf, roomBuilt, type Owned } from "../data/catalogue";
 import { FUTON, UZ } from "./geometry";
+import type { AvatarSpot } from "./avatarSpot";
+import { seeded } from "./seeded";
 
 export type CatRoom = "kitchen" | "hearth" | "attic" | "study" | "bedroom";
 
@@ -48,13 +50,49 @@ const NEEDS: Record<keyof typeof SPOTS, [string, number]> = {
   bed: ["bed", 1],
 };
 
+/** A repeatable number for this hour of this date, the same on every device. */
+function hourSeed(now: Date, salt: number): number {
+  const day = now.getFullYear() * 400 + now.getMonth() * 32 + now.getDate();
+  return seeded(day * 24 + now.getHours(), salt);
+}
+
+/** About one hour in three, the cat curls up beside you when you're relaxing. */
+export function curlsUpBeside(now: Date): boolean {
+  return hourSeed(now, 3) < 1 / 3;
+}
+
+/** About two nights in three, the cat sleeps at the foot of the bed (the night counts from the evening). */
+export function sleepsOnBed(now: Date): boolean {
+  const evening = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getHours() < 12 ? 1 : 0));
+  return seeded(evening.getFullYear() * 400 + evening.getMonth() * 32 + evening.getDate(), 5) < 2 / 3;
+}
+
+/**
+ * The spot next to where you're relaxing: on the sofa beside you, by your cushion, or by the
+ * nook, at your height. Null when you aren't sitting about.
+ */
+export function besideYou(me: AvatarSpot): CatSpot | null {
+  if (me.pose !== "sit") return null;
+  const [x, y, z] = me.at;
+  if (me.room === "hearth") return { room: "hearth", at: [x - 1.05, y + 0.2, z], pose: "sleep" };
+  // the reading nook's beanbag is where the cat already likes; bare floor leaves room on the left
+  if (z > UZ + 0.1) return { room: "study", at: [x + 0.25, y + 0.5, z], pose: "sleep" };
+  return { room: "study", at: [x - 0.75, y + 0.3, z], pose: "sleep" };
+}
+
 /**
  * Where the cat is, from the time of day, the weather and the furniture you own. Pure, so the cat
- * never jitters between renders.
+ * never jitters between renders. Given where you are (`me`), the cat sometimes keeps you company:
+ * curled up beside you when you're relaxing, and on only some nights at the foot of your bed.
  */
-export function catSpot(amb: Ambience, owned: Owned = FULL): CatSpot {
+export function catSpot(amb: Ambience, owned: Owned = FULL, me?: AvatarSpot | null): CatSpot {
   const home = homeOf(owned);
+  if (me && curlsUpBeside(amb.now)) {
+    const next = besideYou(me);
+    if (next) return next;
+  }
   let key = pick(amb);
+  if (me && key === "bed" && me.pose === "sleep" && !sleepsOnBed(amb.now)) key = "pouf";
   // only rooms that are built: bedtime on the study's mattress, anything else in the study
   if (!roomBuilt(owned, SPOTS[key].room)) {
     if (key === "bed") return MATTRESS;

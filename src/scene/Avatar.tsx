@@ -91,13 +91,13 @@ function Sleeper({ c, t }: { c: Colours; t: Tint }) {
  * Someone in the flat, drawn flat at a world point, like the cat: you at the desk, on the sofa or
  * asleep, or a neighbour standing and waving with their name over them.
  */
-export function Avatar({ at, look, pose, name }: { at: P3; look: Look; pose: AvatarPose; name?: string }) {
+export function Avatar({ at, look, pose, name, me }: { at: P3; look: Look; pose: AvatarPose; name?: string; me?: boolean }) {
   const tint = useLight().at(at, [0.4, 0.6, 0.7]);
   const [x, y] = iso(at);
   const c = lookColours(look);
   const label = name ? name.slice(0, 18) : "";
   return (
-    <g className={`avatar avatar-${pose}`} transform={`translate(${x} ${y})`} aria-hidden="true">
+    <g className={`avatar avatar-${pose}${me ? " avatar-me" : ""}`} transform={`translate(${x} ${y})`} aria-hidden="true">
       {pose === "sleep" && <Sleeper c={c} t={tint} />}
       {pose === "stand" && (
         <>
