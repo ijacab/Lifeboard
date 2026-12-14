@@ -38,7 +38,6 @@ import { useSentence } from "./voice/useSentence";
 import { ensureWidgetKey, takePendingSentence } from "./quickAdd";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
-import { dayKey } from "./data/dates";
 import { fireworksNow, readSeasonOverride, seasonFor } from "./data/season";
 
 const FLAT_PREVIEW = new URLSearchParams(window.location.search).get("flat") === "full" ? FULL : undefined;
