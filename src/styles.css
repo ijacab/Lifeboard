@@ -5003,6 +5003,7 @@ kbd {
 .quick-add .sync-dot {
   display: inline-block;
   margin-right: 0.35rem;
+}
 
 /* "Leave by" nudges */
 .glance-leave {
@@ -5050,6 +5051,7 @@ kbd {
 .daycard-leave {
   white-space: normal;
   line-height: 1.3;
+}
 
 /* seasonal decorations */
 
