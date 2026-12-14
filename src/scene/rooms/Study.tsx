@@ -1,3 +1,4 @@
+import { SeasonRoom } from "../seasonal";
 import { SceneText } from "../text";
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { SunPatch } from "../sun";
@@ -357,6 +358,7 @@ export function Study({ amb, env, lit, glance, cat, people }: RoomProps) {
             <Plant at={[9.5, -4.6, UZ]} scale={1.45} pot={PAL.charcoal} />
           </>
         )}
+        <SeasonRoom room="study" glance={glance} />
         {home.has("lounge-chair") && (
           <>
             <FloorShadow at={[8.35, -2.45, UZ]} size={[1.05, 1.05]} h={0.9} />

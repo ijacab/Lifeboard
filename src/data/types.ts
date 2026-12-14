@@ -128,6 +128,8 @@ export interface Settings {
   pixel?: boolean;
   /** Screen pixels per art pixel, 1 (most detail) to 4 (chunkiest); unset, 2. */
   pixelSize?: number;
+  /** Dress the flat for Christmas, New Year, Seollal, Chuseok and Halloween. The household's; unset, on. */
+  seasonal?: boolean;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

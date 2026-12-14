@@ -300,7 +300,7 @@ function cumulus(i: number, cx: number, cy: number, s: number, flat: number): { 
 }
 
 /** Sky, sun or moon, clouds, the mountains and the city. Drawn straight in screen space, behind everything. */
-export const Backdrop = memo(function Backdrop({ amb, shift = 0 }: { amb: Ambience; /** Moves the sun and moon's path right, with the part of the flat in view. */ shift?: number }) {
+export const Backdrop = memo(function Backdrop({ amb, shift = 0, full = false }: { amb: Ambience; /** Moves the sun and moon's path right, with the part of the flat in view. */ shift?: number; /** A full moon, for Chuseok. */ full?: boolean }) {
   const paint = skyPaint(amb.phase, amb.sky);
   const t = amb.now.getTime();
   const showBody = !HEAVY.includes(amb.sky);
@@ -371,11 +371,19 @@ export const Backdrop = memo(function Backdrop({ amb, shift = 0 }: { amb: Ambien
       )}
       {showBody && night && (
         <g>
-          <circle cx={mx} cy={my} r={1.9} fill="#F4EBD0" opacity={0.06} />
-          <circle cx={mx} cy={my} r={0.85} fill="#F4EBD0" />
+          <circle cx={mx} cy={my} r={full ? 3.1 : 1.9} fill="#F4EBD0" opacity={full ? 0.09 : 0.06} />
+          {full && <circle cx={mx} cy={my} r={1.9} fill="#F4EBD0" opacity={0.1} />}
+          <circle cx={mx} cy={my} r={full ? 1.05 : 0.85} fill={full ? "#FBF3D8" : "#F4EBD0"} />
           <circle cx={mx - 0.32} cy={my + 0.12} r={0.12} fill="#D9CFB4" opacity={0.7} />
           <circle cx={mx - 0.1} cy={my - 0.34} r={0.08} fill="#D9CFB4" opacity={0.6} />
-          <circle cx={mx + 0.38} cy={my - 0.2} r={0.72} fill={paint.top} opacity={0.92} />
+          {full ? (
+            <>
+              <circle cx={mx + 0.3} cy={my + 0.3} r={0.16} fill="#D9CFB4" opacity={0.55} />
+              <circle cx={mx + 0.4} cy={my - 0.28} r={0.1} fill="#D9CFB4" opacity={0.5} />
+            </>
+          ) : (
+            <circle cx={mx + 0.38} cy={my - 0.2} r={0.72} fill={paint.top} opacity={0.92} />
+          )}
         </g>
       )}
       {Array.from({ length: cloudCount }, (_, i) => {

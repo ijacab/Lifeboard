@@ -61,16 +61,15 @@ function Pennant({ base }: { base: P3 }) {
   );
 }
 
-/** Everything that switches on when the list is clear. Drawn last, over the rooms. */
-export function AllClear({ built }: { built: Record<RoomId, boolean> }) {
+/** The strings of lights along the roofline and the terrace rail (Christmas puts them up too). */
+export function RoofStrings({ built }: { built: Record<RoomId, boolean> }) {
   const yb = -UD + 0.25;
   const xs = studyRoofFrom(built.bedroom);
   const xe = W + 0.6;
   const roof = (x: number) => studyTop(x) + SLAB + 0.04;
   const rail = UZ + 1.17;
   return (
-    <g className="all-clear" aria-hidden="true">
-      <Pennant base={mastBase()} />
+    <>
       {/* the roofline: the bedroom's flat roof, then up the study's slope */}
       <FairyString from={[-WALL, yb, BED_CEIL + SLAB + 0.14]} to={[xs, yb, BED_CEIL + SLAB + 0.14]} swags={3} sag={0.22} seed={1} />
       <FairyString from={[xs, yb, roof(xs)]} to={[xe, yb, roof(xe)]} swags={4} sag={0.26} seed={2} />
@@ -81,6 +80,16 @@ export function AllClear({ built }: { built: Record<RoomId, boolean> }) {
           <FairyString from={[W + 0.05, 0.02, rail]} to={[TOWER.x1, 0.02, rail]} swags={3} seed={4} />
         </>
       )}
+    </>
+  );
+}
+
+/** Everything that switches on when the list is clear. Drawn last, over the rooms. */
+export function AllClear({ built }: { built: Record<RoomId, boolean> }) {
+  return (
+    <g className="all-clear" aria-hidden="true">
+      <Pennant base={mastBase()} />
+      <RoofStrings built={built} />
     </g>
   );
 }

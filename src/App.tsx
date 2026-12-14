@@ -34,11 +34,15 @@ import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
+import { dayKey } from "./data/dates";
+import { fireworksNow, readSeasonOverride, seasonFor } from "./data/season";
 
 const FLAT_PREVIEW = new URLSearchParams(window.location.search).get("flat") === "full" ? FULL : undefined;
 /** `?pixel=0` or `?pixel=1`: smooth or pixel art on this page, whatever Settings says. */
 /** `?pixelsize=1` to `4`: screen pixels per art pixel on this page, whatever Settings says. */
 const PIXEL_SIZE_PREVIEW = ((p) => (p && /^[1-4]$/.test(p) ? Number(p) : undefined))(new URLSearchParams(window.location.search).get("pixelsize"));
+/** `?season=christmas|newyear|seollal|chuseok|halloween|none`: dress the flat for that on this page, whatever the date. */
+const SEASON_PREVIEW = readSeasonOverride(window.location.search);
 const PIXEL_PREVIEW = ((p) => (p === "0" ? false : p === "1" ? true : undefined))(new URLSearchParams(window.location.search).get("pixel"));
 /** `?visit=Name`: someone dropping by now, for trying the look out (nothing is saved). */
 const VISIT_PREVIEW = new URLSearchParams(window.location.search).get("visit")?.slice(0, 18) || undefined;
@@ -129,6 +133,10 @@ export function App() {
   const weather = useWeather(place);
   const w = weather.kind === "ready" || weather.kind === "error" ? weather.weather : undefined;
   const amb = ambience(realNow, w, overrides);
+  // seasonal decorations follow the scene's clock (so ?time= previews work) and the household's switch
+  const today = dayKey(amb.now);
+  const season = useMemo(() => seasonFor(today, { enabled: state.settings.seasonal !== false, lat: state.settings.place?.lat, preview: SEASON_PREVIEW }), [today, state.settings.seasonal, state.settings.place?.lat]);
+  const fireworks = season.on.includes("newyear") && amb.dark > 0.5 && (SEASON_PREVIEW === "newyear" || fireworksNow(today, amb.now.getHours()));
   // ?flat=full shows the flat with everything bought, to see what's ahead (or for screenshots)
   // the Korean word and Coles specials are the admin's alone; for anyone else the bedroom is just a room
   const admin = useAdmin();
@@ -407,6 +415,8 @@ export function App() {
         visitor={visiting ? null : guest}
         pixel={PIXEL_PREVIEW ?? state.settings.pixel !== false}
         pixelSize={PIXEL_SIZE_PREVIEW ?? state.settings.pixelSize}
+        season={season}
+        fireworks={fireworks}
       />
       </Crash>
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
