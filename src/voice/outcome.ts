@@ -10,6 +10,7 @@ import { SKY_WORDS, toUnit, type Weather } from "../data/weather";
 import { sunProtection, sunWindowText, uvWord } from "../data/outlook";
 import { wordOfDay } from "../data/korean";
 import { levelOf } from "../data/catalogue";
+import { reviewDay, weekReview, weekSentence } from "../data/review";
 
 /** What a command does: the changes to make, what to say back, and how to take it back. */
 export interface Outcome {
@@ -142,6 +143,9 @@ export function outcome(cmd: Command, ctx: Context): Outcome {
         const { level } = levelOf(state.game.lifetime);
         return `${state.game.points} points to spend. Level ${level.n}, ${level.name}.`;
       }
+      case "week":
+        // early Monday still means the week just gone (the card's rule too)
+        return weekSentence(weekReview(state, at, reviewDay(now)));
       case "shopping": {
         const left = state.shopping.filter((i) => !i.got).map((i) => i.name);
         return left.length ? `${left.length} on the list: ${list(left.slice(0, 6))}${left.length > 6 ? " and more" : ""}.` : "The shopping list is empty.";

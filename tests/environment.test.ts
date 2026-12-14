@@ -78,6 +78,10 @@ describe("overrides and the cat", () => {
   it("only accepts known skies and well-formed times", () => {
     expect(readOverrides("?weather=snow&time=21:30")).toEqual({ sky: "snow", time: "21:30" });
     expect(readOverrides("?weather=lava&time=9pm")).toEqual({ sky: undefined, time: undefined });
+    expect(readOverrides("?day=2026-12-13").day).toBe("2026-12-13");
+    expect(readOverrides("?day=sunday").day).toBeUndefined();
+    const sunday = ambience(new Date(2026, 11, 9, 8), undefined, { day: "2026-12-13", time: "18:30" }).now;
+    expect([sunday.getDay(), sunday.getHours()]).toEqual([0, 18]);
   });
 
   it("sends the cat to the sofa in the evening and the rain, and to bed late at night", () => {

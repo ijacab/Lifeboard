@@ -4,7 +4,7 @@ import type { RoomId, SheetRoom } from "./data/types";
 import { lampOn } from "./data/reducer";
 import { ambience, readOverrides, useNow, useWeather } from "./data/environment";
 import { skyPaint } from "./data/daylight";
-import { formatTime, hhmmOf } from "./data/dates";
+import { dayKey, formatTime, hhmmOf } from "./data/dates";
 import { DEFAULT_PLACE, SKY_WORDS } from "./data/weather";
 import { ROOMS } from "./scene/geometry";
 import { buildGlance, publicGlance } from "./scene/glance";
@@ -18,6 +18,8 @@ import { WeatherSheet } from "./sheets/WeatherSheet";
 import { HearthSheet } from "./sheets/HearthSheet";
 import { KoreanSheet } from "./sheets/KoreanSheet";
 import { Glance, PhoneToday } from "./Glance";
+import { WeekCard, WeekHall, WeekRow, WeekSheet, useWeekCard } from "./WeekCard";
+import { reviewDay } from "./data/review";
 import { HomeSheet, Star } from "./sheets/HomeSheet";
 import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublish } from "./data/neighbourhood";
 import { cleanLook, DEFAULT_LOOK, lookFor } from "./data/look";
@@ -170,6 +172,8 @@ export function App() {
   const open = openRaw === "bedroom" && !admin ? null : openRaw;
   // "Your flat", where points buy things; the camera frames the room being shopped for
   const [homeOpen, setHomeOpen] = useState(homeFromHash);
+  // the weekly look back: the day whose week it shows
+  const [weekDay, setWeekDay] = useState<string | null>(null);
   const [shopRoom, setShopRoom] = useState<RoomId>("bedroom");
   const [voice, setVoice] = useState(false);
   // looking round a friend's flat: nothing opens or switches, rooms only bring the camera closer
@@ -191,11 +195,12 @@ export function App() {
   const wideHall = useMedia(WIDE_HALL) && kiosk;
   // on a phone and on the hallway display the buttons say what each room holds, and Shopping gets its own
   const contentNav = phoneNav || kiosk;
-  const showGlance = !visiting && !framed && !homeOpen && (kiosk || roomy);
+  const weekOpen = weekDay !== null && !open && !homeOpen;
+  const showGlance = !visiting && !framed && !homeOpen && !weekOpen && (kiosk || roomy);
   const [glanceEl, setGlanceEl] = useState<HTMLElement | null>(null);
   const reserve = useReserve(showGlance ? glanceEl : null);
   // a phone's stand-in for the card: the day in a few lines under the top bar, the building framed below it
-  const showToday = phoneNav && !showGlance && !visiting && !framed && !homeOpen;
+  const showToday = phoneNav && !showGlance && !visiting && !framed && !homeOpen && !weekOpen;
   const [todayEl, setTodayEl] = useState<HTMLElement | null>(null);
   const todayReserve = useReserve(showToday ? todayEl : null);
   const [happy, setHappy] = useState(false);
@@ -210,18 +215,29 @@ export function App() {
     if (room === "kitchen") setKitchenTab(t!);
     history.replaceState(null, "", `#${t === "shopping" ? "shopping" : room}`);
     setHomeOpen(false);
+    setWeekDay(null);
     setOpen(room);
   }, [admin]);
   const openHome = useCallback(() => {
     if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
     history.replaceState(null, "", "#home");
     setOpen(null);
+    setWeekDay(null);
     setHomeOpen(true);
+  }, []);
+  /** The weekly look back: this week so far, or (from the card) the week that's ending. */
+  const openWeek = useCallback((day: string) => {
+    if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    setOpen(null);
+    setHomeOpen(false);
+    setWeekDay(day);
   }, []);
   const startVisit = useCallback((id: string) => {
     history.pushState(null, "", `#visit/${encodeURIComponent(id)}`);
     setOpen(null);
     setHomeOpen(false);
+    setWeekDay(null);
     setVoice(false);
     setVisitRoom(null);
     setVisitId(id);
@@ -239,6 +255,7 @@ export function App() {
     history.replaceState(null, "", window.location.pathname + window.location.search);
     setOpen(null);
     setHomeOpen(false);
+    setWeekDay(null);
     returnFocus.current?.focus?.({ preventScroll: true });
     returnFocus.current = null;
   }, []);
@@ -276,7 +293,7 @@ export function App() {
         }
         return;
       }
-      if (e.key === "Escape" && (open || homeOpen)) {
+      if (e.key === "Escape" && (open || homeOpen || weekOpen)) {
         close();
         return;
       }
@@ -288,7 +305,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, homeOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit, sheetRooms]);
+  }, [open, homeOpen, weekOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit, sheetRooms]);
 
   const describe = (room: SheetRoom): string => {
     switch (room) {
@@ -318,7 +335,7 @@ export function App() {
     [neighbours.refresh],
   );
   // the hallway display goes back to its card when left alone: a sheet left open would hide the day for good
-  const away = !!(open || homeOpen || voice || visiting || joinCode);
+  const away = !!(open || homeOpen || weekOpen || voice || visiting || joinCode);
   useEffect(() => {
     if (!kiosk || !away) return;
     let t = 0;
@@ -356,12 +373,19 @@ export function App() {
   // a hallway display has nobody to answer it, and it would cover the scene for good
   const nudge = !offerAccount && !kiosk && !!serviceUrl() && !state.neighbourhood.nudged && state.neighbourhood.hoods.length === 0 && !visiting && !open && !homeOpen && !voice && !joinCode && !dimmed;
 
+  // "Your week", Sunday evening to Monday noon, once per device per week; the hallway display's panel waits for quiet
+  const weekCard = useWeekCard(state, amb.now, !visiting && !open && !homeOpen && !weekOpen && !voice && !joinCode && !dimmed);
+  const seeWeek = () => {
+    openWeek(reviewDay(amb.now));
+    weekCard.dismiss();
+  };
+
   const paint = skyPaint(amb.phase, amb.sky);
   const time = formatTime(hhmmOf(amb.now), state.settings.clock);
 
   return (
     <div
-      className={`app${open || homeOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
+      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
       style={{
         ["--sky-top" as string]: paint.top,
         ["--sky-bottom" as string]: paint.bottom,
@@ -511,8 +535,11 @@ export function App() {
           onShopping={() => openRoom("kitchen", "shopping")}
           meaning={state.settings.koreanMeaning}
           onKorean={() => openRoom("bedroom")}
+          top={weekCard.review && <WeekRow review={weekCard.review} onOpen={seeWeek} onDismiss={weekCard.dismiss} />}
         />
       )}
+      {weekCard.review && showGlance && !kiosk && <WeekCard review={weekCard.review} clock={state.settings.clock} onOpen={seeWeek} onDismiss={weekCard.dismiss} />}
+      {weekCard.review && kiosk && <WeekHall review={weekCard.review} clock={state.settings.clock} onDismiss={weekCard.dismiss} />}
 
       {!visiting && (
         <nav className="room-nav" aria-label="Rooms">
@@ -539,7 +566,7 @@ export function App() {
 
       {open && (
         <Sheet title={open === "kitchen" && kitchenTab === "shopping" ? "Shopping" : SHEET_TITLE[open]} kicker={ROOM_LABEL[open]} onClose={close}>
-          {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} />}
+          {open === "study" && <TasksSheet now={amb.now} onCompleted={cheer} onWeek={() => openWeek(dayKey(amb.now))} />}
           {open === "kitchen" && <KitchenSheet now={amb.now} tab={kitchenTab} onTab={switchKitchen} specials={specials} />}
           {open === "attic" && <WeatherSheet status={weather} now={amb.now} place={place} />}
           {open === "hearth" && <HearthSheet lit={lit} onLamp={toggleLamp} />}
@@ -548,10 +575,15 @@ export function App() {
       )}
       {homeOpen && !open && (
         <Sheet title="Your flat" kicker="Points" onClose={close}>
-          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} hoods={neighbours.hoods} onVisit={(f) => startVisit(f.id)} onHoodsChanged={neighbours.refresh} />
+          <HomeSheet room={shopRoom} onRoom={setShopRoom} now={amb.now} hoods={neighbours.hoods} onVisit={(f) => startVisit(f.id)} onHoodsChanged={neighbours.refresh} onWeek={() => openWeek(dayKey(amb.now))} />
         </Sheet>
       )}
-      {!open && !homeOpen && !voice && !visiting && !nudge && (
+      {weekOpen && (
+        <Sheet title="Your week" kicker="Look back" onClose={close}>
+          <WeekSheet state={state} now={amb.now} day={weekDay!} clock={state.settings.clock} />
+        </Sheet>
+      )}
+      {!open && !homeOpen && !weekOpen && !voice && !visiting && !nudge && (
         <button type="button" className="voice-fab" onClick={openVoice} aria-label="Voice: say or type a command">
           <MicIcon size={26} />
         </button>

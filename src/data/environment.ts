@@ -110,19 +110,26 @@ export interface Ambience {
 }
 
 /** Dev switch: ?weather=snow&time=21:00 forces the scene into any state. */
-export function readOverrides(search: string): { sky?: Sky; time?: string } {
+export function readOverrides(search: string): { sky?: Sky; time?: string; day?: string } {
   const p = new URLSearchParams(search);
   const sky = p.get("weather") as Sky | null;
   const valid: Sky[] = ["clear", "partly", "cloudy", "fog", "drizzle", "rain", "snow", "storm"];
   const time = p.get("time");
+  const day = p.get("day");
   return {
     sky: sky && valid.includes(sky) ? sky : undefined,
     time: time && /^\d{1,2}:\d{2}$/.test(time) ? time : undefined,
+    day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined,
   };
 }
 
-export function ambience(realNow: Date, weather: Weather | undefined, overrides: { sky?: Sky; time?: string }): Ambience {
+export function ambience(realNow: Date, weather: Weather | undefined, overrides: { sky?: Sky; time?: string; day?: string }): Ambience {
   const now = new Date(realNow);
+  // ?day=YYYY-MM-DD previews another date (the weekly review is for Sunday evenings)
+  if (overrides.day) {
+    const [y, mo, d] = overrides.day.split("-").map(Number);
+    now.setFullYear(y, mo - 1, d);
+  }
   if (overrides.time) {
     const [h, m] = overrides.time.split(":").map(Number);
     now.setHours(h, m, 0, 0);

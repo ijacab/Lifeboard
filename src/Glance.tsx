@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
@@ -476,7 +476,9 @@ export const PhoneToday = forwardRef<HTMLElement, {
   /** Today's Korean word (the admin's alone), its meaning shown or kept back as on the hallway card. */
   meaning: "show" | "tap";
   onKorean: () => void;
-}>(function PhoneToday({ facts, sky, night, weather: w, now, unit, clock, onWeather, onCalendar, onTasks, onShopping, meaning, onKorean }, ref) {
+  /** Something to say before the day itself (the weekly look back, on Sunday evening). */
+  top?: ReactNode;
+}>(function PhoneToday({ facts, sky, night, weather: w, now, unit, clock, onWeather, onCalendar, onTasks, onShopping, meaning, onKorean, top }, ref) {
   const u = (c: number) => `${toUnit(c, unit)}°`;
   const sun = w ? cardUv(w, now, night) : undefined;
   const said = w ? outlook(w, now, unit, clock) : "";
@@ -486,6 +488,7 @@ export const PhoneToday = forwardRef<HTMLElement, {
   const dueToday = facts.tasks.filter((t) => t.tone === "overdue" || t.tone === "today").length;
   return (
     <section ref={ref} className="daycard" aria-label="Today">
+      {top}
       <button type="button" className="daycard-wx" onClick={onWeather} aria-label="Weather">
         <SkyIcon sky={sky} size={30} night={night} />
         <span className="daycard-temp">{w ? u(w.now.temp) : (facts.temp ?? "–")}</span>
