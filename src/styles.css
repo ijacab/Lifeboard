@@ -4987,3 +4987,20 @@ kbd {
   display: flex;
   justify-content: space-between;
 }
+
+/* Settings → Add from your phone */
+.quick-add .quick-steps ol {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+  line-height: 1.45;
+}
+.quick-add .quick-steps .chip-btn {
+  margin-left: 0.35rem;
+  vertical-align: baseline;
+}
+.quick-add .sync-dot {
+  display: inline-block;
+  margin-right: 0.35rem;
+}

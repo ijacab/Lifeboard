@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LocalSpeechPlugin.class);
         registerPlugin(ApkInstallerPlugin.class);
+        registerPlugin(QuickAddPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

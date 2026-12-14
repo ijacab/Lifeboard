@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { load, reducer, save, STORAGE_KEY, type Action } from "./reducer";
 import type { AppState, Settings } from "./types";
 import { DEVICE_SETTINGS, type HubMessage, type Op } from "./protocol";
+import { dropWidgetKey } from "../quickAdd";
 import { SyncEngine } from "./sync";
 import { askHub, hubBase, HubLink, hubTarget, loadDevice, pair, saveDevice, type DeviceConfig } from "./hub";
 import { cloudApi, CloudError, cloudTarget, type CloudSession } from "./cloud";
@@ -379,7 +380,11 @@ class AppStore {
 
   signOut = async () => {
     const c = this.device.cloud;
-    if (c) await cloudApi.signOut(c.token).catch(() => undefined);
+    if (c) {
+      // the widget's key goes with the session: it mustn't keep adding to this home
+      await dropWidgetKey(c.token);
+      await cloudApi.signOut(c.token).catch(() => undefined);
+    }
     this.endCloud();
   };
 

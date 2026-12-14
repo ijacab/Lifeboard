@@ -109,10 +109,29 @@ export const cloudApi = {
   pushKey: () => call<{ key: string }>("/cloud/push/key"),
   pushOn: (token: string, subscription: PushSubscriptionJSON, seen: string[]) => call<{ ok: true }>("/cloud/push", { token, body: { subscription, seen } }),
   pushOff: (token: string) => call<{ ok: true }>("/cloud/push", { token, method: "DELETE" }),
+  /** Quick-add keys, for an iPhone Shortcut or the Android widget (src/quickAdd.ts). */
+  quickKeys: (token: string) => call<{ keys: QuickKeyInfo[] }>("/cloud/quick/keys", { token }),
+  newQuickKey: (token: string, name: string) => call<{ id: string; key: string }>("/cloud/quick/keys", { token, body: { name, zone: phoneZone() } }),
+  dropQuickKey: (token: string, id: string) => call<{ ok: true }>(`/cloud/quick/keys/${encodeURIComponent(id)}`, { token, method: "DELETE" }),
   async deleteAccount(token: string, email: string, password: string) {
     return call<{ deleted: true }>("/cloud/delete", { token, body: { key: await passwordKey(email, password) } });
   },
 };
+
+/** A phone's quick-add key, as listed: never the key itself, which is shown once when made. */
+export interface QuickKeyInfo {
+  id: string;
+  name: string;
+  zone: string;
+  created: number;
+  used?: number;
+}
+
+/** Where a phone sends what it heard (POST, with its key). */
+export const quickUrl = () => `${serviceUrl()}/cloud/quick`;
+
+/** This device's time zone, which a quick-add key reads "tomorrow" and "at 3" in. */
+export const phoneZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Australia/Melbourne";
 
 /** The sync connection for a signed-in device. */
 export function cloudTarget(token: string): LinkTarget {

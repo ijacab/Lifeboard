@@ -32,6 +32,8 @@ import { useSpecials } from "./data/specials";
 import { useSpecialAlerts } from "./notify";
 import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
+import { useSentence } from "./voice/useSentence";
+import { ensureWidgetKey, takePendingSentence } from "./quickAdd";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
 
@@ -145,6 +147,23 @@ export function App() {
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
   useEffect(() => setOfflineSince(offline ? Date.now() : null), [offline]);
   const stale = offlineSince !== null && realNow.getTime() - offlineSince > STALE_MS;
+  // quick add on Android: the widget's key for this account, and anything it left for the app
+  const runSentence = useSentence(w);
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      if (token) void ensureWidgetKey(token);
+      void takePendingSentence().then((text) => text && runSentence(text));
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    // the app's own "resume", when it comes back from the widget
+    document.addEventListener("resume", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("resume", check);
+    };
+  }, [token, runSentence]);
   const specials = useSpecials(state, admin ? token : undefined);
   useSpecialAlerts(specials, admin ? state.watch : [], state.settings.colesPostcode, admin ? token : undefined);
   const onSale = specials.found.flatMap((f) => f.items.map((i) => i.name));

@@ -5,7 +5,7 @@ import { isApp } from "../PairScreen";
 
 const MIN_PASSWORD = 8;
 
-function ago(ms: number): string {
+export function ago(ms: number): string {
   const min = Math.round((Date.now() - ms) / 60e3);
   if (min < 2) return "just now";
   if (min < 60) return `${min} minutes ago`;

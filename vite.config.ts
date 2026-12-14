@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { defaultClientConditions } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -43,5 +43,6 @@ export default defineConfig(({ command }) => ({
   // the speech runtime's WebAssembly (26 MB) stays out of the build: `npm run models` puts it
   // beside the model on the hub, so the web build and the Android app don't carry it
   resolve: { conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions] },
-  test: { environment: "node" },
+  // .claude/ holds working copies of the repo (worktrees): their tests aren't these
+  test: { environment: "node", exclude: [...configDefaults.exclude, ".claude/**"] },
 }));

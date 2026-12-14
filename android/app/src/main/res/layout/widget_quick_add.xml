@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The quick-add widget: a pill with a microphone. Tapping anywhere listens (QuickAddWidget). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_quick_add_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingEnd="18dp">
+
+    <ImageView
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:background="@drawable/widget_quick_add_mic_bg"
+        android:contentDescription="@string/quick_add_widget_label"
+        android:padding="6dp"
+        android:src="@drawable/ic_quick_add_mic" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/quick_add_widget_text"
+        android:textColor="#2E2230"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+</LinearLayout>

@@ -4,4 +4,13 @@
     <string name="title_activity_main">Lifeboard</string>
     <string name="package_name">app.lifeboard</string>
     <string name="custom_url_scheme">app.lifeboard</string>
+    <string name="quick_add_widget_label">Add to Lifeboard</string>
+    <string name="quick_add_widget_text">Add to Lifeboard</string>
+    <string name="quick_add_widget_description">Say a task, a plan or some shopping, and it\'s on your lists.</string>
+    <string name="quick_add_prompt">What should Lifeboard add?</string>
+    <string name="quick_add_hint">Milk and eggs, or dentist on Friday at 3</string>
+    <string name="quick_add_add">Add</string>
+    <string name="quick_add_failed">Lifeboard couldn\'t add that.</string>
+    <string name="quick_add_shortcut_short">Add by voice</string>
+    <string name="quick_add_shortcut_long">Add to Lifeboard by voice</string>
 </resources>

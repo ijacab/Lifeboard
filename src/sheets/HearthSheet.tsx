@@ -8,6 +8,7 @@ import { DisplaySettings } from "./DisplaySettings";
 import { AvatarSettings } from "./AvatarSettings";
 import { SyncSettings } from "./SyncSettings";
 import { AccountSettings } from "./Account";
+import { QuickAddSettings } from "./QuickAddSettings";
 import { publicAppUrl } from "../data/neighbourhood";
 import { isApp } from "../PairScreen";
 import { useUpdates, WEB_VERSION } from "../update";
@@ -106,6 +107,7 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
       <AvatarSettings />
       <DisplaySettings />
       <AccountSettings />
+      <QuickAddSettings />
       <SyncSettings />
 
       <section className="group">
