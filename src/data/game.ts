@@ -1,6 +1,7 @@
 import type { AppState, Game, LedgerEntry, Task } from "./types";
 import { dayOf } from "./dates";
 import { offer, upgrade } from "./catalogue";
+import { GIFT_COST } from "./gestures";
 
 /** Points for getting something done. */
 export const POINTS = {
@@ -52,8 +53,8 @@ export function startOver(game: Game, now: number): Game {
   return { ...game, owned: {}, points: game.points + WELCOME, ledger: [...game.ledger, gift(now)].slice(-LEDGER_CAP), start: START };
 }
 
-/** Earned points, which raise the level: not purchases, and not the welcome gift. */
-const earnedBy = (entries: LedgerEntry[]) => entries.reduce((n, e) => n + (e.why === "gift" ? 0 : Math.max(0, e.pts)), 0);
+/** Earned points, which raise the level: not purchases, and not the welcome gift or a gift given (`give`, which only ever spends). */
+const earnedBy = (entries: LedgerEntry[]) => entries.reduce((n, e) => n + (e.why === "gift" || e.why === "give" ? 0 : Math.max(0, e.pts)), 0);
 
 function addEntries(game: Game, entries: LedgerEntry[]): Game {
   if (!entries.length) return game;
@@ -156,4 +157,17 @@ export function unbuy(state: AppState, ref: string): AppState {
   if (left) owned[e.item] = left;
   else delete owned[e.item];
   return { ...state, game: { ...game, owned } };
+}
+
+/** Pay for a gift plant for a neighbour, if there are points for it. Sent or not, the ref says which line to take back. */
+export function give(state: AppState, ref: string, to: string, now: number): AppState {
+  if (state.game.points < GIFT_COST || state.game.ledger.some((e) => e.ref === ref)) return state;
+  const note = `Plant for ${to.trim().slice(0, 40) || "a neighbour"}`;
+  return { ...state, game: addEntries(state.game, [{ at: now, day: dayOf(now), pts: -GIFT_COST, why: "give", ref, note }]) };
+}
+
+/** The gift didn't go: the points come back, and the line with them. */
+export function refundGift(state: AppState, ref: string): AppState {
+  if (!state.game.ledger.some((e) => e.ref === ref && e.why === "give")) return state;
+  return { ...state, game: reverse(state.game, ref) };
 }

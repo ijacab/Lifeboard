@@ -5586,3 +5586,112 @@ kbd {
     padding: 4px 0;
   }
 }
+
+/* small neighbour gestures */
+.gesture-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: calc(100% - 20px);
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: rgba(251, 247, 239, 0.92);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 10px rgba(20, 14, 40, 0.15);
+  color: var(--ink);
+  z-index: 4;
+}
+
+.gesture-bar .btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.gesture-stickers {
+  display: inline-flex;
+  gap: 2px;
+  padding: 0 4px;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.gesture-sticker {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gesture-sticker:hover:not(:disabled),
+.gesture-sticker:focus-visible {
+  background: rgba(62, 85, 120, 0.12);
+}
+
+.gesture-sticker:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* in a friend's row of Your flat: a line of its own under their name */
+.hood-flats li {
+  flex-wrap: wrap;
+}
+
+.gesture-bar.is-inline {
+  position: static;
+  transform: none;
+  flex: 1 0 100%;
+  max-width: none;
+  margin: 0 0 8px;
+  padding: 6px 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  justify-content: flex-start;
+}
+
+.scene .gift-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: pointer;
+}
+
+.gift-hit:focus-visible {
+  outline: none;
+  stroke: var(--focus);
+  stroke-width: 0.08;
+}
+
+/* the toast rides above the bar */
+.has-gestures .toast-slot {
+  bottom: 88px;
+}
+
+@media (max-width: 480px) {
+  .gesture-bar {
+    bottom: 10px;
+    gap: 4px 8px;
+    padding: 6px 8px;
+  }
+  .gesture-bar .gesture-stickers {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+  }
+  .has-gestures .toast-slot {
+    bottom: 120px;
+  }
+}

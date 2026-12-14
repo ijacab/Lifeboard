@@ -2,7 +2,7 @@ import type { Aisle, AppState, CalEvent, Neighbourhood, Repeat, RoomId, Settings
 import { dayKey, dayOf } from "./dates";
 import { nextDue } from "./repeat";
 import { openNow } from "./tasks";
-import { buy, emptyGame, score, startOver, unbuy } from "./game";
+import { buy, emptyGame, give, refundGift, score, startOver, unbuy } from "./game";
 import { cleanTerm } from "../../neighbourhood/src/specials";
 
 export const STORAGE_KEY = "lifeboard:v1";
@@ -20,10 +20,14 @@ export const initialState: AppState = {
   game: emptyGame(),
   neighbourhood: { name: "", hoods: [] },
   watch: [],
+  gifts: [],
 };
 
 /** Most things watched for at once (the specials service takes ten). */
 export const WATCH_CAP = 10;
+
+/** Most gifts kept; the oldest go first. */
+export const GIFT_CAP = 12;
 
 /** How many past purchases are remembered for the usuals. */
 const HISTORY_CAP = 60;
@@ -57,6 +61,12 @@ export type Action =
   /** Undo a purchase within moments of making it. */
   | { type: "game/unbuy"; ref: string }
   /** The flat's id and secret, made the first time it's shared. The first one made wins. */
+  /** Points spent on a gift plant for a neighbour, before it's sent; `ref` names the ledger line. */
+  | { type: "gift/pay"; ref: string; to: string; now: number }
+  /** The gift didn't go: the points come back. */
+  | { type: "gift/refund"; ref: string }
+  /** A gift arrived: `id` is the gesture's, so the same one is never added twice. */
+  | { type: "gift/received"; id: string; from: string; at: number }
   | { type: "hood/identity"; flatId: string; secret: string }
   | { type: "hood/name"; name: string }
   | { type: "hood/joined"; code: string; name: string }
@@ -239,6 +249,17 @@ function step(state: AppState, action: Action): AppState {
       return buy(state, action.id, action.now);
     case "game/unbuy":
       return unbuy(state, action.ref);
+    case "gift/pay":
+      return give(state, action.ref, action.to, action.now);
+    case "gift/refund":
+      return refundGift(state, action.ref);
+    case "gift/received": {
+      // an older device on the same hub may have saved the state without any gifts
+      const had = state.gifts ?? [];
+      if (!action.id || had.some((g) => g.id === action.id)) return state;
+      const gifts = [...had, { id: action.id, from: action.from.trim().slice(0, 40), kind: "plant" as const, at: action.at }];
+      return { ...state, gifts: gifts.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)).slice(-GIFT_CAP) };
+    }
     case "hood/identity":
       if (state.neighbourhood.flatId) return state;
       return { ...state, neighbourhood: { ...state.neighbourhood, flatId: action.flatId, secret: action.secret } };
@@ -304,6 +325,10 @@ export function load(raw: string | null, today = new Date()): AppState {
       // added without a new version, so older apps on the same hub keep everything else
       neighbourhood: cleanHood(parsed.neighbourhood),
       watch: Array.isArray(parsed.watch) ? parsed.watch.filter((w) => w && typeof w.id === "string" && typeof w.term === "string") : [],
+      // saves from before gifts have none
+      gifts: Array.isArray(parsed.gifts)
+        ? parsed.gifts.filter((g) => g && typeof g.id === "string" && typeof g.from === "string" && g.kind === "plant" && typeof g.at === "number").slice(-GIFT_CAP)
+        : [],
     };
   } catch {
     return fresh;

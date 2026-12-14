@@ -1,3 +1,4 @@
+import { GiftPlants } from "../neighbourly";
 import { SceneText } from "../text";
 import { Box, Decal, Face, useLight, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
@@ -333,6 +334,7 @@ export function Terrace({ amb, env, lit, glance, cat }: RoomProps) {
         ) : (
           <GardenLight bulb={room.lamp} lit={lit} ground={UZ} />
         )}
+        <GiftPlants glance={glance} room="attic" />
         {home.has("watering-can") && <WateringCan at={[11.75, -0.55, UZ]} />}
         <GlassRail from={[TOWER.x1, -UD, UZ]} len={UD} axis="y" />
         <GlassRail from={[x0, 0.02, UZ]} len={TOWER.x1 - x0} axis="x" />

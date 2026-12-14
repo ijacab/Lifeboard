@@ -26,8 +26,9 @@ import type { Look } from "../data/look";
 import { usePixelArt } from "./usePixelArt";
 import { Fireworks, SeasonCtx } from "./seasonal";
 import { seasonKey, type Season } from "../data/season";
-
 import { FlatLabels } from "./FlatLabels";
+import { GIFT_FLOOR, giftLabel, placeGifts } from "./gifts";
+import { useToast } from "../Toast";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
@@ -135,6 +136,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
 }
 
 export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, reaction, pixel = false, pixelSize, season, fireworks = false, labels = false }: Props) {
+  const toast = useToast();
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -501,6 +503,33 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
               </circle>
             );
           })}
+          {/* a gifted plant says who it's from when touched or hovered; only in the flat that was given it */}
+          {open &&
+            placeGifts(glance.gifts ?? [], glance.home)
+              .filter((p) => p.room === open)
+              .map(({ gift, at: [x, y] }) => {
+                const [cx, cy] = iso([x, y, GIFT_FLOOR[open] ?? 0]);
+                const label = giftLabel(gift.from);
+                return (
+                  <circle
+                    key={`gift-${gift.id}`}
+                    className="gift-hit"
+                    cx={cx}
+                    cy={cy - 0.35}
+                    r={0.45}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={label}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toast({ text: label });
+                    }}
+                    onKeyDown={press(() => toast({ text: label }))}
+                  >
+                    <title>{label}</title>
+                  </circle>
+                );
+              })}
           <circle
             className="cat-hit"
             cx={catX}

@@ -25,6 +25,9 @@ import { flatName, joinFromHash, levelName, serviceUrl, useNeighbours, usePublis
 import { cleanLook, DEFAULT_LOOK, lookFor } from "./data/look";
 import { visitorAt } from "./data/visits";
 import { HoodNudge, JoinPrompt } from "./sheets/JoinPrompt";
+import { GestureBar } from "./sheets/GestureBar";
+import { useGestures } from "./data/useGestures";
+import { doorStickers } from "./data/gestures";
 import { AccountNudge, useAccountNudge } from "./sheets/Account";
 import { UpdateNotices } from "./UpdateNotices";
 import { applyUpdate, useUpdates } from "./update";
@@ -146,11 +149,14 @@ export function App() {
   // ?flat=full shows the flat with everything bought, to see what's ahead (or for screenshots)
   // the Korean word and Coles specials are the admin's alone; for anyone else the bedroom is just a room
   const admin = useAdmin();
-  const glance = buildGlance(state, amb, FLAT_PREVIEW, admin, w);
-  const sheetRooms = useMemo(() => ROOMS.filter((r) => admin || r.id !== "bedroom"), [admin]);
   // friends' flats, and keeping ours up to date for them (only once it's in a neighbourhood)
   const neighbours = useNeighbours(state);
   usePublish(state);
+  // what neighbours left for us: stickers on the door, gifts (which become plants in state), a toast for each
+  const gestures = useGestures(neighbours.tick);
+  const stickers = doorStickers(gestures, realNow.getTime());
+  const glance = buildGlance(state, amb, FLAT_PREVIEW, admin, w, stickers);
+  const sheetRooms = useMemo(() => ROOMS.filter((r) => admin || r.id !== "bedroom"), [admin]);
   // Coles specials for the watch list, and a phone notification for each new one
   const sync = useSync();
   const token = sync.account()?.token;
@@ -415,7 +421,7 @@ export function App() {
 
   return (
     <div
-      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}`}
+      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}${visiting && state.neighbourhood.flatId ? " has-gestures" : ""}`}
       style={{
         ["--sky-top" as string]: paint.top,
         ["--sky-bottom" as string]: paint.bottom,
@@ -517,6 +523,7 @@ export function App() {
           </button>
         </div>
       )}
+      {visiting && state.neighbourhood.flatId && <GestureBar flat={visiting} />}
       {!visiting && (
         <header className="topbar">
           <p className="brand">

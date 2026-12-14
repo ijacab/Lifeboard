@@ -1,4 +1,5 @@
 import { SeasonRoom } from "../seasonal";
+import { GiftPlants } from "../neighbourly";
 import { Box, Decal, Face, useTint } from "../../iso/primitives";
 import { shade } from "../../data/color";
 import { iso, type P3 } from "../../iso/projection";
@@ -238,6 +239,7 @@ export function Living({ env, lit, glance, cat, people }: RoomProps) {
         )}
         {home.has("monstera") && <Plant at={[5.75, 4.95, 0]} scale={1.2} pot={PAL.white} kind="monstera" />}
         <SeasonRoom room="hearth" glance={glance} />
+        <GiftPlants glance={glance} room="hearth" />
         {people?.front}
       </g>
     </RoomLight>
