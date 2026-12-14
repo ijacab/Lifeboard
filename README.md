@@ -49,6 +49,29 @@ In a neighbourhood, friends drop by: three times a day, between 9am and 9pm, one
 
 The flat is drawn as pixel art: the scene is still drawn as it always was, then turned into chunky pixels, with a 32-colour palette taken from the picture and dark outlines where colours meet. Words (the clock, the board, name tags) stay sharp on top. **Settings → Look** has a **Pixel size** slider, from 1 (most detail) to 4 (chunkiest; 2 unless you change it), and a switch back to the smooth drawing. Both are kept per screen, so the hallway display and a phone can differ. `?pixel=0` or `?pixel=1` and `?pixelsize=1` to `4` override them for one visit, and `?visit=Name` shows a visitor now.
 
+Your mochi reacts. Tick a task and it gives a happy hop with a few sparkles. Clear the whole list and it celebrates: hops, a spin, arms up, confetti and hearts. Asleep, it just lets out a puff of z's. Only ticks made while the app is open count, not changes arriving from another device. With reduced motion or on a low-power screen you get the sparkles alone. The cat keeps you company too. About one hour in three, while you're relaxing, it curls up beside you, in the same hour on every device. On some nights it sleeps at the foot of your bed.
+
+The flat dresses itself for the occasion, going by the scene's clock:
+
+- **Christmas** (1 December to 6 January): a tree, a wreath, a garland and fairy lights.
+- **New Year's Eve and Day:** bunting and, after dark, fireworks.
+- **Seollal and Chuseok** (the day before to the day after; the dates are listed in `src/data/season.ts`): lucky pouches or a plate of songpyeon, and a full moon at Chuseok.
+- **Halloween** (24 to 31 October): a candlelit pumpkin.
+
+Switch it off under **Settings → Look → Seasonal decorations**; that applies to the whole household. Preview one with `?season=christmas`, `newyear`, `seollal`, `chuseok`, `halloween` or `none`, for example `?season=newyear&time=21:00`.
+
+### Your week
+
+From Sunday 5pm until Monday noon, a short **Your week** card sums up the week, Monday to Sunday in your local time:
+
+- the things you did and the points you earned;
+- your All clear days and your best day;
+- the repeating chores you kept up;
+- how it compares with last week, when the points record goes back far enough;
+- what's coming next week.
+
+It's encouraging, never a telling-off. Each device shows it once a week: as a card on a laptop, a row in the phone's Today strip, and a quiet panel on the hallway display that fades after a minute or when touched. Open **This week** from the Tasks sheet or Your flat at any time, or ask "how was my week?". Preview it with `?day=2026-12-13&time=18:30`.
+
 ### Coles specials
 
 *The admin's alone (see The admin, below), since each search costs ReefAPI credits.*
@@ -77,9 +100,35 @@ Everything happens at once, reaches every device through the hub, and can be und
 
 It all stays on the device. The sentences are understood by plain rules, not an AI service. The listening is done by [Moonshine](https://huggingface.co/UsefulSensors/moonshine) tiny, a small speech model, running in the browser. Fetch it once on the hub with `npm run models` (about 30 MB, plus the WebAssembly runtime), then `npm run build`. The browser's own speech recognition isn't used, because Chrome sends the audio to Google. The Android app uses the phone's own recogniser: in Android's settings, download the English offline speech pack so it stays on the phone. A microphone needs a secure page, which `localhost` on the hallway screen and the Tailscale `https://` address both are. On a screen without the model, the voice panel takes typed commands.
 
+### Adding from your phone
+
+Add things without opening Lifeboard. Say "add milk and eggs", "remind me to call Mum tomorrow" or "dentist on Friday at 3", and it's on everyone's lists at once. It understands the same sentences as the microphone, and it answers what it did, for example "Added milk and eggs to the shopping list". "Undo that" takes back the last thing, for up to 15 minutes. Questions get answers: "what's on today?", "what do we need?". It needs an account (see below), and the household's devices see each addition straight away.
+
+- **Android.** The app puts an **Add to Lifeboard** widget on the home screen (**Settings → Add from your phone → Add to home screen**, or long-press the home screen, then Widgets). Tap it and say what to add. The phone's own recogniser listens, the sentence goes to the service, and a short note says what was done. Long-pressing the Lifeboard icon gives **Add by voice** too. With no signal, it keeps the sentence and the app adds it when next opened. Signing in sets the widget up, and signing out switches it off.
+- **iPhone (Siri).** In **Settings → Add from your phone**, tap **Set up Siri**. That makes a key for the Shortcut and shows the steps, each with a Copy button:
+  1. In the Shortcuts app, make a shortcut named **Lifeboard**.
+  2. Add **Dictate Text**.
+  3. Add **Get Contents of URL**, with the address it gives, Method POST, an `Authorization` header holding the key, and a JSON body whose `text` is the Dictated Text.
+  4. Add **Speak Text**.
+
+  Then "Hey Siri, Lifeboard", "add milk". The key is shown only once.
+
+Each phone gets its own key, listed under **Phones that can add**, where **Remove** switches it off. A key can only add, tick off and answer questions about today and the lists. It can't delete anything, change settings or sign in, and the service keeps only its hash. Dates like "tomorrow" and "at 3" are read in the time zone of the phone that made the key. A household can have up to ten keys. Leaving the account's household or deleting the account removes them all.
+
+Anything else can add the same way. `POST https://lifeboard-neighbourhood.lifeboard-1.workers.dev/cloud/quick` with `Authorization: Bearer <key>`, and a body of JSON `{"text": "add milk"}`, a form field `text`, or plain text. It answers in plain text, or as `{"said": "...", "ok": true}` with `Accept: application/json`. A wrong or removed key gets 401. Each address may send 30 a minute, and each home 200 an hour.
+
 ### UV
 
 UV comes first: in a Melbourne summer it's the number most worth acting on. The card shows the day's peak in the Bureau of Meteorology's colours (low, moderate, high, very high, extreme) and SunSmart's sun protection times: from when the UV index first reaches 3 until it falls below 3 again, worked out between the forecast's hourly figures. After dark it shows tomorrow's.
+
+### Leaving on time
+
+For the next plan today that has a time, within the next four hours, the card and the phone's Today strip say when to leave, for example "Leave by 14:30 for Dentist · take an umbrella".
+
+- **The leave time** is the plan's start minus your usual **Time to get there** (in Settings; 30 minutes to start with). A plan can have its own: write "Dentist (20 min)" in its title, or say "dentist at 3, 20 minutes away".
+- **What to take** comes from the forecast for the time you're out: an umbrella at a 40% chance of rain or more, sunscreen and a hat while the UV is 3 or more, and a jacket below 14°C.
+
+Ten minutes before, the nudge becomes a highlighted **Time to go**, then **Leave now** until the plan starts. Without a forecast it gives just the leave time.
 
 ### Korean
 
@@ -88,6 +137,13 @@ UV comes first: in a Melbourne summer it's the number most worth acting on. The 
 A word a day for a lower-intermediate learner: 422 everyday words and set phrases, each with a short example sentence in polite style. The commonest words come first, roughly following the National Institute of Korean Language's learner grades, starting from the day you first open this version. Mark a word **I know this one** and it's skipped from then on. **Review** runs through past words as flashcards, shakiest first (a simple Leitner box per word).
 
 Words and examples can be read aloud by the device's own Korean voice. Android and iPhone have good offline ones; most Linux browsers, including Chromium on a Raspberry Pi, have none, and there the speaker buttons don't appear. In the Korean sheet's settings you can add a speaker button to the hallway card and have the word said when you open the sheet. Both are off to start with.
+
+**Korean words in the flat.** In the Korean sheet, **Label the flat in Korean** puts a small tag over each thing you own and each room you've built, with the Hangul and the English under it. Tap a tag to hear the word.
+
+- The setting belongs to the screen it's set on, so the hallway display and your phone can differ.
+- Tags that would overlap are left out, so a zoomed-out phone shows fewer.
+
+**Words in your flat** is a quick quiz on what you own: pick the English for the Hangul, or the other way round. A word you miss comes back a few questions later, and the score counts only what you got right first time. Your flat's item cards show each thing's Korean word, and buying something tells you its new word. Like the word of the day, this is the admin's alone, and none of it is shared with neighbours.
 
 ### Neighbourhoods
 
@@ -98,6 +154,14 @@ A flat that isn't in any neighbourhood gets a small card offering to find neighb
 Friends' flats stand on towers in the city to the left of yours, as many as there's room for: two on a laptop, one on the hallway screen, none on a phone, where your building fills the width. While your flat is only a room or two the view is close in and they're out of frame, but you can still visit them from Your flat. Tap one, or **Visit** in Your flat, to look round. Tapping a room brings it closer; nothing opens or can be changed. Esc, Back or **← Home** returns.
 
 What friends see is only your flat's name (you choose it), what you've bought for it, your level and your avatar's look. Never your tasks, plans, shopping, Korean, points, streak, where you are or your weather. To them it's always tidy, with no clutter or All clear lights, and their own time of day and weather outside. Nothing is sent until you start or join a neighbourhood. Leaving one takes you out of it; leaving the last deletes your flat from the service. The service sees the address you connect from, like any website.
+
+**Small gestures.** Friends in a neighbourhood can:
+
+- wave at each other;
+- leave one of six stickers on a friend's door: a heart, star, flower, sun, cat or "nice";
+- give them a plant, for 30 points.
+
+Send them from the bar at the bottom while visiting a friend's flat, or from **Say hi** in **Your flat → Neighbours**. They're fixed choices with no text, so there's nothing to moderate. The service keeps only the kind and the two flat ids, for two weeks. It allows 30 a day from each person, 3 a day to the same friend, and one plant a day to the same friend. You're told about each one once, with a note. Stickers from the last three days show on your study door. A gifted plant becomes a real potted plant in your flat; tap it to see who it's from. Neither shows in the flat your friends see.
 
 The flat's name and neighbourhoods are part of the household's state, so every device on the hub shows the same flat.
 
