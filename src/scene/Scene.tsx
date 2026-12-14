@@ -27,6 +27,8 @@ import { usePixelArt } from "./usePixelArt";
 import { Fireworks, SeasonCtx } from "./seasonal";
 import { seasonKey, type Season } from "../data/season";
 
+import { FlatLabels } from "./FlatLabels";
+
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
   kitchen: "Kitchen",
@@ -78,6 +80,9 @@ interface Props {
   season?: Season;
   /** Fireworks in the sky (New Year's Eve after dark). */
   fireworks?: boolean;
+
+  /** Korean word tags over the things in the flat. */
+  labels?: boolean;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -129,7 +134,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, reaction, pixel = false, pixelSize, season, fireworks = false }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, reaction, pixel = false, pixelSize, season, fireworks = false, labels = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -513,6 +518,9 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
             <title>Pet the cat</title>
           </circle>
         </g>
+        {labels && target && size && !visitor && (
+          <FlatLabels owned={glance.home} focus={open} cat={spot.at} view={target} size={size} area={open && built[open] ? visibleArea(size, sheets) : visibleArea(size, false, reserve)} />
+        )}
       </svg>
     </div>
   );

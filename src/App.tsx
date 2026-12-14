@@ -464,6 +464,8 @@ export function App() {
         pixelSize={PIXEL_SIZE_PREVIEW ?? state.settings.pixelSize}
         season={season}
         fireworks={fireworks}
+
+        labels={admin && !visiting && state.settings.flatLabels === true}
       />
       </Crash>
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />

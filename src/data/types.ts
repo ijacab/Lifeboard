@@ -134,6 +134,9 @@ export interface Settings {
   pixelSize?: number;
   /** Dress the flat for Christmas, New Year, Seollal, Chuseok and Halloween. The household's; unset, on. */
   seasonal?: boolean;
+
+  /** Korean tags (Hangul, with the English under it) on the things in the flat. This screen's own; unset: off. */
+  flatLabels?: boolean;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */
