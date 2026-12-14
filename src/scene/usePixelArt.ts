@@ -2,7 +2,8 @@
  * The flat as pixel art. The scene is still drawn as SVG, as always (so every tap area, the camera
  * and the text work as they did), but its picture is hidden and shown instead through a canvas:
  * a snapshot of the SVG at screen size, turned into pixel art in a worker (pixelate.ts) and scaled
- * back up with hard edges. Text stays as live SVG on top, so the clock and notes stay readable.
+ * back up with hard edges. Text stays as live SVG on top, so the clock and notes stay readable, and so does anything marked
+ * `.pixel-live` (a moment's animation: it would be missed between snapshots).
  *
  * A new snapshot is taken when what's drawn changes (about once a minute) and when the camera
  * settles; while it glides, the last one is moved and scaled to follow. If anything about it fails
@@ -42,7 +43,7 @@ function sceneCss(root: SVGSVGElement): string {
     for (const rule of Array.from(rules)) {
       if (!(rule instanceof CSSStyleRule)) continue;
       const sel = rule.selectorText;
-      if (/:hover|:focus|:active|\.hit|lamp-hit|cat-hit|is-pixel|neighbour-hit/.test(sel)) continue;
+      if (/:hover|:focus|:active|\.hit|lamp-hit|cat-hit|is-pixel|neighbour-hit|pixel-live/.test(sel)) continue;
       try {
         if (root.matches(sel) || root.querySelector(sel)) out.push(rule.cssText);
       } catch {
@@ -77,7 +78,7 @@ async function snapshot(svg: SVGSVGElement, world: SVGGElement, region: Rect, w:
   root.setAttribute("preserveAspectRatio", "none");
   root.setAttribute("class", svg.getAttribute("class")!.replace(/\b(is-pixel|has-open)\b/g, ""));
   const clone = world.cloneNode(true) as SVGGElement;
-  clone.querySelectorAll("text, title, .cat-heart, .lightning, .neighbour-hit").forEach((n) => n.remove());
+  clone.querySelectorAll("text, title, .cat-heart, .lightning, .neighbour-hit, .pixel-live").forEach((n) => n.remove());
   root.appendChild(clone);
   // the styles only change with which classes are drawn, so they're worked out once per set
   const classes = new Set<string>();

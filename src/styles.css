@@ -4965,7 +4965,8 @@ kbd {
 .scene.is-pixel .world text,
 .scene.is-pixel .world .cat-heart,
 .scene.is-pixel .world .lightning,
-.scene.is-pixel .world .neighbour-hit {
+.scene.is-pixel .world .neighbour-hit,
+.scene.is-pixel .world .pixel-live {
   visibility: visible;
 }
 
