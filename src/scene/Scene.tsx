@@ -18,7 +18,10 @@ import { CANDLE_AT } from "./rooms/Living";
 import { SunCtx, sunAt } from "./sun";
 import type { Glance, People } from "./types";
 import { Avatar } from "./Avatar";
-import { asleep, avatarSpot, visitorSpot } from "./avatarSpot";
+import { AvatarReaction } from "./AvatarReaction";
+import { RoomLight } from "./light";
+import type { Reaction } from "./reactions";
+import { asleep, avatarSpot, visitorSpot, type AvatarSpot } from "./avatarSpot";
 import type { Look } from "../data/look";
 import { usePixelArt } from "./usePixelArt";
 import { Fireworks, SeasonCtx } from "./seasonal";
@@ -63,6 +66,8 @@ interface Props {
   frameUnbuilt?: boolean;
   /** The flat's owner, as their avatar: at the desk, on the sofa or asleep. */
   you?: Look;
+  /** What your avatar is doing about a tick or the list clearing; left out, nothing. */
+  reaction?: Reaction | null;
   /** A neighbour dropping by. */
   visitor?: { look: Look; name: string } | null;
   /** Drawn as pixel art. */
@@ -124,7 +129,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false, pixelSize, season, fireworks = false }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, reaction, pixel = false, pixelSize, season, fireworks = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -188,15 +193,15 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     return () => cancelAnimationFrame(raf);
   }, [target]);
 
-  const spot = catSpot(amb, glance.home);
-  const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} content={glance.clear} />;
-  const catIn = (room: RoomId) => (spot.room === room ? cat : null);
   // you, somewhere in the flat, and a neighbour if one has dropped by (never while you're asleep)
   const me = you ? avatarSpot(amb, glance, glance.home) : null;
+  const spot = catSpot(amb, glance.home, me);
+  const cat = <Cat at={spot.at} pose={spot.pose} happy={catHappy} content={glance.clear} />;
+  const catIn = (room: RoomId) => (spot.room === room ? cat : null);
   const guest = visitor && !asleep(amb.now) ? { ...visitorSpot(glance.home), ...visitor } : null;
   const peopleIn = (room: RoomId): People | undefined => {
     const here: People = {};
-    if (me && you && me.room === room) here[me.slot] = <Avatar at={me.at} look={you} pose={me.pose} />;
+    if (me && you && me.room === room) here[me.slot] = <Avatar at={me.at} look={you} pose={me.pose} me />;
     if (guest && guest.room === room) here.front = <Avatar at={guest.at} look={guest.look} pose="stand" name={guest.name} />;
     return here.desk || here.main || here.front ? here : undefined;
   };
@@ -386,9 +391,31 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     [worldKey, env, ext],
   );
 
+  // The avatar's reaction plays over the world. A hop swaps the still avatar for a jumping copy, so
+  // the still one is hidden by a class on the world (written to the DOM, not through the memo). In
+  // pixel art the still one is part of the picture, so the picture is redrawn without it, and again
+  // with it afterwards; a plain copy stands in until that one is up.
+  const still = lowPower || reducedMotion();
+  const hops = !!reaction && reaction.kind !== "puff" && !still && !!me && !!you;
+  const [stand, setStand] = useState<{ at: P3; look: Look; pose: AvatarSpot["pose"] } | null>(null);
+  const redrawRef = useRef<() => Promise<void>>(async () => {});
+  useLayoutEffect(() => {
+    const g = worldRef.current;
+    if (!g || !hops || !me || !you) return;
+    const gone = { at: me.at, look: you, pose: me.pose };
+    g.classList.add("me-away");
+    void redrawRef.current();
+    return () => {
+      g.classList.remove("me-away");
+      setStand(gone);
+      void redrawRef.current().then(() => setStand(null));
+    };
+  }, [reaction?.id, hops]);
+
   // pixel art: the picture above, redrawn through a canvas; the camera keeps it lined up as it moves
   const art = usePixelArt({ on: pixel, svg, world: worldRef, canvas, size, view: target, version: worldKey, lowPower, pixelSize });
   glideRef.current = art.glide;
+  redrawRef.current = art.ready ? art.redraw : async () => {};
 
   const press = (fn: () => void) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -414,6 +441,16 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
           {/* animated, so drawn live over the pixel picture, and not at all when motion should be still */}
           {fireworks && overview && !lowPower && !reducedMotion() && <Fireworks frame={overview} />}
         </g>
+        {(reaction || stand) && me && you && (
+          <RoomLight env={env} center={me.at}>
+            {reaction && <AvatarReaction key={reaction.id} at={me.at} look={you} pose={me.pose} kind={reaction.kind} still={still} />}
+            {!reaction && stand && (
+              <g className="pixel-live">
+                <Avatar at={stand.at} look={stand.look} pose={stand.pose} />
+              </g>
+            )}
+          </RoomLight>
+        )}
         {/* shopping for a room not built yet: a faint dashed outline where it will go */}
         {frameUnbuilt && open && !built[open] && <polygon className="planned-room" points={pts2(roomHull(ROOMS.find((r) => r.id === open)!))} aria-hidden="true" />}
         {/* hit areas */}

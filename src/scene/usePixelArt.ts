@@ -110,7 +110,8 @@ type Shot = Rect & { s: number };
 
 /**
  * Pixel art for the scene in `svg` (its drawing in `world`), shown in `canvas`. Returns whether a
- * picture is up (so the SVG's own can be hidden) and `glide`, for the camera to call as it moves.
+ * picture is up (so the SVG's own can be hidden), `glide`, for the camera to call as it moves, and
+ * `redraw`, which draws a new picture now (not after the usual pause) and says when it's up.
  * `version` changes whenever something drawn changes; `view` is where the camera is headed.
  */
 export function usePixelArt({
@@ -134,7 +135,7 @@ export function usePixelArt({
   lowPower: boolean;
   /** Screen pixels per art pixel, 1 to 4; left out, DEFAULT_PIXEL_SIZE. */
   pixelSize?: number;
-}): { ready: boolean; glide: (r: Rect) => void } {
+}): { ready: boolean; glide: (r: Rect) => void; redraw: () => Promise<void> } {
   const [ready, setReady] = useState(false);
   const shot = useRef<Shot | null>(null);
   const worker = useRef<Worker | null>(null);
@@ -208,6 +209,14 @@ export function usePixelArt({
     }
   }, [on, svg, world, canvas, lowPower, pixelSize]);
 
+  const takeRef = useRef(take);
+  takeRef.current = take;
+  const redraw = useCallback(async () => {
+    // a picture already being drawn may predate the change, so let it finish first
+    while (busy.current) await new Promise((r) => setTimeout(r, 30));
+    await takeRef.current();
+  }, []);
+
   // a new picture once the scene has changed and the camera has come to rest
   const key = `${version}|${pixelSizeOf(pixelSize)}|${size?.w}x${size?.h}|${view ? `${view.x},${view.y},${view.w},${view.h}` : ""}`;
   useEffect(() => {
@@ -228,5 +237,5 @@ export function usePixelArt({
 
   useEffect(() => () => worker.current?.terminate(), []);
 
-  return { ready: ready && on, glide };
+  return { ready: ready && on, glide, redraw };
 }

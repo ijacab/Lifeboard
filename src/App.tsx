@@ -36,6 +36,9 @@ import { MicIcon, VoicePanel } from "./voice/VoicePanel";
 import { useTaskActions } from "./useTaskActions";
 import { useSentence } from "./voice/useSentence";
 import { ensureWidgetKey, takePendingSentence } from "./quickAdd";
+
+import { useReaction } from "./useReaction";
+import { asleep } from "./scene/avatarSpot";
 import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
 import { fireworksNow, readSeasonOverride, seasonFor } from "./data/season";
@@ -293,6 +296,7 @@ export function App() {
   }, []);
 
   const { tick: tickTask } = useTaskActions();
+  const reaction = useReaction(state.tasks, state.clearSince, asleep(amb.now));
 
   useEffect(() => {
     const onHash = () => {
@@ -455,6 +459,7 @@ export function App() {
         closed={visiting || admin ? undefined : ["bedroom"]}
         you={visiting ? (cleanLook(visiting.look) ?? lookFor(visiting.id)) : (state.settings.look ?? DEFAULT_LOOK)}
         visitor={visiting ? null : guest}
+        reaction={visiting ? null : reaction}
         pixel={PIXEL_PREVIEW ?? state.settings.pixel !== false}
         pixelSize={PIXEL_SIZE_PREVIEW ?? state.settings.pixelSize}
         season={season}
