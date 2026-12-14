@@ -263,7 +263,7 @@ function Group({ title, tasks, today, onCompleted }: { title: string; tasks: Tas
   );
 }
 
-export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () => void }) {
+export function TasksSheet({ now, onCompleted, onWeek }: { now: Date; onCompleted: () => void; onWeek?: () => void }) {
   const { tasks } = useAppState();
   const dispatch = useDispatch();
   const [title, setTitle] = useState("");
@@ -308,6 +308,12 @@ export function TasksSheet({ now, onCompleted }: { now: Date; onCompleted: () =>
         </DuePicker>
       </form>
 
+      {onWeek && (
+        <button type="button" className="week-link" onClick={onWeek}>
+          <span>This week</span>
+          <span className="muted small">A look back at what got done →</span>
+        </button>
+      )}
       {open.length === 0 && (
         <p className="empty">{done.length ? "Everything’s done. The cat approves." : "Nothing on the board yet. Add the first thing on your mind."}</p>
       )}

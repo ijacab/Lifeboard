@@ -12,7 +12,7 @@ export type Command =
   | { kind: "event"; title: string; date: string; start?: string; end?: string; travel?: number }
   | { kind: "shop"; items: { name: string; qty?: string }[] }
   | { kind: "tick"; what: string }
-  | { kind: "ask"; about: "today" | "tomorrow" | "weather" | "uv" | "word" | "points" | "shopping" }
+  | { kind: "ask"; about: "today" | "tomorrow" | "weather" | "uv" | "word" | "points" | "shopping" | "week" }
   | { kind: "unknown"; heard: string };
 
 /** Things to try saying, shown when a sentence isn't understood. */
@@ -24,6 +24,7 @@ export const EXAMPLES = [
   "Tick off the dentist",
   "What's on today?",
   "What's the UV?",
+  "How was my week?",
 ];
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -197,6 +198,7 @@ function takeTimes(s: { text: string }, hint: string): { start?: string; end?: s
 }
 
 const QUESTIONS: [RegExp, Extract<Command, { kind: "ask" }>["about"]][] = [
+  [/\bweek(?:ly)? review\b|\bweek in review\b|\b(?:how|what) (?:was|is|did|has|'?s) (?:my|the|our|this) week\b|\bhow (?:did|has) (?:my|the|our|this) week (?:go|gone|been)\b|\bhow'?s? (?:my|the|our|this) week going\b/, "week"],
   [/\b(?:uv|sunscreen|sun ?smart|sun protection)\b/, "uv"],
   [/\b(?:weather|rain(?:ing)?|temperature|how (?:hot|cold|warm)|umbrella|forecast)\b/, "weather"],
   [/\b(?:word of the day|korean word|today's word|the word today)\b/, "word"],
@@ -211,7 +213,11 @@ const QUESTIONS: [RegExp, Extract<Command, { kind: "ask" }>["about"]][] = [
 export function parseCommand(said: string, now: Date): Command {
   const text = tidy(said);
   if (!text) return { kind: "unknown", heard: said.trim() };
-  const asking = /^(?:what|what's|whats|how|is it|do i|do we|tell me|read|show)\b/.test(text) || /\?\s*$/.test(said.trim());
+  const asking =
+    /^(?:what|what's|whats|how|is it|do i|do we|tell me|read|show)\b/.test(text) ||
+    /\?\s*$/.test(said.trim()) ||
+    // "weekly review" on its own is a request, not a task
+    /^(?:(?:my|the|our) )?(?:weekly review|week in review|week review)$/.test(text);
 
   if (asking) {
     for (const [re, about] of QUESTIONS) if (re.test(text)) return { kind: "ask", about };

@@ -42,6 +42,18 @@ describe("what a command does", () => {
     expect(run(after, o.undo!).shopping.map((i) => i.name)).toEqual(["milk"]);
   });
 
+  it("sums up the week in a sentence, without changing anything", () => {
+    // Wednesday: two things ticked this week
+    const ticked = run(base, [
+      { type: "task/toggle", id: "a", now: new Date(2026, 11, 7, 9).getTime() },
+      { type: "task/toggle", id: "b", now: new Date(2026, 11, 8, 9).getTime() },
+    ]);
+    const o = say("how was my week", ticked);
+    expect(o).toMatchObject({ ok: true, answer: true, actions: [] });
+    expect(o.said).toMatch(/^2 things done so far this week/);
+    expect(say("weekly review", base).said).toBe("Nothing ticked off yet this week, but it's early.");
+  });
+
   it("ticks off the closest task, then the shopping, and earns points", () => {
     const o = say("tick off the dentist");
     expect(o.said).toBe("Ticked off “Book the dentist”");

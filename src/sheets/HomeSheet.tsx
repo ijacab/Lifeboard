@@ -61,6 +61,7 @@ export function HomeSheet({
   hoods,
   onVisit,
   onHoodsChanged,
+  onWeek,
 }: {
   room: RoomId;
   onRoom: (r: RoomId) => void;
@@ -68,6 +69,8 @@ export function HomeSheet({
   hoods: Hood[];
   onVisit?: (f: NeighbourFlat) => void;
   onHoodsChanged: () => void;
+  /** Open the weekly look back. */
+  onWeek?: () => void;
 }) {
   const state = useAppState();
   const dispatch = useDispatch();
@@ -102,6 +105,13 @@ export function HomeSheet({
         </div>
         <p className="muted small">{next ? `${next.at - lifetime} more earned to reach ${next.name}` : "The flat is as good as it gets."}</p>
       </div>
+
+      {onWeek && (
+        <button type="button" className="week-link" onClick={onWeek}>
+          <span>This week</span>
+          <span className="muted small">A look back at what got done →</span>
+        </button>
+      )}
 
       <details className="group home-help">
         <summary>How points are earned</summary>

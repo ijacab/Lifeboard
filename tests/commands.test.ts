@@ -86,6 +86,13 @@ describe("questions", () => {
     expect(p("do I need sunscreen")).toEqual({ kind: "ask", about: "uv" });
     expect(p("what's the word of the day")).toEqual({ kind: "ask", about: "word" });
     expect(p("how many points do I have")).toEqual({ kind: "ask", about: "points" });
+    expect(p("how was my week")).toEqual({ kind: "ask", about: "week" });
+    expect(p("How was my week?")).toEqual({ kind: "ask", about: "week" });
+    expect(p("weekly review")).toEqual({ kind: "ask", about: "week" });
+    expect(p("show me the week in review")).toEqual({ kind: "ask", about: "week" });
+    expect(p("how's this week going")).toEqual({ kind: "ask", about: "week" });
+    // a chore that repeats weekly is still a task
+    expect(p("water the plants weekly")).toMatchObject({ kind: "task" });
     expect(p("what do we need")).toEqual({ kind: "ask", about: "shopping" });
     expect(p("what's on the shopping list?")).toEqual({ kind: "ask", about: "shopping" });
   });
