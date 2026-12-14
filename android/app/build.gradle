@@ -11,12 +11,18 @@ android {
         // as an update, whichever workflow built it
         versionCode = (System.getenv("LIFEBOARD_VERSION_CODE") ?: "1").toInteger()
         versionName = System.getenv("LIFEBOARD_VERSION_NAME") ?: "dev"
+        // the website the app may download updates from (the workflow sets it to the site's address);
+        // empty, as in local builds, allows any https address
+        buildConfigField "String", "UPDATE_ORIGIN", "\"${System.getenv('LIFEBOARD_UPDATE_ORIGIN') ?: ''}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     // The APKs on the website are signed with a private key that the build fetches (see
     // scripts/signing-key.mjs), so only those can install over the app. Local builds, and builds

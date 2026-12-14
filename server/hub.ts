@@ -12,6 +12,7 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { homedir, hostname } from "node:os";
+import type { Duplex } from "node:stream";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -60,19 +61,40 @@ const TYPES: Record<string, string> = {
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /**
- * A request from this machine itself. A request that came through a proxy on this machine
- * (Tailscale Serve, say) is from somewhere else, and is treated that way.
+ * A request from this machine itself, made by the hub's own screen. A request that came through
+ * a proxy on this machine (Tailscale Serve, say) is from somewhere else. So is one from a web page
+ * open on this machine: its Origin is that page's, and a page reached by DNS rebinding carries
+ * a foreign Host. Only the kiosk addressing the hub as localhost gets local trust.
  */
 function isLocal(req: IncomingMessage): boolean {
   const a = req.socket.remoteAddress ?? "";
   const loopback = a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
   const proxied = !!(req.headers["x-forwarded-for"] || req.headers.forwarded || req.headers["tailscale-user-login"]);
-  return loopback && !proxied;
+  if (!loopback || proxied) return false;
+  const host = req.headers.host;
+  if (!host) return false;
+  // the hostname without its port; an IPv6 address is in brackets
+  const name = host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0];
+  if (name !== "localhost" && name !== "127.0.0.1" && name !== "[::1]") return false;
+  const origin = req.headers.origin;
+  return origin === undefined || origin === `http://${host}` || origin === `https://${host}`;
+}
+
+/** The subprotocols a client offered: ["lifeboard", token] from current apps. */
+function offered(req: IncomingMessage): string[] {
+  return String(req.headers["sec-websocket-protocol"] ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
 }
 
 function tokenOf(req: IncomingMessage, url: URL): string | undefined {
   const auth = req.headers.authorization;
   if (auth?.startsWith("Bearer ")) return auth.slice(7);
+  // a WebSocket can't set headers, so the token rides in the subprotocol, out of URLs and logs
+  const protocols = offered(req);
+  if (protocols[0] === "lifeboard" && protocols[1]) return protocols[1];
+  // older apps still in the field send ?token= in the URL
   return url.searchParams.get("token") ?? undefined;
 }
 
@@ -140,8 +162,15 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
 
   const dist = opts.dist && existsSync(join(opts.dist, "index.html")) ? resolve(opts.dist) : undefined;
   const serveFile = (req: IncomingMessage, res: ServerResponse, path: string) => {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(path);
+    } catch {
+      // a broken %-escape is the client's mistake, not a reason to fall over
+      return send(res, 400, { error: "Bad path" });
+    }
     if (!dist) return send(res, 404, { error: "The app isn't built: run npm run build" });
-    const rel = normalize(decodeURIComponent(path)).replace(/^([/\\])+/, "");
+    const rel = normalize(decoded).replace(/^([/\\])+/, "");
     let file = resolve(dist, rel || "index.html");
     if (file !== dist && !file.startsWith(dist + sep)) return send(res, 403);
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(dist, "index.html");
@@ -158,7 +187,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     createReadStream(file).pipe(res);
   };
 
-  const server = createServer(async (req, res) => {
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://hub");
     const path = url.pathname;
     if (!path.startsWith("/api/")) return serveFile(req, res, path);
@@ -220,15 +249,32 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     } catch {
       return send(res, 400, { error: "Couldn't read that" });
     }
+  };
+
+  // nothing a client sends may take the hub down: anything unexpected is answered, not thrown
+  const server = createServer((req, res) => {
+    handle(req, res).catch(() => {
+      if (res.headersSent) return res.destroy();
+      try {
+        send(res, 500, { error: "Something went wrong" });
+      } catch {
+        res.destroy();
+      }
+    });
   });
 
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 8 * 1024 * 1024,
+    // answer with "lifeboard" only: the token that follows it must never be echoed back
+    handleProtocols: (protocols) => (protocols.has("lifeboard") ? "lifeboard" : false),
+  });
   const broadcast = (msg: HubMessage) => {
     const text = JSON.stringify(msg);
     for (const ws of sockets.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
   };
 
-  server.on("upgrade", (req, socket, head) => {
+  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(req.url ?? "/", "http://hub");
     if (url.pathname !== "/api/sync") return socket.destroy();
     const device = deviceFor(tokenOf(req, url));
@@ -262,6 +308,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         }
       });
     });
+  };
+  server.on("upgrade", (req, socket, head) => {
+    try {
+      upgrade(req, socket, head);
+    } catch {
+      socket.destroy();
+    }
   });
 
   await new Promise<void>((ok) => server.listen(opts.port ?? 8080, opts.host ?? "0.0.0.0", ok));

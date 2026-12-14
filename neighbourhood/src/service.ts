@@ -72,6 +72,8 @@ export interface Store extends CloudStore {
   gesturesTo(to: string, since: number, limit: number): Promise<GestureRow[]>;
   /** Drops gestures older than `before`. */
   purgeGestures(before: number): Promise<void>;
+  /** Drops rate counts whose window began before `before`. */
+  purgeRate(before: number): Promise<void>;
   /** Counts one more under `key` in the current window; false once past `limit`. */
   hit(key: string, windowMs: number, limit: number, now: number): Promise<boolean>;
   /** A kept specials search, and the check it was made in. */
@@ -91,6 +93,8 @@ export interface Deps {
   vapid?: Vapid;
   /** ADMIN_EMAIL: who gets Coles specials (and, in the app, the Korean word). */
   adminEmails?: string[];
+  /** Whether this request should tidy old rate counts: about one in a hundred. Tests set it to be sure. */
+  tidy?: () => boolean;
 }
 
 export const LIMITS = {
@@ -257,14 +261,51 @@ async function specials(req: Request, url: URL, store: Store, deps: Deps, ip: st
   return json(200, await lookupSpecials(store, deps.reefKey, terms, postcode, ip, now, deps.fetch));
 }
 
+/**
+ * What a rate limit counts as one address. An IPv4 address is itself; an IPv6 one is its /64 (the
+ * first four groups), since one person is handed a whole /64 and could otherwise rotate through
+ * billions of addresses. "::ffff:1.2.3.4" is the IPv4 address it wraps. Anything else stays as it is.
+ */
+export function addressKey(raw: string): string {
+  const ip = raw.trim().toLowerCase().split("%")[0];
+  if (!ip.includes(":")) return ip;
+  let text = ip;
+  const v4 = /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(text);
+  let tail: string[] = [];
+  if (v4) {
+    const n = v4[2].split(".").map(Number);
+    if (n.some((x) => x > 255)) return raw;
+    tail = [((n[0] << 8) | n[1]).toString(16), ((n[2] << 8) | n[3]).toString(16)];
+    text = v4[1] + tail.join(":");
+  }
+  const halves = text.split("::");
+  if (halves.length > 2) return raw;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const rest = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 1 ? head.length !== 8 : missing < 1) return raw;
+  const groups = halves.length === 1 ? head : [...head, ...Array<string>(missing).fill("0"), ...rest];
+  if (!groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return raw;
+  // ::ffff:a.b.c.d is an IPv4 address
+  if (groups.slice(0, 5).every((g) => /^0+$/.test(g)) && groups[5] === "ffff") {
+    const hi = parseInt(groups[6], 16);
+    const lo = parseInt(groups[7], 16);
+    return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  }
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 export async function handle(req: Request, store: Store, now = Date.now(), deps: Deps = {}): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
-  const ip = req.headers.get("cf-connecting-ip") ?? "local";
+  const ip = addressKey(req.headers.get("cf-connecting-ip") ?? "local");
 
   if (path === "/" || path === "/health") return json(200, { ok: true, service: "lifeboard-neighbourhood" });
   if (!(await store.hit(`req:${ip}`, 10 * 60_000, LIMITS.requests, now))) return fail(429, "Too many requests. Try again in a few minutes.");
+
+  // old rate counts are cleared out now and then; the longest window is a day
+  if ((deps.tidy ?? (() => Math.random() < 0.01))()) await store.purgeRate(now - 2 * 86_400_000);
 
   /** The flat a request speaks for, once its secret checks out. */
   const owner = async (id: unknown): Promise<FlatRow | Response> => {

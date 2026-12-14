@@ -1,4 +1,5 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -88,8 +89,20 @@ describe("hub server", () => {
   // a phone comes through Tailscale Serve: the same machine, but forwarded
   const away = { "x-forwarded-for": "100.64.0.7" };
 
-  function connect(headers: Record<string, string> = {}, token?: string) {
-    const ws = new WebSocket(`ws://127.0.0.1:${hub!.port}/api/sync${token ? `?token=${token}` : ""}`, { headers });
+  // fetch won't let a test set Host, so raw requests go through node:http
+  const raw = (method: string, path: string, headers: Record<string, string> = {}) =>
+    new Promise<{ status: number; body: string }>((ok, fail) => {
+      const r = request({ host: "127.0.0.1", port: hub!.port, method, path, headers }, (res) => {
+        let body = "";
+        res.on("data", (c) => (body += c));
+        res.on("end", () => ok({ status: res.statusCode ?? 0, body }));
+      });
+      r.on("error", fail);
+      r.end();
+    });
+
+  function connect(headers: Record<string, string> = {}, token?: string, protocols?: string[]) {
+    const ws = new WebSocket(`ws://127.0.0.1:${hub!.port}/api/sync${token && !protocols ? `?token=${token}` : ""}`, protocols, { headers });
     const got: HubMessage[] = [];
     const waiting: ((m: HubMessage) => void)[] = [];
     ws.on("message", (d) => {
@@ -187,5 +200,78 @@ describe("hub server", () => {
     expect(m.rev).toBe(0);
     expect(m.state.tasks).toEqual([]);
     a.ws.close();
+  });
+
+  it("answers a malformed path with 400 and keeps running", async () => {
+    hub = await startHub({ dir: tmp(), port: 0, host: "127.0.0.1" });
+    expect((await raw("GET", "/%E0%A4%A")).status).toBe(400);
+    expect((await raw("GET", "/%")).status).toBe(400);
+    expect((await fetch(url("/api/hub"))).status).toBe(200);
+  });
+
+  describe("local trust", () => {
+    const start = () => startHub({ dir: tmp(), port: 0, host: "127.0.0.1", name: "hallway" });
+    const hostOk = () => `localhost:${hub!.port}`;
+
+    it("trusts plain loopback with Host localhost and no Origin, or a matching Origin", async () => {
+      hub = await start();
+      expect((await raw("GET", "/api/state", { host: hostOk() })).status).toBe(200);
+      expect((await raw("GET", "/api/state", { host: hostOk(), origin: `http://localhost:${hub.port}` })).status).toBe(200);
+      expect((await raw("GET", "/api/state", { host: `[::1]:${hub.port}` })).status).toBe(200);
+      expect((await raw("POST", "/api/pair/start", { host: hostOk() })).status).toBe(200);
+      const ok = connect({ host: hostOk() });
+      await ok.opened;
+      ok.ws.close();
+      const withOrigin = connect({ host: hostOk(), origin: `http://localhost:${hub.port}` });
+      await withOrigin.opened;
+      withOrigin.ws.close();
+      // a connection with no subprotocol at all (the kiosk) works
+      const plain = connect();
+      await plain.opened;
+      plain.ws.close();
+    });
+
+    it("gives a web page's request on this machine no local trust", async () => {
+      hub = await start();
+      const evil = { host: hostOk(), origin: "https://evil.example" };
+      expect(JSON.parse((await raw("GET", "/api/hub", evil)).body)).toMatchObject({ local: false, allowed: false });
+      expect((await raw("GET", "/api/state", evil)).status).toBe(401);
+      expect((await raw("POST", "/api/pair/start", evil)).status).toBe(403);
+      expect((await raw("GET", "/api/devices", evil)).status).toBe(403);
+      await expect(connect(evil).opened).rejects.toThrow("401");
+    });
+
+    it("gives a rebound foreign Host no local trust", async () => {
+      hub = await start();
+      const rebound = { host: `evil.example:${hub.port}` };
+      expect(JSON.parse((await raw("GET", "/api/hub", rebound)).body)).toMatchObject({ local: false, allowed: false });
+      expect((await raw("GET", "/api/state", rebound)).status).toBe(401);
+      expect((await raw("POST", "/api/pair/start", rebound)).status).toBe(403);
+      await expect(connect(rebound).opened).rejects.toThrow("401");
+      // a matching Origin on a foreign Host doesn't help
+      const same = { host: `evil.example:${hub.port}`, origin: `http://evil.example:${hub.port}` };
+      expect((await raw("GET", "/api/state", same)).status).toBe(401);
+    });
+
+    it("lets a paired token in from any origin, by header or subprotocol", async () => {
+      hub = await start();
+      const { code } = await (await fetch(url("/api/pair/start"), { method: "POST" })).json();
+      const paired = await (await fetch(url("/api/pair"), { method: "POST", headers: away, body: JSON.stringify({ code }) })).json();
+      const evil = { host: hostOk(), origin: "https://evil.example" };
+      expect((await raw("GET", "/api/state", { ...evil, authorization: `Bearer ${paired.token}` })).status).toBe(200);
+      const phone = connect(evil, paired.token, ["lifeboard", paired.token]);
+      await phone.opened;
+      // the server picks "lifeboard" and never echoes the token back
+      expect(phone.ws.protocol).toBe("lifeboard");
+      phone.send({ t: "hello" });
+      expect(await phone.next()).toMatchObject({ t: "state" });
+      phone.ws.close();
+      // an older app still sends ?token=
+      const old = connect(evil, paired.token);
+      await old.opened;
+      old.ws.close();
+      // a wrong token in the subprotocol is refused
+      await expect(connect(away, undefined, ["lifeboard", "nope"]).opened).rejects.toThrow("401");
+    });
   });
 });

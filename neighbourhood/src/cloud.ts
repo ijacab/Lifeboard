@@ -9,7 +9,8 @@
  * - A signed-in device holds a random token; only its SHA-256 is kept. Signing out, changing the
  *   password or deleting the account ends sessions at once, open connections included.
  * - A home's lists live in its own Durable Object (home.ts), encrypted.
- * - People share a home with an invite code that lasts a week.
+ * - People share a home with an invite code that lasts a week. Anyone in a home can cancel its invites,
+ *   and can remove someone else from it (who gets a home of their own, and no way back in but a new invite).
  * - A home can have quick-add keys (home.ts) for a phone's Shortcut or widget. A key is the home's
  *   id and a secret ("home.secret"): it can add what a spoken sentence can, and nothing else.
  * - The admin (ADMIN_EMAIL) gets features nobody else does: Coles specials and the Korean word.
@@ -48,6 +49,8 @@ export interface CloudStore {
   /** The account and its sessions. */
   deleteAccount(id: string): Promise<void>;
   accountsIn(home: string): Promise<number>;
+  /** The accounts in a home, oldest first. */
+  accountsOf(home: string): Promise<AccountRow[]>;
   sessionByHash(hash: string): Promise<SessionRow | null>;
   putSession(row: SessionRow): Promise<void>;
   touchSession(id: string, now: number): Promise<void>;
@@ -339,19 +342,47 @@ export async function handleCloud(req: Request, path: string, store: CloudStore,
     return json(200, { code: `${code.slice(0, 4)}-${code.slice(4)}`, until });
   }
 
-  /** Move this account to another home; the one it leaves goes if nobody's left in it. */
-  const move = async (to: string) => {
-    const from = account.home;
-    await store.putAccount({ ...account, home: to });
+  /** Move an account (this one, or another in the same home) to another home; the one it leaves goes if nobody's left in it. */
+  const relocate = async (who: AccountRow, to: string) => {
+    const from = who.home;
+    await store.putAccount({ ...who, home: to });
     // the keys this account made for its phones don't follow it, and stop working in the old home
-    await forgetKeys(deps.homes!, from, account.id);
-    const sessions = (await store.sessionsOf(account.id)).map((s) => s.id);
+    await forgetKeys(deps.homes!, from, who.id);
+    const sessions = (await store.sessionsOf(who.id)).map((s) => s.id);
     if ((await store.accountsIn(from)) === 0) {
       await store.deleteInvites(from);
       await wipeHome(deps, from);
     } else await closeSockets(deps, from, sessions, CLOSE.moved);
+  };
+  const move = async (to: string) => {
+    await relocate(account, to);
     return json(200, { home: to, people: await store.accountsIn(to) });
   };
+
+  // cancel this home's open invites
+  if (path === "/cloud/invite/revoke" && req.method === "POST") {
+    await store.deleteInvites(account.home);
+    return json(200, { ok: true });
+  }
+
+  // who shares this home
+  if (path === "/cloud/members" && req.method === "GET") {
+    const members = [];
+    for (const a of await store.accountsOf(account.home))
+      members.push({ id: a.id, email: await openText(keys.email, unb64(a.emailSealed), `email:${a.id}`), created: a.created, you: a.id === account.id });
+    return json(200, { members });
+  }
+
+  // take someone else out of this home: they get one of their own, and the old invites stop working
+  if ((m = path.match(/^\/cloud\/members\/([A-Za-z0-9_-]{1,64})\/remove$/)) && req.method === "POST") {
+    if (m[1] === account.id) return fail(400, "That's you. To go, leave the home instead.");
+    const target = await store.accountById(m[1]);
+    if (!target || target.home !== account.home) return fail(404, "They're not in this home.");
+    // the invites go first, so the old link can't bring them straight back
+    await store.deleteInvites(account.home);
+    await relocate(target, randomId());
+    return json(200, { people: await store.accountsIn(account.home) });
+  }
 
   if (path === "/cloud/join" && req.method === "POST") {
     const b = await body(req);

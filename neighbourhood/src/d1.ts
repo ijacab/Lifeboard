@@ -143,6 +143,9 @@ export class D1Store implements Store {
       .first<{ n: number }>();
     return (r?.n ?? 1) <= limit;
   }
+  async purgeRate(before: number) {
+    await this.db.prepare("DELETE FROM rate WHERE window_start < ?").bind(before).run();
+  }
   async getSearch(key: string) {
     const r = await this.db.prepare("SELECT slot, items_json FROM searches WHERE key = ?").bind(key).first<{ slot: string; items_json: string }>();
     return r ? { slot: r.slot, items: JSON.parse(r.items_json) as Special[] } : null;
@@ -177,6 +180,10 @@ export class D1Store implements Store {
   async accountsIn(home: string) {
     const r = await this.db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE home = ?").bind(home).first<{ n: number }>();
     return r?.n ?? 0;
+  }
+  async accountsOf(home: string) {
+    const { results } = await this.db.prepare("SELECT * FROM accounts WHERE home = ? ORDER BY created_at, id").bind(home).all<AccountSql>();
+    return results.map(account);
   }
   async sessionByHash(hash: string) {
     const r = await this.db.prepare("SELECT * FROM sessions WHERE token_hash = ?").bind(hash).first<SessionSql>();

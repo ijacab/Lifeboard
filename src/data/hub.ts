@@ -112,7 +112,7 @@ export async function forgetDevice(base: string, id: string): Promise<void> {
 /** Where a sync connection goes, and how to tell a refusal from a dropped line. */
 export interface LinkTarget {
   url: string;
-  /** WebSocket subprotocols: how the cloud service is given a device's token. */
+  /** WebSocket subprotocols: how the cloud service and the hub are given a device's token. */
   protocols?: string[];
   /** After a connection that failed before it opened: false if this device is no longer let in. */
   allowed(): Promise<boolean>;
@@ -122,9 +122,10 @@ export interface LinkTarget {
 export function hubTarget(base: string, token: string | undefined): LinkTarget {
   const url = new URL(`${base}/api/sync`, location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  if (token) url.searchParams.set("token", token);
   return {
     url: url.toString(),
+    // the token goes in a subprotocol, not the URL, so it stays out of logs and history
+    protocols: token ? ["lifeboard", token] : undefined,
     // refused before it opened: the token may be gone; ask the hub
     allowed: async () => !token || (await askHub(base, token).then((info) => !info || info.allowed)),
   };

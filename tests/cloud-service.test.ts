@@ -262,6 +262,58 @@ describe("accounts", () => {
     expect((await call("/cloud/leave", { token: sam.token, body: {} })).status).toBe(409);
   });
 
+  it("lets anyone in a home cancel its invites", async () => {
+    const sam = await signUp("sam@example.com");
+    const kim = await signUp("kim@example.com");
+    const code = (await call("/cloud/invite", { token: sam.token, body: {} })).body.code as string;
+    expect((await call("/cloud/invite/revoke", { body: {} })).status).toBe(401);
+    expect((await call("/cloud/invite/revoke", { token: sam.token, body: {} })).body).toEqual({ ok: true });
+    expect(store.invites.size).toBe(0);
+    expect((await call("/cloud/join", { token: kim.token, body: { code } })).status).toBe(404);
+    expect((await call("/cloud/signup", { body: { email: "lee@example.com", key: key(), invite: code } })).status).toBe(404);
+  });
+
+  it("lists who is in a home, and lets one member remove another", async () => {
+    const sam = await signUp("sam@example.com");
+    const kim = await signUp("kim@example.com");
+    const lee = await signUp("lee@example.com");
+    const code = (await call("/cloud/invite", { token: sam.token, body: {} })).body.code as string;
+    await call("/cloud/join", { token: kim.token, body: { code } });
+    expect((await call("/cloud/members")).status).toBe(401);
+    const list = await call("/cloud/members", { token: sam.token });
+    expect(list.body.members).toEqual([
+      { id: expect.any(String), email: "sam@example.com", created: now, you: true },
+      { id: expect.any(String), email: "kim@example.com", created: now, you: false },
+    ]);
+    const kimId = (list.body.members as { id: string; email: string }[])[1].id;
+    const samId = (list.body.members as { id: string }[])[0].id;
+    // someone else's home, yourself, and nobody at all
+    const leeId = [...store.accounts.values()].find((a) => a.home === lee.home)!.id;
+    expect((await call(`/cloud/members/${leeId}/remove`, { token: sam.token, body: {} })).status).toBe(404);
+    expect((await call(`/cloud/members/${samId}/remove`, { token: sam.token, body: {} })).status).toBe(400);
+    expect((await call(`/cloud/members/nobody/remove`, { token: sam.token, body: {} })).status).toBe(404);
+    expect((await call(`/cloud/members/${kimId}/remove`, { body: {} })).status).toBe(401);
+
+    // kim has a quick-add key and a live connection in sam's home
+    const made = await call("/cloud/quick/keys", { token: kim.token, body: { name: "Kim's widget", zone: "Australia/Melbourne" } });
+    expect(made.status).toBe(200);
+    const ws = new FakeSocket();
+    homes.get(sam.home).ctx.acceptWebSocket(ws, [kim.session]);
+
+    const gone = await call(`/cloud/members/${kimId}/remove`, { token: sam.token, body: {} });
+    expect(gone.body).toEqual({ people: 1 });
+    const kimNow = await call("/cloud/me", { token: kim.token });
+    expect(kimNow.body.home).not.toBe(sam.home);
+    expect(kimNow.body.people).toBe(1);
+    expect(ws.closed?.code).toBe(CLOSE.moved);
+    expect((await call("/cloud/quick/keys", { token: sam.token })).body.keys).toEqual([]);
+    // the old link doesn't bring them back
+    expect(store.invites.size).toBe(0);
+    expect((await call("/cloud/join", { token: kim.token, body: { code } })).status).toBe(404);
+    // and they can no longer remove anyone from sam's home
+    expect((await call(`/cloud/members/${samId}/remove`, { token: kim.token, body: {} })).status).toBe(404);
+  });
+
   it("joins a home straight from an invite when signing up, until the invite runs out", async () => {
     const sam = await signUp("sam@example.com");
     const code = (await call("/cloud/invite", { token: sam.token, body: {} })).body.code as string;

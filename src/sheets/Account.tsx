@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSync, useTick } from "../data/store";
-import { cloudApi, cloudOn, homeCodeFrom, homeFromHash, homeInviteLink, type CloudMe } from "../data/cloud";
+import { cloudApi, cloudOn, homeCodeFrom, homeFromHash, homeInviteLink, type CloudMe, type CloudMember } from "../data/cloud";
 import { isApp } from "../PairScreen";
 
 const MIN_PASSWORD = 8;
@@ -137,6 +137,7 @@ export function AccountSettings() {
 function SignedIn() {
   const { status, account, signOut, joinHome, leaveHome, deleteAccount } = useSync();
   const [me, setMe] = useState<CloudMe | null>(null);
+  const [members, setMembers] = useState<CloudMember[]>([]);
   const [invite, setInvite] = useState<{ code: string; until: number } | null>(null);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
@@ -149,7 +150,12 @@ function SignedIn() {
   const refresh = () => {
     if (token)
       void cloudApi.me(token).then(
-        (m) => setMe(m),
+        (m) => {
+          setMe(m);
+          // only a shared home has anyone to list
+          if (m.people > 1) void cloudApi.members(token).then((r) => setMembers(r.members), () => undefined);
+          else setMembers([]);
+        },
         () => undefined,
       );
   };
@@ -207,7 +213,7 @@ function SignedIn() {
       <p className="muted small">{others > 0 ? `Shared with ${others} other ${others === 1 ? "person" : "people"}.` : "Just you so far. Invite the people you live with to share these lists."}</p>
       {invite ? (
         <div className="pair-code" role="status">
-          <p className="muted small">Send them this link, or the code. It works for a week.</p>
+          <p className="muted small">Send them this link, or the code. It works for a week, for anyone who has it.</p>
           <p className="pair-digits">{invite.code}</p>
           {link && (
             <button
@@ -220,11 +226,60 @@ function SignedIn() {
               {copied ? "Link copied" : "Copy the invite link"}
             </button>
           )}
+          <button
+            type="button"
+            className="btn small ghost"
+            onClick={async () => {
+              setError("");
+              try {
+                await cloudApi.revokeInvites(c.token);
+                setInvite(null);
+                setCopied(false);
+                setMessage("Cancelled. No invite to this home works now.");
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "That didn't work.");
+              }
+            }}
+          >
+            Cancel this invite
+          </button>
         </div>
       ) : (
         <button type="button" className="btn small" onClick={makeInvite}>
           Invite someone
         </button>
+      )}
+      {others > 0 && members.length > 0 && (
+        <ul className="paired">
+          {members.map((p) => (
+            <li key={p.id}>
+              <span>
+                {p.email}
+                {p.you && <span className="muted small"> · you</span>}
+              </span>
+              {!p.you && (
+                <button
+                  type="button"
+                  className="chip-btn"
+                  onClick={async () => {
+                    if (!confirm(`Remove ${p.email} from this home? They won’t see these lists change any more, and any invites you’ve sent stop working.`)) return;
+                    setError("");
+                    try {
+                      await cloudApi.removeMember(c.token, p.id);
+                      setInvite(null);
+                      setMessage(`${p.email} has been removed.`);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "That didn't work.");
+                    }
+                    refresh();
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
       <form className="add-form" onSubmit={join}>
         <label className="sr-only" htmlFor="home-code">

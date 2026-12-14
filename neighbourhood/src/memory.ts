@@ -71,6 +71,9 @@ export class MemoryStore implements Store {
     c.n++;
     return c.n <= limit;
   }
+  async purgeRate(before: number) {
+    for (const [k, c] of [...this.counts]) if (c.start < before) this.counts.delete(k);
+  }
   async getSearch(key: string) {
     return this.searches.get(key) ?? null;
   }
@@ -93,6 +96,9 @@ export class MemoryStore implements Store {
   }
   async accountsIn(home: string) {
     return [...this.accounts.values()].filter((a) => a.home === home).length;
+  }
+  async accountsOf(home: string) {
+    return [...this.accounts.values()].filter((a) => a.home === home).sort((x, y) => x.created - y.created).map((a) => ({ ...a }));
   }
   async sessionByHash(hash: string) {
     return [...this.sessions.values()].find((s) => s.tokenHash === hash) ?? null;

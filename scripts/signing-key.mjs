@@ -8,9 +8,11 @@
  * both read it back.
  *
  * Writes the keystore to $RUNNER_TEMP and its details to $GITHUB_ENV for Gradle, with the password
- * masked in the logs. Without the Cloudflare secrets (a fork) it does nothing, and the build uses
- * the debug key. With them but failing, it fails the build: an APK signed with another key
- * couldn't update anyone's app.
+ * masked in the logs. Without the Cloudflare secrets in a fork or a local run it does nothing, and
+ * the build uses the debug key (whose password is public). In the upstream repository's own
+ * Actions runs it fails closed instead: without the secrets the site would publish an APK signed
+ * with the public debug key. With the secrets but failing, it fails the build too: an APK signed
+ * with another key couldn't update anyone's app.
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -58,6 +60,10 @@ function makeKey() {
 }
 
 if (!TOKEN || !ACCOUNT) {
+  if (process.env.GITHUB_ACTIONS === "true" && (process.env.GITHUB_REPOSITORY ?? "").toLowerCase() === "ijacab/lifeboard") {
+    console.error("::error::The Cloudflare secrets (CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID) are missing. They must be available to the `production` environment, or this build would be signed with the public debug key. Stopping.");
+    process.exit(1);
+  }
   console.log("No Cloudflare secrets: signing with the debug key.");
   process.exit(0);
 }

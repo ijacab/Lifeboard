@@ -38,6 +38,14 @@ export interface CloudDevice {
   current: boolean;
 }
 
+/** Someone who shares the home. */
+export interface CloudMember {
+  id: string;
+  email: string;
+  created: number;
+  you: boolean;
+}
+
 export interface CloudMe {
   email: string;
   home: string;
@@ -103,6 +111,9 @@ export const cloudApi = {
     return call<{ ok: true; signedOut: number }>("/cloud/password", { token, body: { key, newKey } });
   },
   invite: (token: string) => call<{ code: string; until: number }>("/cloud/invite", { token, body: {} }),
+  revokeInvites: (token: string) => call<{ ok: true }>("/cloud/invite/revoke", { token, body: {} }),
+  members: (token: string) => call<{ members: CloudMember[] }>("/cloud/members", { token }),
+  removeMember: (token: string, id: string) => call<{ people: number }>(`/cloud/members/${encodeURIComponent(id)}/remove`, { token, body: {} }),
   join: (token: string, code: string) => call<{ home: string; people: number }>("/cloud/join", { token, body: { code } }),
   leave: (token: string) => call<{ home: string; people: number }>("/cloud/leave", { token, body: {} }),
   /** Phone alerts (src/data/push.ts). */

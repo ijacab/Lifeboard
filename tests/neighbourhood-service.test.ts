@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cleanName, cleanOwned, handle, LIMITS, normaliseCode } from "../neighbourhood/src/service";
+import { addressKey, cleanName, cleanOwned, handle, LIMITS, normaliseCode } from "../neighbourhood/src/service";
 import { MemoryStore } from "../neighbourhood/src/memory";
 
 const BASE = "https://hood.test";
@@ -152,5 +152,68 @@ describe("the service", () => {
 
   it("keeps only upgrades the app has", () => {
     expect(cleanOwned({ "bedroom-rug": 1, nonsense: 3, sofa: 0, bed: 1.5 })).toEqual({ "bedroom-rug": 1 });
+  });
+});
+
+describe("addressKey", () => {
+  it("leaves IPv4 and odd values alone", () => {
+    expect(addressKey("1.2.3.4")).toBe("1.2.3.4");
+    expect(addressKey("local")).toBe("local");
+  });
+
+  it("counts an IPv6 /64 as one address", () => {
+    const a = addressKey("2001:db8:1:2:aaaa:bbbb:cccc:dddd");
+    expect(a).toBe("2001:db8:1:2::/64");
+    expect(addressKey("2001:DB8:1:2::1")).toBe(a);
+    expect(addressKey("2001:db8:1:2:ffff:ffff:ffff:ffff")).toBe(a);
+    expect(addressKey("2001:db8:1:3::1")).not.toBe(a);
+  });
+
+  it("expands :: wherever it is", () => {
+    expect(addressKey("::1")).toBe("0:0:0:0::/64");
+    expect(addressKey("::")).toBe("0:0:0:0::/64");
+    expect(addressKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(addressKey("2001:db8:0:0:0:0:0:1")).toBe("2001:db8:0:0::/64");
+    expect(addressKey("2001:0db8:0000:0007::")).toBe("2001:db8:0:7::/64");
+    expect(addressKey("1::2:3:4:5")).toBe("1:0:0:0::/64");
+    expect(addressKey("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+  });
+
+  it("treats an IPv4-mapped address as the IPv4 one", () => {
+    expect(addressKey("::ffff:1.2.3.4")).toBe("1.2.3.4");
+    expect(addressKey("::FFFF:102:304")).toBe("1.2.3.4");
+  });
+
+  it("leaves what isn't an address as it was", () => {
+    expect(addressKey("1:2:3")).toBe("1:2:3");
+    expect(addressKey("1::2::3")).toBe("1::2::3");
+    expect(addressKey("zzzz::1")).toBe("zzzz::1");
+  });
+});
+
+describe("rate limits", () => {
+  it("count a whole IPv6 /64 together", async () => {
+    for (let i = 0; i < LIMITS.requests; i++) {
+      ip = `2001:db8:1:2::${i.toString(16)}`;
+      expect((await call("GET", "/specials")).status).not.toBe(429);
+    }
+    ip = "2001:db8:1:2:ffff::9";
+    expect((await call("GET", "/specials")).status).toBe(429);
+    ip = "2001:db8:1:3::1";
+    expect((await call("GET", "/specials")).status).not.toBe(429);
+  });
+
+  it("are tidied away once they're old", async () => {
+    const tidy = (n: number) => handle(new Request(`${BASE}/hoods/ABCDEFGH`, { headers: { "cf-connecting-ip": ip } }), store, n, { tidy: () => true });
+    await tidy(now);
+    expect(store.counts.size).toBeGreaterThan(0);
+    await store.hit("signup:old", 86_400_000, 10, now);
+    await tidy(now + 3 * 86_400_000);
+    expect([...store.counts.keys()]).not.toContain("signup:old");
+    expect([...store.counts.keys()]).toContain(`req:${ip}`);
+    // and not at all when it isn't asked to
+    await store.hit("signup:old", 86_400_000, 10, now);
+    await handle(new Request(`${BASE}/hoods/ABCDEFGH`, { headers: { "cf-connecting-ip": ip } }), store, now + 9 * 86_400_000, { tidy: () => false });
+    expect([...store.counts.keys()]).toContain("signup:old");
   });
 });
