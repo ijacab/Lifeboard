@@ -9,6 +9,7 @@ export function DisplaySettings() {
   const { settings } = useAppState();
   const dispatch = useDispatch();
   const pixel = settings.pixel !== false;
+  const seasonal = settings.seasonal !== false;
   const size = pixelSizeOf(settings.pixelSize);
   return (
     <>
@@ -41,6 +42,15 @@ export function DisplaySettings() {
           </label>
         )}
         <p className="muted small">Just for this screen.</p>
+        <ul className="switches">
+          <li>
+            <span>Seasonal decorations</span>
+            <button type="button" role="switch" aria-checked={seasonal} className="switch" onClick={() => dispatch({ type: "settings/set", patch: { seasonal: !seasonal } })}>
+              <span className="sr-only">Seasonal decorations</span>
+            </button>
+          </li>
+        </ul>
+        <p className="muted small">Christmas, New Year, Seollal, Chuseok and Halloween, on their dates. For everyone in the household.</p>
       </section>
 
       <section className="group">

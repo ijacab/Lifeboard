@@ -3,6 +3,7 @@ import type { Ambience } from "../data/environment";
 import type { RoomId } from "../data/types";
 import { LightCtx } from "../iso/primitives";
 import { AllClear, BloomCtx } from "./allClear";
+import { SeasonOutside } from "./seasonal";
 import { BackVolume, GroundShell, Rooftop, UpperShell } from "./Tower";
 import { builtRooms } from "../data/catalogue";
 import type { LightEnv, Lighting } from "./lighting";
@@ -53,6 +54,7 @@ export function Flat({ amb, glance, lit, env, ext, catIn, peopleIn }: Props) {
         {built.hearth && <Living amb={amb} env={env} lit={lit.hearth} glance={glance} cat={catIn("hearth")} people={peopleIn?.("hearth")} />}
       </BloomCtx.Provider>
       {glance.clear && <AllClear built={built} />}
+      <SeasonOutside built={built} clear={glance.clear} />
     </>
   );
 }

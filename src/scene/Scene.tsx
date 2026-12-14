@@ -21,6 +21,8 @@ import { Avatar } from "./Avatar";
 import { asleep, avatarSpot, visitorSpot } from "./avatarSpot";
 import type { Look } from "../data/look";
 import { usePixelArt } from "./usePixelArt";
+import { Fireworks, SeasonCtx } from "./seasonal";
+import { seasonKey, type Season } from "../data/season";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
@@ -67,6 +69,10 @@ interface Props {
   pixel?: boolean;
   /** Screen pixels per art pixel (1 is the most detailed, 4 the chunkiest); left out, the default. */
   pixelSize?: number;
+  /** The occasion the flat is dressed for (by the viewer's date), if any. */
+  season?: Season;
+  /** Fireworks in the sky (New Year's Eve after dark). */
+  fireworks?: boolean;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -118,7 +124,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false, pixelSize }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false, pixelSize, season, fireworks = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -216,7 +222,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   const theirLit = autoLit ?? lit;
   const theirLitKey = (Object.keys(theirLit) as RoomId[]).map((r) => (theirLit[r] ? 1 : 0)).join("");
   const theirGlance = { ...glance, clock: { h: amb.now.getHours(), m: 0 } };
-  const lightSig = [amb.phase, amb.sky, amb.dark, amb.windDir, amb.now.getHours(), theirLitKey, glance.temp, glance.todayLabel].join("|");
+  const lightSig = [seasonKey(season ?? { on: [], snow: false }, false), amb.phase, amb.sky, amb.dark, amb.windDir, amb.now.getHours(), theirLitKey, glance.temp, glance.todayLabel].join("|");
   const sigs = shown.map((f, i) => `${f.id}|${f.name}|${JSON.stringify(f.owned)}|${JSON.stringify(slots[i])}|${lightSig}`);
 
   // Everything drawn, apart from the tap areas. It doesn't change when a room opens or closes, so
@@ -235,8 +241,12 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     JSON.stringify(glance),
     JSON.stringify(you ?? null),
     JSON.stringify(guest ?? null),
+    seasonKey(season ?? { on: [], snow: false }, false),
     ...sigs,
   ].join("|");
+  // the darkness decides how lights and candles show; it's in worldKey already (amb.dark)
+  const seasonView = useMemo(() => (season && season.on.length ? { ...season, dark: amb.dark } : null), [seasonKey(season ?? { on: [], snow: false }, false), amb.dark]);
+  const fullMoon = !!season?.on.includes("chuseok");
   const world = useMemo(
     () => (
       <>
@@ -358,8 +368,9 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
         </defs>
         <SunCtx.Provider value={sunAt(amb)}>
           <LightCtx.Provider value={ext}>
-            <Backdrop amb={amb} shift={skyShift} />
+            <Backdrop amb={amb} shift={skyShift} full={fullMoon} />
           </LightCtx.Provider>
+          <SeasonCtx.Provider value={seasonView}>
           {shown.map((f, i) => (
             <Neighbour key={f.id} flat={f} slot={slots[i]} amb={amb} glance={publicGlance(f.owned, theirGlance)} lit={theirLit} sig={sigs[i]} onVisit={onVisit!} />
           ))}
@@ -367,6 +378,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
             <TowerBody amb={amb} built={built} />
           </LightCtx.Provider>
           <Flat amb={amb} glance={glance} lit={lit} env={env} ext={ext} catIn={catIn} peopleIn={peopleIn} />
+          </SeasonCtx.Provider>
         </SunCtx.Provider>
 
       </>
@@ -399,6 +411,8 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
       >
         <g className="world" ref={worldRef}>
           {world}
+          {/* animated, so drawn live over the pixel picture, and not at all when motion should be still */}
+          {fireworks && overview && !lowPower && !reducedMotion() && <Fireworks frame={overview} />}
         </g>
         {/* shopping for a room not built yet: a faint dashed outline where it will go */}
         {frameUnbuilt && open && !built[open] && <polygon className="planned-room" points={pts2(roomHull(ROOMS.find((r) => r.id === open)!))} aria-hidden="true" />}
