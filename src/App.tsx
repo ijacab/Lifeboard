@@ -132,7 +132,7 @@ export function App() {
   // ?flat=full shows the flat with everything bought, to see what's ahead (or for screenshots)
   // the Korean word and Coles specials are the admin's alone; for anyone else the bedroom is just a room
   const admin = useAdmin();
-  const glance = buildGlance(state, amb, FLAT_PREVIEW, admin);
+  const glance = buildGlance(state, amb, FLAT_PREVIEW, admin, w);
   const sheetRooms = useMemo(() => ROOMS.filter((r) => admin || r.id !== "bedroom"), [admin]);
   // friends' flats, and keeping ours up to date for them (only once it's in a neighbourhood)
   const neighbours = useNeighbours(state);

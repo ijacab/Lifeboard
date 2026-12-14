@@ -143,6 +143,11 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
         )}
         <div className="glance-next">
           <p className="glance-label">Next</p>
+          {facts.leave && (
+            <p className={`glance-leave is-${facts.leave.stage}`} role={facts.leave.stage === "ahead" ? undefined : "status"}>
+              {facts.leave.text}
+            </p>
+          )}
           {nextEvent ? (
             <p className="glance-event">
               <span className="glance-event-title">{nextEvent.title}</span>
@@ -505,7 +510,9 @@ export const PhoneToday = forwardRef<HTMLElement, {
       </button>
       <button type="button" className="daycard-row" onClick={onCalendar}>
         <span className="daycard-key">Next</span>
-        {facts.nextEvent ? (
+        {facts.leave ? (
+          <span className={`daycard-val daycard-leave is-${facts.leave.stage}`}>{facts.leave.text}</span>
+        ) : facts.nextEvent ? (
           <span className="daycard-val">
             <strong>{facts.nextEvent.title}</strong> <span className="daycard-soft">· {facts.nextEvent.when}</span>
           </span>

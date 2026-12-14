@@ -31,7 +31,7 @@ function EventForm({ initial, onDone }: { initial: CalEvent; onDone: () => void 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !date || badEnd) return;
-    const event: CalEvent = { id: initial.id, title: title.trim(), date };
+    const event: CalEvent = { id: initial.id, title: title.trim(), date, ...(initial.travel ? { travel: initial.travel } : {}) };
     if (!allDay) {
       event.start = start;
       if (end) event.end = end;

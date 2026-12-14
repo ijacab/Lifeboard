@@ -4,6 +4,7 @@ import type { RoomId } from "../data/types";
 import { builtRooms } from "../data/catalogue";
 import { load, save } from "../data/reducer";
 import { dayKey } from "../data/dates";
+import { DEFAULT_TRAVEL, TRAVEL_CHOICES } from "../data/leave";
 import { DisplaySettings } from "./DisplaySettings";
 import { AvatarSettings } from "./AvatarSettings";
 import { SyncSettings } from "./SyncSettings";
@@ -101,6 +102,17 @@ export function HearthSheet({ lit, onLamp }: { lit: Record<RoomId, boolean>; onL
           ]}
           onChange={(clock) => dispatch({ type: "settings/set", patch: { clock } })}
         />
+        <label className="travel-time">
+          <span>Time to get there</span>
+          <select value={settings.travel ?? DEFAULT_TRAVEL} onChange={(e) => dispatch({ type: "settings/set", patch: { travel: Number(e.target.value) } })}>
+            {TRAVEL_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                {m} min
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted small">For the “leave by” note on plans with a time. A plan can say its own, like “Dentist (20 min)”.</p>
       </section>
 
       <AvatarSettings />

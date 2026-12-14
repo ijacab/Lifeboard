@@ -9,7 +9,7 @@ import { aisleFor, splitItems } from "./aisles";
  */
 export type Command =
   | { kind: "task"; title: string; due?: string; repeat?: Repeat }
-  | { kind: "event"; title: string; date: string; start?: string; end?: string }
+  | { kind: "event"; title: string; date: string; start?: string; end?: string; travel?: number }
   | { kind: "shop"; items: { name: string; qty?: string }[] }
   | { kind: "tick"; what: string }
   | { kind: "ask"; about: "today" | "tomorrow" | "weather" | "uv" | "word" | "points" | "shopping" }
@@ -252,6 +252,9 @@ export function parseCommand(said: string, now: Date): Command {
   take(s, / (?:to|on|in|onto) (?:my |the )?(?:to ?do(?: list)?|list|tasks|calendar|diary|schedule)\b/);
   const repeat = takeRepeat(s);
   const hint = text;
+  // "dentist at 3, 20 minutes away": how long it takes to get there
+  const away = take(s, /,? ?\b(?:it'?s |about |around )?(\d{1,3}) ?(?:min(?:ute)?s?) (?:away|to get there|travel|drive|walk)\b,?/);
+  const travel = away && Number(away[1]) > 0 ? Number(away[1]) : undefined;
   const date = takeDate(s, now);
   const time = takeTimes(s, hint);
   // a time on a day that's already passed today: it's tomorrow's
@@ -275,7 +278,7 @@ export function parseCommand(said: string, now: Date): Command {
   const Title = cased.charAt(0).toUpperCase() + cased.slice(1);
 
   const eventish = !forceTask && !repeat && (forceEvent || time.start || /\b(?:appointment|meeting|dinner|lunch|drinks|party|class|session|flight|booking|reservation|catch up|birthday)\b/.test(title));
-  if (eventish && (day || forceEvent)) return { kind: "event", title: Title, date: day ?? dayKey(now), ...(time.start ? { start: time.start } : {}), ...(time.end ? { end: time.end } : {}) };
+  if (eventish && (day || forceEvent)) return { kind: "event", title: Title, date: day ?? dayKey(now), ...(time.start ? { start: time.start } : {}), ...(time.end ? { end: time.end } : {}), ...(travel ? { travel } : {}) };
   return { kind: "task", title: Title, ...(date ? { due: date } : day && forceTask ? { due: day } : {}), ...(repeat ? { repeat } : {}) };
 }
 

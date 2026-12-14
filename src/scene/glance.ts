@@ -2,7 +2,8 @@ import type { Ambience } from "../data/environment";
 import type { AppState, Task } from "../data/types";
 import { dayKey, relativeDay } from "../data/dates";
 import { upcomingEvents, whenLabel } from "../data/calendarSource";
-import { toUnit } from "../data/weather";
+import { toUnit, type Weather } from "../data/weather";
+import { leaveFor, nextTimedToday, plainTitle } from "../data/leave";
 import { describeRepeat } from "../data/repeat";
 import { wordOfDay } from "../data/korean";
 import { clearStreak, openNow } from "../data/tasks";
@@ -40,9 +41,15 @@ export function rankTasks(tasks: Task[], now: Date): GlanceTask[] {
     });
 }
 
+/** The "leave by" nudge for the next timed plan today. */
+function leaveOf(state: AppState, weather: Weather | undefined, now: Date) {
+  const e = nextTimedToday(state.events, now);
+  return e ? leaveFor(e, weather, now, state.settings) : undefined;
+}
+
 /** Facts for the scene's props: the wall calendar, chalkboard, corkboard, thermometer and clock. */
 /** `korean`: whether to give today's word (it's the admin's alone). */
-export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean = true): Glance {
+export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean = true, weather?: Weather): Glance {
   const now = amb.now;
   const today = dayKey(now);
   const { clock, unit } = state.settings;
@@ -66,7 +73,8 @@ export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean
       day: String(now.getDate()),
       weekday: now.toLocaleDateString(undefined, { weekday: "long" }),
     },
-    nextEvent: next ? { when, title: next.title } : undefined,
+    nextEvent: next ? { when, title: plainTitle(next.title) } : undefined,
+    leave: leaveOf(state, weather, now),
     later: after
       .filter((e) => e.date < weekOut)
       .slice(0, 2)
