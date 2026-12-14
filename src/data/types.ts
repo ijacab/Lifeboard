@@ -92,6 +92,8 @@ export interface CalEvent {
   /** HH:MM, empty means all day */
   start?: string;
   end?: string;
+  /** Minutes to get there, when it differs from the household's usual ("dentist, 20 minutes away"). */
+  travel?: number;
 }
 
 export interface Place {
@@ -115,6 +117,8 @@ export interface Settings {
   /** Voice commands, recognised on this device. */
   voice: boolean;
   /** The Korean word's meaning: shown, or hidden until tapped. */
+  /** Usual minutes to get to a plan, for the "leave by" line; unset, 30. */
+  travel?: number;
   koreanMeaning: "show" | "tap";
   /** A speaker button beside the word on the hallway card. */
   koreanCardAudio: boolean;

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Ambience } from "../data/environment";
 import type { LightEnv } from "./lighting";
+import type { LeaveNudge } from "../data/leave";
 import type { Owned } from "../data/catalogue";
 
 /** Facts the scene shows at a glance. */
@@ -21,6 +22,8 @@ export interface Glance {
   tasks: GlanceTask[];
   todayLabel: { month: string; day: string; weekday: string };
   nextEvent?: { when: string; title: string };
+  /** The "leave by" line for the next timed plan today, when it's close enough to matter. */
+  leave?: LeaveNudge;
   /** The two plans after that, within the coming week (the hallway's wide card lists them). */
   later?: { when: string; title: string }[];
   temp?: string;

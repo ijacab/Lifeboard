@@ -5003,4 +5003,51 @@ kbd {
 .quick-add .sync-dot {
   display: inline-block;
   margin-right: 0.35rem;
+
+/* "Leave by" nudges */
+.glance-leave {
+  margin: 3px 0 4px !important;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--card-ink, inherit);
+}
+
+.glance-leave.is-soon,
+.glance-leave.is-go,
+.daycard-leave.is-soon,
+.daycard-leave.is-go {
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: #ffe2a8;
+  color: #4a3200;
+  font-weight: 700;
+}
+
+.glance-leave.is-soon,
+.glance-leave.is-go {
+  display: inline-block;
+}
+
+.daycard-leave {
+  font-weight: 650;
+}
+
+.travel-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.travel-time select {
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+
+.daycard-leave {
+  white-space: normal;
+  line-height: 1.3;
 }

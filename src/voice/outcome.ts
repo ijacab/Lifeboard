@@ -66,7 +66,7 @@ export function outcome(cmd: Command, ctx: Context): Outcome {
       };
     }
     case "event": {
-      const event: CalEvent = { id: ctx.newId(), title: cmd.title, date: cmd.date, ...(cmd.start ? { start: cmd.start } : {}), ...(cmd.end ? { end: cmd.end } : {}) };
+      const event: CalEvent = { id: ctx.newId(), title: cmd.title, date: cmd.date, ...(cmd.start ? { start: cmd.start } : {}), ...(cmd.end ? { end: cmd.end } : {}), ...(cmd.travel ? { travel: cmd.travel } : {}) };
       const time = cmd.start ? ` at ${formatTime(cmd.start, clock)}` : "";
       return {
         actions: [{ type: "event/add", event }],
