@@ -128,6 +128,8 @@ export interface Settings {
   pixel?: boolean;
   /** Screen pixels per art pixel, 1 (most detail) to 4 (chunkiest); unset, 2. */
   pixelSize?: number;
+  /** Korean tags (Hangul, with the English under it) on the things in the flat. This screen's own; unset: off. */
+  flatLabels?: boolean;
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

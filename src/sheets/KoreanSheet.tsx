@@ -3,6 +3,8 @@ import { useAppState, useDispatch } from "../data/store";
 import { recentWords, reviewDeck, wordOfDay, type KoreanWord } from "../data/korean";
 import { relativeDay } from "../data/dates";
 import { Say, sayKorean, useKoreanVoice } from "./Say";
+import { FLAT_WORDS, ownedWordIds } from "../data/flatWords";
+import { answerRound, buildRound, currentQuestion, roundDone, roundScore, startRound, type QuizDirection, type RoundState } from "../data/flatQuiz";
 
 const POS_LABEL: Record<KoreanWord["pos"], string> = { noun: "noun", verb: "verb", adjective: "adjective", adverb: "adverb", expression: "expression" };
 
@@ -75,9 +77,136 @@ function Review({ deck, voice, onDone }: { deck: KoreanWord[]; voice: SpeechSynt
   );
 }
 
+type Feedback = { id: string; options: string[]; answer: string; choice: string; correct: boolean; prompt: string };
+
+/**
+ * A quick quiz over the things in the flat: the Hangul, pick the English (or the other way
+ * round). A word you get wrong comes back a few questions later; the score counts the ones you
+ * got right first time.
+ */
+function FlatQuiz({ ids, voice }: { ids: string[]; voice: SpeechSynthesisVoice | null }) {
+  const [dir, setDir] = useState<QuizDirection>("ko-en");
+  const [round, setRound] = useState<RoundState | null>(null);
+  const [fb, setFb] = useState<Feedback | null>(null);
+  const start = () => {
+    setFb(null);
+    setRound(startRound(buildRound(ids, Date.now() % 100000, { mode: dir })));
+  };
+
+  if (!round) {
+    return (
+      <>
+        <p className="muted small">
+          {ids.length} {ids.length === 1 ? "thing" : "things"} in your flat have a word. Buy more and there are more to learn.
+        </p>
+        <fieldset className="segmented">
+          <legend className="sr-only">Which way round</legend>
+          {(
+            [
+              ["ko-en", "Hangul → English"],
+              ["en-ko", "English → Hangul"],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v}>
+              <input type="radio" name="flat-quiz-dir" checked={dir === v} onChange={() => setDir(v)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <button type="button" className="btn" onClick={start}>
+          Start a round
+        </button>
+      </>
+    );
+  }
+
+  if (roundDone(round) && !fb) {
+    const { right, total } = roundScore(round);
+    return (
+      <div className="ko-review">
+        <p className="ko-review-done">
+          {right} of {total} right first time.
+        </p>
+        <p className="muted small">{right === total ? "Every one. Take a look round the flat." : "The ones you missed came back, and you got them in the end."}</p>
+        <div className="form-row">
+          <button type="button" className="btn" onClick={start}>
+            Another round
+          </button>
+          <button type="button" className="btn ghost" onClick={() => setRound(null)}>
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const q = currentQuestion(round);
+  const shown = fb ?? (q && { id: q.id, options: q.options, answer: q.answer, choice: "", correct: false, prompt: q.prompt });
+  if (!shown) return null;
+  const word = FLAT_WORDS[shown.id];
+  const done = round.questions.length - round.queue.length;
+  const pick = (choice: string) => {
+    if (fb || !q) return;
+    const r = answerRound(round, choice);
+    setRound(r.state);
+    setFb({ id: q.id, options: q.options, answer: q.answer, choice, correct: r.correct, prompt: q.prompt });
+  };
+  return (
+    <div className="ko-review" aria-live="polite">
+      <div className="flat-quiz-progress">
+        <p className="muted small">
+          {done} of {round.questions.length} done{round.missed.length > 0 && ` · ${round.missed.length} to come back`}
+        </p>
+        <button type="button" className="btn small ghost" onClick={() => setRound(null)}>
+          Stop
+        </button>
+      </div>
+      <div className="flat-quiz-q">
+        <p className="flat-quiz-prompt" lang={dir === "ko-en" ? "ko" : undefined}>
+          {shown.prompt}
+        </p>
+        {fb && (
+          <p className="muted small">
+            {word.ko} · {word.roman} · {word.en}
+          </p>
+        )}
+        {/* the Hangul is only given away by sound once it has been answered, when it's the answer */}
+        {voice && (dir === "ko-en" || fb) && (
+          <button type="button" className="btn small ghost" onClick={() => sayKorean(word.ko, voice)}>
+            Read it aloud
+          </button>
+        )}
+      </div>
+      <div className="flat-quiz-options">
+        {shown.options.map((o) => (
+          <button
+            key={o}
+            type="button"
+            lang={dir === "en-ko" ? "ko" : undefined}
+            className={`btn${fb && o === fb.answer ? " is-right" : ""}${fb && o === fb.choice && !fb.correct ? " is-wrong" : ""}`}
+            disabled={!!fb}
+            onClick={() => pick(o)}
+          >
+            {o}
+          </button>
+        ))}
+      </div>
+      {fb && (
+        <div className="form-row">
+          <p className="muted small">{fb.correct ? "Right." : "Not quite. It will come back."}</p>
+          <button type="button" className="btn" autoFocus onClick={() => setFb(null)}>
+            {roundDone(round) ? "See the score" : "Next"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Bedroom → Korean: today's word, a quick review of past ones, and the last two weeks. */
 export function KoreanSheet({ now }: { now: Date }) {
-  const { korean, settings } = useAppState();
+  const { korean, settings, game } = useAppState();
+  const flatIds = ownedWordIds(game.owned);
   const dispatch = useDispatch();
   const voice = useKoreanVoice();
   const [reviewing, setReviewing] = useState<KoreanWord[] | null>(null);
@@ -152,6 +281,11 @@ export function KoreanSheet({ now }: { now: Date }) {
         )}
       </section>
 
+      <section className="group" aria-label="Words in your flat">
+        <h3>Words in your flat</h3>
+        <FlatQuiz ids={flatIds} voice={voice} />
+      </section>
+
       <section className="group">
         <h3>The last two weeks</h3>
         <ul className="ko-recent">
@@ -207,6 +341,15 @@ export function KoreanSheet({ now }: { now: Date }) {
             </li>
           ))}
         </ul>
+        <ul className="switches">
+          <li>
+            <span>Label the flat in Korean</span>
+            <button type="button" role="switch" aria-checked={settings.flatLabels === true} className="switch" onClick={() => set({ flatLabels: settings.flatLabels !== true })}>
+              <span className="sr-only">Label the flat in Korean</span>
+            </button>
+          </li>
+        </ul>
+        <p className="muted small">Small tags with the word and its English over the things in the flat, on this screen only. Tap one to hear it.</p>
         {!voice && <p className="muted small">This device has no Korean voice, so words can’t be read aloud here. Phones and tablets usually have one; on a Raspberry Pi, use your phone for the sound.</p>}
       </section>
     </>

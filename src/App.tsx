@@ -407,6 +407,7 @@ export function App() {
         visitor={visiting ? null : guest}
         pixel={PIXEL_PREVIEW ?? state.settings.pixel !== false}
         pixelSize={PIXEL_SIZE_PREVIEW ?? state.settings.pixelSize}
+        labels={admin && !visiting && state.settings.flatLabels === true}
       />
       </Crash>
       <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />

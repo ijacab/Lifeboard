@@ -277,7 +277,7 @@ class AppStore {
 
   private publish() {
     const d = this.device;
-    const settings: Settings = { ...this.shared.settings, kiosk: d.kiosk, dimFrom: d.dimFrom, dimTo: d.dimTo, pixel: d.pixel, pixelSize: d.pixelSize };
+    const settings: Settings = { ...this.shared.settings, kiosk: d.kiosk, dimFrom: d.dimFrom, dimTo: d.dimTo, pixel: d.pixel, pixelSize: d.pixelSize, flatLabels: d.flatLabels };
     this.snap = { state: { ...this.shared, settings }, status: this.status, signedOut: this.signedOut, admin: !!d.cloud?.admin };
     for (const l of this.listeners) l();
   }

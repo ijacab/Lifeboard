@@ -1,4 +1,5 @@
-import { useAppState, useDispatch } from "../data/store";
+import { useAdmin, useAppState, useDispatch } from "../data/store";
+import { flatWord } from "../data/flatWords";
 import { CATALOGUE, builtRooms, levelOf, offer, type Offer, type Upgrade } from "../data/catalogue";
 import { POINTS_HELP } from "../data/game";
 import type { LedgerEntry, RoomId } from "../data/types";
@@ -72,6 +73,8 @@ export function HomeSheet({
   const state = useAppState();
   const dispatch = useDispatch();
   const toast = useToast();
+  // the Korean word is the admin's alone, like the word of the day
+  const admin = useAdmin();
   const { points, lifetime, owned, ledger } = state.game;
   const { level, next } = levelOf(lifetime);
   const progress = next ? (lifetime - level.at) / (next.at - level.at) : 1;
@@ -83,7 +86,9 @@ export function HomeSheet({
   const purchase = (u: Upgrade, name: string) => {
     const at = Date.now();
     dispatch({ type: "game/buy", id: u.id, now: at });
-    toast({ text: `${name} is in the flat`, undo: () => dispatch({ type: "game/unbuy", ref: `buy:${u.id}:${at}` }) });
+    // the first step of a thing brings its word; a second step (a throw for the bed) doesn't
+    const word = admin && !(owned[u.id] > 0) ? flatWord(u.id) : undefined;
+    toast({ text: `${name} is in the flat${word ? `. New word: ${word.ko} (${word.roman})` : ""}`, undo: () => dispatch({ type: "game/unbuy", ref: `buy:${u.id}:${at}` }) });
   };
 
   return (
@@ -127,11 +132,17 @@ export function HomeSheet({
             const o = offer(u, owned, points, lifetime);
             const have = owned[u.id] ?? 0;
             const note = holdUp(o);
+            const word = admin ? flatWord(u.id) : undefined;
             return (
               <li key={u.id} className={`home-item is-${o.state}`}>
                 <span className="home-item-name">
                   {o.name}
                   {have > 0 && o.state !== "owned" && <span className="muted small"> · adds to the {u.tiers[have - 1].name.toLowerCase()}</span>}
+                  {word && (
+                    <span className="home-item-ko" lang="ko">
+                      {word.ko} <span className="muted">· {word.roman}</span>
+                    </span>
+                  )}
                 </span>
                 {o.state === "owned" ? (
                   <span className="home-owned">In the flat</span>

@@ -21,6 +21,7 @@ import { Avatar } from "./Avatar";
 import { asleep, avatarSpot, visitorSpot } from "./avatarSpot";
 import type { Look } from "../data/look";
 import { usePixelArt } from "./usePixelArt";
+import { FlatLabels } from "./FlatLabels";
 
 export const ROOM_LABEL: Record<RoomId, string> = {
   study: "Study",
@@ -67,6 +68,8 @@ interface Props {
   pixel?: boolean;
   /** Screen pixels per art pixel (1 is the most detailed, 4 the chunkiest); left out, the default. */
   pixelSize?: number;
+  /** Korean word tags over the things in the flat. */
+  labels?: boolean;
 }
 
 function useSize(el: React.RefObject<HTMLElement | null>): Size | null {
@@ -118,7 +121,7 @@ export function lightEnvs(amb: Ambience, lit: Record<RoomId, boolean>, lowPower 
   };
 }
 
-export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false, pixelSize }: Props) {
+export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, describe, onOpen, onClose, onLamp, onPet, reserve, neighbours = [], autoLit, onVisit, label = "Your apartment", sheets = true, frameUnbuilt = false, closed, you, visitor, pixel = false, pixelSize, labels = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
@@ -462,6 +465,9 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
             <title>Pet the cat</title>
           </circle>
         </g>
+        {labels && target && size && !visitor && (
+          <FlatLabels owned={glance.home} focus={open} cat={spot.at} view={target} size={size} area={open && built[open] ? visibleArea(size, sheets) : visibleArea(size, false, reserve)} />
+        )}
       </svg>
     </div>
   );
