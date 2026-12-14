@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LEVELS, levelOf, type Owned } from "./catalogue";
 import type { AppState, Neighbourhood } from "./types";
 import { DEFAULT_LOOK, type Look } from "./look";
+import type { Gesture, GestureKind } from "./gestures";
 
 /** Where the service is: set at build time, or for testing with `?hood=<url>` once (it's remembered). */
 const BUILT = (import.meta.env.VITE_NEIGHBOURHOOD_URL as string | undefined) ?? "";
@@ -165,6 +166,9 @@ export const hoodApi = {
   join: (me: Mine, code: string) => call<Hood>("POST", `/hoods/${encodeURIComponent(code)}/join`, { flat: me.flatId }, me.secret),
   leave: (me: Mine, code: string) => call<{ left: true }>("POST", `/hoods/${encodeURIComponent(code)}/leave`, { flat: me.flatId }, me.secret),
   get: (code: string) => call<Hood>("GET", `/hoods/${encodeURIComponent(code)}`),
+  /** Only the sender's flat id and the kind go; there are no words in a gesture. */
+  gesture: (me: Mine, to: string, kind: GestureKind) => call<{ id: string }>("POST", `/flats/${encodeURIComponent(to)}/gestures`, { flat: me.flatId, kind }, me.secret),
+  gestures: (me: Mine, since: number) => call<{ gestures: Gesture[] }>("GET", `/flats/${encodeURIComponent(me.flatId)}/gestures?since=${Math.max(0, Math.floor(since))}`, undefined, me.secret),
 };
 
 /** Every flat across the neighbourhoods, each once, without this one, most recently changed first. */
@@ -190,7 +194,7 @@ function cached(): Hood[] {
  * The neighbourhoods this flat is in, with their flats: from the last visit at once, then fresh
  * from the service on load, when the page comes back into view, and every ten minutes.
  */
-export function useNeighbours(state: AppState): { hoods: Hood[]; flats: NeighbourFlat[]; refresh: () => void } {
+export function useNeighbours(state: AppState): { hoods: Hood[]; flats: NeighbourFlat[]; refresh: () => void; tick: number } {
   const codes = state.neighbourhood.hoods.map((h) => h.code);
   const key = codes.join(",");
   const [hoods, setHoods] = useState<Hood[]>(() => cached().filter((h) => codes.includes(h.code)));
@@ -238,7 +242,7 @@ export function useNeighbours(state: AppState): { hoods: Hood[]; flats: Neighbou
   }, [refresh]);
 
   const flats = useMemo(() => neighbourFlats(hoods, state.neighbourhood.flatId), [hoods, state.neighbourhood.flatId]);
-  return { hoods, flats, refresh };
+  return { hoods, flats, refresh, tick };
 }
 
 const SHARED_KEY = "lifeboard:hood-shared";

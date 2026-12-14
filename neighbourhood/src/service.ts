@@ -7,6 +7,9 @@
  * tasks, plans, shopping, places or anything else from the app. A neighbourhood is a name and an
  * invite code; whoever has the code can see its flats. A flat can be in several.
  *
+ * A neighbour can leave a small gesture (a wave, a sticker, a gift plant): one of a fixed list,
+ * so there are no words to moderate, kept two weeks and given only to the flat it was for.
+ *
  * A flat is created by the first PUT, which sets its secret; from then on every change to it, or
  * to what it's a member of, needs that secret. Leaving the last neighbourhood deletes the flat.
  *
@@ -16,6 +19,7 @@
  */
 import { CATALOGUE, LEVELS } from "../../src/data/catalogue";
 import { cleanLook, type Look } from "../../src/data/look";
+import { isGestureKind, type GestureKind } from "../../src/data/gestures";
 import { checkSlot, cleanTerm, searchSpecials, type Special } from "./specials";
 import { adminRequest, handleCloud, type CloudStore, type Homes } from "./cloud";
 import type { Vapid } from "./push";
@@ -38,6 +42,15 @@ export interface HoodRow {
   created: number;
 }
 
+/** One small gesture from a flat to a neighbour: only its kind, never any words. */
+export interface GestureRow {
+  id: string;
+  from: string;
+  to: string;
+  kind: GestureKind;
+  at: number;
+}
+
 /** Where it's kept: D1 on Cloudflare, a Map in the tests. */
 export interface Store extends CloudStore {
   getFlat(id: string): Promise<FlatRow | null>;
@@ -51,6 +64,14 @@ export interface Store extends CloudStore {
   hoodsOf(flat: string): Promise<string[]>;
   join(code: string, flat: string): Promise<void>;
   leave(code: string, flat: string): Promise<void>;
+  /** A gesture, kept until it's old (see LIMITS.gestures). */
+  addGesture(g: GestureRow): Promise<void>;
+  /** Gestures a flat sent since `since`, newest first. */
+  gesturesFrom(from: string, since: number): Promise<GestureRow[]>;
+  /** Gestures sent to a flat since `since`, newest first, at most `limit`. */
+  gesturesTo(to: string, since: number, limit: number): Promise<GestureRow[]>;
+  /** Drops gestures older than `before`. */
+  purgeGestures(before: number): Promise<void>;
   /** Counts one more under `key` in the current window; false once past `limit`. */
   hit(key: string, windowMs: number, limit: number, now: number): Promise<boolean>;
   /** A kept specials search, and the check it was made in. */
@@ -86,6 +107,17 @@ export const LIMITS = {
   /** Fresh Coles searches (which cost credits) a day: from one address, and in all. */
   searchesPerAddress: 20,
   searchesPerDay: 60,
+  gestures: {
+    /** From one flat in a day, to anyone. */
+    perDay: 30,
+    /** From one flat to one neighbour in a day; and of those, gifts. */
+    perPair: 3,
+    giftsPerPair: 1,
+    /** Kept this long, then dropped. */
+    keepMs: 14 * 86_400_000,
+    /** Most given to a flat at once. */
+    shown: 50,
+  },
 };
 
 const CODE_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -257,6 +289,47 @@ export async function handle(req: Request, store: Store, now = Date.now(), deps:
   if (path.startsWith("/cloud/")) return handleCloud(req, path, store, deps, ip, now);
 
   let m: RegExpMatchArray | null;
+
+  // small gestures between neighbours
+  if ((m = path.match(/^\/flats\/([^/]+)\/gestures$/))) {
+    await store.purgeGestures(now - LIMITS.gestures.keepMs);
+    if (req.method === "POST") {
+      const body = await readBody(req);
+      if (!body) return fail(400, "That doesn't look right.");
+      const sender = await owner(body.flat);
+      if (sender instanceof Response) return sender;
+      // only the kind is read: anything else sent with it is ignored
+      if (!isGestureKind(body.kind)) return fail(400, "That isn't a gesture.");
+      const toId = decodeURIComponent(m[1]);
+      if (!ID_RE.test(toId)) return fail(400, "That isn't a flat.");
+      if (toId === sender.id) return fail(400, "Gestures are for neighbours.");
+      const there = await store.getFlat(toId);
+      const mine = await store.hoodsOf(sender.id);
+      const common = there ? (await store.hoodsOf(toId)).filter((c) => mine.includes(c)) : [];
+      if (!there || common.length === 0) return fail(403, "You can only do that for a neighbour.");
+      const L = LIMITS.gestures;
+      const recent = await store.gesturesFrom(sender.id, now - 86_400_000);
+      if (recent.length >= L.perDay) return fail(429, "That's plenty of gestures for today. Try again tomorrow.");
+      const pair = recent.filter((g) => g.to === toId);
+      if (pair.length >= L.perPair) return fail(429, "You've been very friendly to them today. Try again tomorrow.");
+      if (body.kind === "gift:plant" && pair.filter((g) => g.kind === "gift:plant").length >= L.giftsPerPair) return fail(429, "One gift a day for each neighbour.");
+      const row: GestureRow = { id: crypto.randomUUID(), from: sender.id, to: toId, kind: body.kind, at: now };
+      await store.addGesture(row);
+      return json(200, { id: row.id, kind: row.kind, at: row.at });
+    }
+    if (req.method === "GET") {
+      const me = await owner(m[1]);
+      if (me instanceof Response) return me;
+      const floor = now - LIMITS.gestures.keepMs;
+      const asked = Number(url.searchParams.get("since"));
+      const since = Math.max(floor, Number.isFinite(asked) ? asked : 0);
+      const got = await store.gesturesTo(me.id, since, LIMITS.gestures.shown);
+      const names = new Map<string, string>();
+      for (const g of got) if (!names.has(g.from)) names.set(g.from, (await store.getFlat(g.from))?.name ?? "");
+      return json(200, { gestures: got.map((g) => ({ id: g.id, from: g.from, name: names.get(g.from) ?? "", kind: g.kind, at: g.at })) });
+    }
+    return fail(405, "Not like that.");
+  }
 
   // a flat's public face: create it, or change it
   if ((m = path.match(/^\/flats\/([^/]+)$/))) {

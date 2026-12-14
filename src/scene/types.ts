@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Ambience } from "../data/environment";
 import type { LightEnv } from "./lighting";
 import type { Owned } from "../data/catalogue";
+import type { Sticker } from "../data/gestures";
 
 /** Facts the scene shows at a glance. */
 /** One open task as the glance panel and the pinboard show it. */
@@ -42,6 +43,10 @@ export interface Glance {
   /** When the list was cleared, as the card says it ("since 14:20"). */
   clearSince?: string;
   points: number;
+  /** Plants neighbours have given, for this flat only (never a neighbour's view of it). */
+  gifts?: { id: string; from: string }[];
+  /** Stickers on the door from the last few days, newest first (also this flat only). */
+  stickers?: Sticker[];
 }
 
 export interface RoomProps {

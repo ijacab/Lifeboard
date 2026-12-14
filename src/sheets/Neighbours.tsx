@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useAppState, useDispatch } from "../data/store";
 import { codeFrom, flatName, hoodApi, inviteLink, levelName, HoodError, newIdentity, publicFlat, serviceUrl, sharedAgain, type Hood, type NeighbourFlat } from "../data/neighbourhood";
 import { useToast } from "../Toast";
+import { GestureBar } from "./GestureBar";
 
 /** XXXX-XXXX, however it was typed (or a pasted invite link's code). */
 const showCode = codeFrom;
@@ -47,6 +48,8 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // whose gestures are open, from a friend's row
+  const [greeting, setGreeting] = useState<string | null>(null);
   const online = !!serviceUrl();
   const enterHood = useEnterHood();
 
@@ -143,11 +146,15 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
                           <li key={f.id}>
                             <span className="hood-flat-name">{flatName(f)}</span>
                             <span className="muted small">{levelName(f.level)}</span>
+                            <button type="button" className="btn small ghost push" aria-expanded={greeting === f.id} onClick={() => setGreeting((was) => (was === f.id ? null : f.id))}>
+                              Say hi
+                            </button>
                             {onVisit && (
-                              <button type="button" className="btn small ghost push" onClick={() => onVisit(f)}>
+                              <button type="button" className="btn small ghost" onClick={() => onVisit(f)}>
                                 Visit
                               </button>
                             )}
+                            {greeting === f.id && <GestureBar flat={f} inline />}
                           </li>
                         ))}
                       </ul>
@@ -205,7 +212,7 @@ export function Neighbours({ hoods, onVisit, onChanged }: { hoods: Hood[]; onVis
           always tidy, with their own time of day and weather outside.
         </p>
         <p className="small muted">
-          Nothing is sent until you start or join a neighbourhood, and leaving the last one deletes your flat from the service. Like any website, the service sees the address you
+          A wave, a sticker or a plant you send is only which one it was, and who it's for: there are no messages. Nothing is sent until you start or join a neighbourhood, and leaving the last one deletes your flat from the service. Like any website, the service sees the address you
           connect from.
         </p>
       </details>

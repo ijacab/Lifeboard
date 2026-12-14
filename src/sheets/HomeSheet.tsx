@@ -33,6 +33,7 @@ function why(e: LedgerEntry): string {
   if (e.why === "buy") return e.note ?? "Bought something";
   if (e.why === "clear") return "Everything done";
   if (e.why === "gift") return e.note ?? "Welcome gift";
+  if (e.why === "give") return e.note ?? "A plant for a neighbour";
   return e.task ?? "A task";
 }
 

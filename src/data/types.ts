@@ -36,7 +36,7 @@ export interface LedgerEntry {
   day: string;
   /** Negative for a purchase. */
   pts: number;
-  why: "task" | "clear" | "buy" | "gift";
+  why: "task" | "clear" | "buy" | "gift" | "give";
   /** Lines with the same ref came from one tick or one purchase, and go back together. */
   ref: string;
   task?: string;
@@ -154,6 +154,16 @@ export interface AppState {
   neighbourhood: Neighbourhood;
   /** Things to look out for in Coles's specials. */
   watch: WatchItem[];
+  /** What neighbours have given this flat (only plants so far), oldest first and capped. */
+  gifts: Gift[];
+}
+
+/** A gift from a neighbour: the gesture's id (so it's added once), their name when it came, what it is, and when. */
+export interface Gift {
+  id: string;
+  from: string;
+  kind: "plant";
+  at: number;
 }
 
 /** Something to look out for on special, as it was typed: "rokeby protein smoothies". */

@@ -1,5 +1,5 @@
 import { cleanLook, type Look } from "../../src/data/look";
-import type { FlatRow, HoodRow, Store } from "./service";
+import type { FlatRow, GestureRow, HoodRow, Store } from "./service";
 import type { Special } from "./specials";
 import type { AccountRow, SessionRow } from "./cloud";
 
@@ -46,6 +46,15 @@ interface SessionSql {
 }
 const session = (r: SessionSql): SessionRow => ({ id: r.id, tokenHash: r.token_hash, account: r.account, name: r.name, created: r.created_at, seen: r.seen_at });
 
+interface GestureSql {
+  id: string;
+  from_flat: string;
+  to_flat: string;
+  kind: string;
+  at: number;
+}
+const gesture = (r: GestureSql): GestureRow => ({ id: r.id, from: r.from_flat, to: r.to_flat, kind: r.kind as GestureRow["kind"], at: r.at });
+
 function lookOf(json: string | undefined): Look | null {
   try {
     return json ? cleanLook(JSON.parse(json)) : null;
@@ -74,7 +83,11 @@ export class D1Store implements Store {
       .run();
   }
   async deleteFlat(id: string) {
-    await this.db.batch([this.db.prepare("DELETE FROM members WHERE flat_id = ?").bind(id), this.db.prepare("DELETE FROM flats WHERE id = ?").bind(id)]);
+    await this.db.batch([
+      this.db.prepare("DELETE FROM members WHERE flat_id = ?").bind(id),
+      this.db.prepare("DELETE FROM gestures WHERE from_flat = ? OR to_flat = ?").bind(id, id),
+      this.db.prepare("DELETE FROM flats WHERE id = ?").bind(id),
+    ]);
   }
   async getHood(code: string) {
     const r = await this.db.prepare("SELECT code, name, created_at FROM hoods WHERE code = ?").bind(code).first<{ code: string; name: string; created_at: number }>();
@@ -102,6 +115,20 @@ export class D1Store implements Store {
   }
   async leave(code: string, flatId: string) {
     await this.db.prepare("DELETE FROM members WHERE code = ? AND flat_id = ?").bind(code, flatId).run();
+  }
+  async addGesture(g: GestureRow) {
+    await this.db.prepare("INSERT INTO gestures (id, from_flat, to_flat, kind, at) VALUES (?, ?, ?, ?, ?)").bind(g.id, g.from, g.to, g.kind, g.at).run();
+  }
+  async gesturesFrom(from: string, since: number) {
+    const { results } = await this.db.prepare("SELECT * FROM gestures WHERE from_flat = ? AND at >= ? ORDER BY at DESC").bind(from, since).all<GestureSql>();
+    return results.map(gesture);
+  }
+  async gesturesTo(to: string, since: number, limit: number) {
+    const { results } = await this.db.prepare("SELECT * FROM gestures WHERE to_flat = ? AND at >= ? ORDER BY at DESC LIMIT ?").bind(to, since, limit).all<GestureSql>();
+    return results.map(gesture);
+  }
+  async purgeGestures(before: number) {
+    await this.db.prepare("DELETE FROM gestures WHERE at < ?").bind(before).run();
   }
   async hit(key: string, windowMs: number, limit: number, now: number) {
     const start = now - (now % windowMs);

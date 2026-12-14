@@ -1,4 +1,4 @@
-import type { FlatRow, HoodRow, Store } from "./service";
+import type { FlatRow, GestureRow, HoodRow, Store } from "./service";
 import type { Special } from "./specials";
 import type { AccountRow, SessionRow } from "./cloud";
 
@@ -13,6 +13,8 @@ export class MemoryStore implements Store {
   sessions = new Map<string, SessionRow>();
   invites = new Map<string, { home: string; until: number }>();
 
+  gestures: GestureRow[] = [];
+
   private key = (code: string, flat: string) => `${code}|${flat}`;
 
   async getFlat(id: string) {
@@ -23,6 +25,7 @@ export class MemoryStore implements Store {
   }
   async deleteFlat(id: string) {
     this.flats.delete(id);
+    this.gestures = this.gestures.filter((g) => g.from !== id && g.to !== id);
     for (const k of [...this.links]) if (k.endsWith(`|${id}`)) this.links.delete(k);
   }
   async getHood(code: string) {
@@ -46,6 +49,18 @@ export class MemoryStore implements Store {
   }
   async leave(code: string, flat: string) {
     this.links.delete(this.key(code, flat));
+  }
+  async addGesture(g: GestureRow) {
+    this.gestures.push({ ...g });
+  }
+  async gesturesFrom(from: string, since: number) {
+    return this.gestures.filter((g) => g.from === from && g.at >= since).sort((a, b) => b.at - a.at);
+  }
+  async gesturesTo(to: string, since: number, limit: number) {
+    return this.gestures.filter((g) => g.to === to && g.at >= since).sort((a, b) => b.at - a.at).slice(0, limit);
+  }
+  async purgeGestures(before: number) {
+    this.gestures = this.gestures.filter((g) => g.at >= before);
   }
   async hit(key: string, windowMs: number, limit: number, now: number) {
     const c = this.counts.get(key);

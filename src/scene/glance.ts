@@ -8,6 +8,7 @@ import { wordOfDay } from "../data/korean";
 import { clearStreak, openNow } from "../data/tasks";
 import { formatTime, hhmmOf } from "../data/dates";
 import type { Owned } from "../data/catalogue";
+import type { Sticker } from "../data/gestures";
 import type { Glance, GlanceTask } from "./types";
 
 /** Clutter from how much is waiting: a couple of things is a mug left out; ten is boxes everywhere. */
@@ -42,7 +43,7 @@ export function rankTasks(tasks: Task[], now: Date): GlanceTask[] {
 
 /** Facts for the scene's props: the wall calendar, chalkboard, corkboard, thermometer and clock. */
 /** `korean`: whether to give today's word (it's the admin's alone). */
-export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean = true): Glance {
+export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean = true, stickers: Sticker[] = []): Glance {
   const now = amb.now;
   const today = dayKey(now);
   const { clock, unit } = state.settings;
@@ -59,6 +60,8 @@ export function buildGlance(state: AppState, amb: Ambience, flat?: Owned, korean
     streak: clearStreak(state.clearDays, state.clearSince, clear, now),
     clearSince: clear ? formatTime(hhmmOf(new Date(state.clearSince!)), clock) : undefined,
     points: state.game.points,
+    ...(state.gifts?.length ? { gifts: state.gifts.map((g) => ({ id: g.id, from: g.from })) } : {}),
+    ...(stickers.length ? { stickers } : {}),
     openTasks: ranked.length,
     tasks: ranked,
     todayLabel: {

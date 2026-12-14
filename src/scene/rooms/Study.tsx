@@ -12,6 +12,7 @@ import { LoungeChair } from "../Tower";
 import type { GlanceTask, RoomProps } from "../types";
 import { homeOf, roomBuilt } from "../../data/catalogue";
 import { Clutter } from "../clutter";
+import { DoorStickers, GiftPlants } from "../neighbourly";
 
 const room = ROOMS.find((r) => r.id === "study")!;
 const X0 = LOFT_X;
@@ -307,6 +308,7 @@ export function Study({ amb, env, lit, glance, cat, people }: RoomProps) {
         <BackWall />
         <CornerShade x0={X0} x1={W} y0={Y0} y1={0} z={UZ} h={H} left={false} />
         {bedroom && <GlassDoors dark={amb.dark} />}
+        {glance.stickers && <DoorStickers stickers={glance.stickers} x={X0 + 0.004} />}
         <Pinboard open={glance.openTasks} tasks={glance.tasks} />
         {home.has("bookcase") && <Bookcase />}
 
@@ -367,6 +369,7 @@ export function Study({ amb, env, lit, glance, cat, people }: RoomProps) {
             <Box at={[9.63, -1.25, UZ + 0.54]} size={[0.34, 0.25, 0.05]} color="#E9E2D6" />
           </>
         )}
+        <GiftPlants glance={glance} room="study" />
         {people?.front}
       </g>
     </RoomLight>
