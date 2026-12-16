@@ -39,6 +39,10 @@ Spend them in **Your flat** (the ★ on the card or the top bar, or `#home`): th
 
 The flat also shows how much is waiting. A couple of things is a mug left out; ten or more is boxes, papers and clothes in every room. When everything due is done, it tidies itself, fairy lights come on along the roof and the terrace rail, a pennant flies from the aerial, the plants flower, the cat settles with a heart, and the card shows a gold **All clear** with when it happened and how many days in a row. With reduced motion or on a low-power screen it all simply switches on.
 
+Drag the flat with a finger or the mouse to look round it, and pinch or scroll to zoom in and out. Taps still open rooms. Opening or closing a room puts the camera back, and so does leaving it alone for a minute and a half.
+
+Where there's nothing to show, the card shows an icon rather than words: a tick when there's nothing to do, a calendar with a tick when nothing's planned, and a bag with a tick when nothing's on the shopping list.
+
 Add `?flat=full` to the address to see the flat with everything in it.
 
 ### You, your friends, and pixel art
@@ -119,7 +123,7 @@ Anything else can add the same way. `POST https://lifeboard-neighbourhood.lifebo
 
 ### UV
 
-UV comes first: in a Melbourne summer it's the number most worth acting on. The card shows the day's peak in the Bureau of Meteorology's colours (low, moderate, high, very high, extreme) and SunSmart's sun protection times: from when the UV index first reaches 3 until it falls below 3 again, worked out between the forecast's hourly figures. After dark it shows tomorrow's.
+UV comes first: in a Melbourne summer it's the number most worth acting on. By day the card shows the UV index now, read from the forecast's hourly figures, in the Bureau of Meteorology's colours (low, moderate, high, very high, extreme). Beside it is the day's peak while that's still to come, and SunSmart's sun protection times: from when the UV index first reaches 3 until it falls below 3 again, worked out between the forecast's hourly figures. After dark it shows tomorrow's peak.
 
 ### Leaving on time
 

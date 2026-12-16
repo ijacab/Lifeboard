@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayAhead, outlook, sunProtection, sunWindowText, uvBand, uvWord } from "../src/data/outlook";
+import { dayAhead, outlook, sunProtection, sunWindowText, uvBand, uvNow, uvWord } from "../src/data/outlook";
 import type { HourSlot, Sky, Weather } from "../src/data/weather";
 
 const H = 3600e3;
@@ -142,5 +142,17 @@ describe("sun protection", () => {
 
   it("bands like the Bureau", () => {
     expect([1, 3, 6, 8, 11, 2.4, 2.5].map(uvBand)).toEqual(["low", "moderate", "high", "very-high", "extreme", "low", "moderate"]);
+  });
+});
+
+describe("uvNow", () => {
+  const base = { fetchedAt: 0, placeName: "", lat: 0, lon: 0, days: [], now: { temp: 20, feels: 20, sky: "clear" as const, humidity: 50, wind: 0, windDir: 0, uv: 9 } };
+  const h = (hr: number, uv: number) => ({ at: hr * 3600e3, temp: 20, sky: "clear" as const, rainChance: 0, uv });
+  it("reads between the forecast's hours", () => {
+    expect(uvNow({ ...base, hours: [h(10, 4), h(11, 6)] }, 10.5 * 3600e3)).toBeCloseTo(5);
+  });
+  it("uses the reading the forecast came with when it's fresh and the hours don't say", () => {
+    expect(uvNow({ ...base, hours: [] }, 10 * 60e3)).toBe(9);
+    expect(uvNow({ ...base, hours: [] }, 5 * 3600e3)).toBeUndefined();
   });
 });

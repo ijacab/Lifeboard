@@ -2,7 +2,8 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import type { Glance as Facts } from "./scene/types";
 import { GLANCE_TASKS } from "./scene/glance";
 import { SKY_WORDS, toUnit, type Sky, type Weather } from "./data/weather";
-import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvWord } from "./data/outlook";
+import { ClearIcon } from "./ClearIcon";
+import { dayAhead, outlook, partLabel, sunProtection, sunWindowText, uvBand, uvNow, uvWord } from "./data/outlook";
 import { addDays, dayKey, formatTime, hhmmOf } from "./data/dates";
 import { BagIcon, RepeatIcon, SkyIcon, TagIcon } from "./sheets/icons";
 import { Say, useKoreanVoice } from "./sheets/Say";
@@ -154,7 +155,9 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
               <span className="glance-event-when">{nextEvent.when}</span>
             </p>
           ) : (
-            <p className="glance-event quiet">Nothing planned</p>
+            <p className="glance-event quiet">
+              <ClearIcon kind="plans" size={24} />
+            </p>
           )}
           {wide && facts.later && facts.later.length > 0 && (
             <ul className="glance-later" aria-label="After that">
@@ -175,7 +178,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
           {facts.clear && (
             <span className="glance-allclear" role="status">
               <span className="glance-allclear-tick" aria-hidden="true" />
-              All clear
+              <span className="sr-only">All clear</span>
               <span className="glance-allclear-since">
                 {facts.clearSince && ` since ${facts.clearSince}`}
                 {facts.streak > 1 && ` · ${facts.streak} days running`}
@@ -185,8 +188,7 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
         </p>
         {shown.length === 0 ? (
           <p className="glance-clear">
-            <span className="glance-clear-tick" aria-hidden="true" />
-            {facts.clear ? "Nothing waiting. Enjoy it." : "Nothing to do."}
+            <ClearIcon kind="tasks" size={30} label={facts.clear ? "All clear" : "Nothing to do"} />
           </p>
         ) : (
           <ul className="glance-tasks">
@@ -294,6 +296,8 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
   const parts = dayAhead(w, now);
   const said = outlook(w, now, unit, clock);
   const sun = cardUv(w, now, night);
+  const uv = night ? undefined : uvNow(w, now.getTime());
+  const uvR = uv === undefined ? undefined : Math.round(uv);
   const time = (ms: number) => formatTime(hhmmOf(new Date(ms)), clock);
   // the card has no room for the all-clear on a low day; the badge says it
   const sunText = sun && Math.round(sun.peak) >= 3 ? sunWindowText(sun, sun.day === "now" ? now.getTime() : 0, time) : undefined;
@@ -305,12 +309,19 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
         <span className="glance-wx-words">
           <span className="glance-sky">
             {SKY_WORDS[sky]}
-            {sun && (
+            {uvR !== undefined ? (
               // compact screens drop the stats row, so the badge rides on the sky line there
-              <span className={`uv-badge uv-${uvBand(sun.peak)} uv-inline`}>
-                UV {Math.round(sun.peak)}
-                {sun.day === "tomorrow" && <span className="uv-when"> tmrw</span>}
+              <span className={`uv-badge uv-${uvBand(uvR)} uv-inline`}>
+                UV {uvR}
+                <span className="uv-when"> now</span>
               </span>
+            ) : (
+              sun && (
+                <span className={`uv-badge uv-${uvBand(sun.peak)} uv-inline`}>
+                  UV {Math.round(sun.peak)}
+                  {sun.day === "tomorrow" && <span className="uv-when"> tmrw</span>}
+                </span>
+              )
             )}
           </span>
           <span className="glance-feels">
@@ -328,16 +339,26 @@ function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: S
         </span>
       </p>
       <p className="glance-stats">
-        {sun && (
+        {uvR !== undefined ? (
           <>
-            <span className={`uv-badge uv-${uvBand(sun.peak)}`}>
-              {/* the day's peak, not the reading now (the Weather sheet has that) */}
-              UV {sun.day === "now" ? "peak " : ""}
-              {Math.round(sun.peak)} · {cap(uvWord(sun.peak))}
-              {sun.day === "tomorrow" ? " tomorrow" : sun.day === "later" ? " today" : ""}
+            {/* by day, the reading now, and the day's peak when it's still to come */}
+            <span className={`uv-badge uv-${uvBand(uvR)}`}>
+              UV {uvR} now · {cap(uvWord(uvR))}
             </span>
+            {sun?.day === "now" && Math.round(sun.peak) > uvR && <span className="glance-uv-peak">Peak {Math.round(sun.peak)}</span>}
             {sunText && <span className="glance-sun">{sunText}</span>}
           </>
+        ) : (
+          sun && (
+            <>
+              <span className={`uv-badge uv-${uvBand(sun.peak)}`}>
+                UV {sun.day === "now" ? "peak " : ""}
+                {Math.round(sun.peak)} · {cap(uvWord(sun.peak))}
+                {sun.day === "tomorrow" ? " tomorrow" : sun.day === "later" ? " today" : ""}
+              </span>
+              {sunText && <span className="glance-sun">{sunText}</span>}
+            </>
+          )
         )}
         <span className="glance-hum">Humidity {Math.round(w.now.humidity)}%</span>
       </p>
@@ -486,6 +507,8 @@ export const PhoneToday = forwardRef<HTMLElement, {
 }>(function PhoneToday({ facts, sky, night, weather: w, now, unit, clock, onWeather, onCalendar, onTasks, onShopping, meaning, onKorean, top }, ref) {
   const u = (c: number) => `${toUnit(c, unit)}°`;
   const sun = w ? cardUv(w, now, night) : undefined;
+  const uv = w && !night ? uvNow(w, now.getTime()) : undefined;
+  const uvR = uv === undefined ? undefined : Math.round(uv);
   const said = w ? outlook(w, now, unit, clock) : "";
   const today = w?.days[0];
   const open = facts.tasks.length;
@@ -504,7 +527,12 @@ export const PhoneToday = forwardRef<HTMLElement, {
           </span>
           {said && <span className="daycard-outlook">{said}</span>}
         </span>
-        {sun && Math.round(sun.peak) >= 3 && (
+        {uvR !== undefined ? (
+          <span className={`uv-badge uv-${uvBand(uvR)} daycard-uv`}>
+            UV {uvR}
+            <span className="uv-when"> now</span>
+          </span>
+        ) : sun && Math.round(sun.peak) >= 3 && (
           <span className={`uv-badge uv-${uvBand(sun.peak)} daycard-uv`}>
             UV {Math.round(sun.peak)}
             {sun.day === "tomorrow" && <span className="uv-when"> tmrw</span>}
@@ -520,7 +548,9 @@ export const PhoneToday = forwardRef<HTMLElement, {
             <strong>{facts.nextEvent.title}</strong> <span className="daycard-soft">· {facts.nextEvent.when}</span>
           </span>
         ) : (
-          <span className="daycard-val daycard-soft">Nothing planned</span>
+          <span className="daycard-val daycard-soft">
+            <ClearIcon kind="plans" size={20} />
+          </span>
         )}
       </button>
       <div className="daycard-pair">
@@ -528,7 +558,7 @@ export const PhoneToday = forwardRef<HTMLElement, {
           <span className="daycard-key">To do</span>
           <span className="daycard-val">
             {open === 0 ? (
-              <span className="daycard-soft">All clear</span>
+              <ClearIcon kind="tasks" size={20} />
             ) : dueToday > 0 ? (
               <>
                 <strong>{dueToday} today</strong>
@@ -542,7 +572,7 @@ export const PhoneToday = forwardRef<HTMLElement, {
         <button type="button" className="daycard-row" onClick={onShopping}>
           <span className="daycard-key">Shopping</span>
           <span className="daycard-val">
-            {facts.shopping.count > 0 ? <strong>{facts.shopping.count} to buy</strong> : <span className="daycard-soft">Nothing</span>}
+            {facts.shopping.count > 0 ? <strong>{facts.shopping.count} to buy</strong> : <ClearIcon kind="shopping" size={20} />}
           </span>
         </button>
       </div>

@@ -6,7 +6,7 @@
  * `.pixel-live` (a moment's animation: it would be missed between snapshots).
  *
  * A new snapshot is taken when what's drawn changes (about once a minute) and when the camera
- * settles; while it glides, the last one is moved and scaled to follow. If anything about it fails
+ * settles; while it glides, the last ones are moved and scaled to follow (see usePixelArt). If anything about it fails
  * the flat simply stays smooth.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
@@ -108,19 +108,46 @@ async function snapshot(svg: SVGSVGElement, world: SVGGElement, region: Rect, w:
 
 type Shot = Rect & { s: number };
 
+/** How much more than the screen the picture of the whole flat covers, each side, so a drag finds it drawn. */
+export const MARGIN = 0.25;
+
+/** Whether two views are the same, give or take a hair. */
+export function sameView(a: Rect, b: Rect): boolean {
+  const e = Math.max(a.w, b.w) * 0.005;
+  return Math.abs(a.x - b.x) < e && Math.abs(a.y - b.y) < e && Math.abs(a.w - b.w) < e && Math.abs(a.h - b.h) < e;
+}
+
 /**
- * Pixel art for the scene in `svg` (its drawing in `world`), shown in `canvas`. Returns whether a
- * picture is up (so the SVG's own can be hidden), `glide`, for the camera to call as it moves, and
- * `redraw`, which draws a new picture now (not after the usual pause) and says when it's up.
- * `version` changes whenever something drawn changes; `view` is where the camera is headed.
+ * The region to draw for `view` on a w×h screen with art pixels `f` big, `margin` more each side:
+ * whole art pixels, enough to cover it (the last row and column run off the edge).
+ */
+export function shotFor(view: Rect, w: number, h: number, f: number, margin = 0): { region: Shot; W: number; H: number } {
+  const shown = shownRegion(view, w, h);
+  const sw = Math.ceil((w * (1 + 2 * margin)) / f), sh = Math.ceil((h * (1 + 2 * margin)) / f);
+  const W = sw * f, H = sh * f;
+  return { region: { x: shown.x - shown.w * margin, y: shown.y - shown.h * margin, w: W / shown.s, h: H / shown.s, s: shown.s }, W, H };
+}
+
+/**
+ * Pixel art for the scene in `svg` (its drawing in `world`), shown in two canvases. `base` holds the
+ * whole flat as the overview (`home`) shows it, with some room around it; `canvas` holds a closer
+ * picture of wherever the camera has come to rest when that isn't the overview (a room, or where
+ * you've dragged to), over the base. So as the camera moves, there's always a picture under it:
+ * pulling back out of a room, the base fills in everything round the room's picture.
+ *
+ * Returns whether a picture is up (so the SVG's own can be hidden), `glide`, for the camera to call
+ * as it moves, and `redraw`, which draws a new picture now (not after the usual pause) and says
+ * when it's up. `version` changes whenever something drawn changes; `view` is where the camera is headed.
  */
 export function usePixelArt({
   on,
   svg,
   world,
   canvas,
+  base,
   size,
   view,
+  home,
   version,
   lowPower,
   pixelSize,
@@ -129,8 +156,10 @@ export function usePixelArt({
   svg: RefObject<SVGSVGElement | null>;
   world: RefObject<SVGGElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
+  base: RefObject<HTMLCanvasElement | null>;
   size: { w: number; h: number } | null;
   view: Rect | null;
+  home: Rect | null;
   version: string;
   lowPower: boolean;
   /** Screen pixels per art pixel, 1 to 4; left out, DEFAULT_PIXEL_SIZE. */
@@ -138,6 +167,8 @@ export function usePixelArt({
 }): { ready: boolean; glide: (r: Rect) => void; redraw: () => Promise<void> } {
   const [ready, setReady] = useState(false);
   const shot = useRef<Shot | null>(null);
+  const baseShot = useRef<Shot | null>(null);
+  const baseKey = useRef("");
   const worker = useRef<Worker | null>(null);
   const palette = useRef<number[][] | undefined>(undefined);
   const busy = useRef(false);
@@ -148,53 +179,80 @@ export function usePixelArt({
   sizeRef.current = size;
   const viewRef = useRef(view);
   viewRef.current = view;
+  const homeRef = useRef(home);
+  homeRef.current = home;
+  const versionRef = useRef(version);
+  versionRef.current = version;
 
   const glide = useCallback((r: Rect) => {
-    const c = canvas.current, sz = sizeRef.current;
-    if (!c || !shot.current || !sz) return;
-    c.style.transform = follow(shot.current, shownRegion(r, sz.w, sz.h));
-  }, [canvas]);
+    const sz = sizeRef.current;
+    if (!sz) return;
+    const to = shownRegion(r, sz.w, sz.h);
+    if (canvas.current && shot.current) canvas.current.style.transform = follow(shot.current, to);
+    if (base.current && baseShot.current) base.current.style.transform = follow(baseShot.current, to);
+  }, [canvas, base]);
 
-  const take = useCallback(async () => {
+  /** Draws `region` (W×H screen pixels) as pixel art into `c`. */
+  const paint = useCallback(async (c: HTMLCanvasElement, region: Shot, W: number, H: number, f: number) => {
+    const image = await snapshot(svg.current!, world.current!, region, W, H);
+    if (!worker.current) worker.current = new Worker(new URL("./pixelWorker.ts", import.meta.url), { type: "module" });
+    const id = ++jobs.current;
+    const options: PixelOptions = { factor: f, colours: 32, sat: 1.15, outline: 0.4, keep: KEEP, seed: palette.current, rounds: palette.current ? (lowPower ? 2 : 4) : lowPower ? 6 : 10 };
+    const result = await new Promise<PixelResult>((resolve, reject) => {
+      const w = worker.current!;
+      w.onmessage = (e: MessageEvent<PixelResult & { id: number; error?: string }>) => {
+        if (e.data.id !== id) return;
+        if (e.data.error) reject(new Error(e.data.error));
+        else resolve(e.data);
+      };
+      w.onerror = (e) => reject(e);
+      w.postMessage({ id, data: image.data, w: W, h: H, options }, [image.data.buffer]);
+    });
+    palette.current = result.palette;
+    c.width = result.sw;
+    c.height = result.sh;
+    c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(result.out), result.sw, result.sh), 0, 0);
+    c.style.width = `${W}px`;
+    c.style.height = `${H}px`;
+  }, [svg, world, lowPower]);
+
+  // `force`: draw what's on screen again even if nothing seems to have changed (a reaction hid the avatar)
+  const take = useCallback(async (force = false) => {
     if (failed.current || !on) return;
     if (busy.current) {
       again.current = true;
       return;
     }
-    const s = svg.current, g = world.current, c = canvas.current, sz = sizeRef.current, v = viewRef.current;
-    if (!s || !g || !c || !sz || !v || sz.w < 8 || sz.h < 8 || document.hidden) return;
+    const s = svg.current, g = world.current, c = canvas.current, b = base.current, sz = sizeRef.current, v = viewRef.current;
+    if (!s || !g || !c || !b || !sz || !v || sz.w < 8 || sz.h < 8 || document.hidden) return;
     busy.current = true;
     try {
       const f = pixelSizeOf(pixelSize);
-      // whole art pixels, enough to cover the screen (the last row and column run off the edge)
-      const sw = Math.ceil(sz.w / f), sh = Math.ceil(sz.h / f);
-      const W = sw * f, H = sh * f;
-      const shown = shownRegion(v, sz.w, sz.h);
-      const region: Shot = { x: shown.x, y: shown.y, w: W / shown.s, h: H / shown.s, s: shown.s };
-      const image = await snapshot(s, g, region, W, H);
-      if (!worker.current) worker.current = new Worker(new URL("./pixelWorker.ts", import.meta.url), { type: "module" });
-      const id = ++jobs.current;
-      const options: PixelOptions = { factor: f, colours: 32, sat: 1.15, outline: 0.4, keep: KEEP, seed: palette.current, rounds: palette.current ? (lowPower ? 2 : 4) : lowPower ? 6 : 10 };
-      const result = await new Promise<PixelResult>((resolve, reject) => {
-        const w = worker.current!;
-        w.onmessage = (e: MessageEvent<PixelResult & { id: number; error?: string }>) => {
-          if (e.data.id !== id) return;
-          if (e.data.error) reject(new Error(e.data.error));
-          else resolve(e.data);
-        };
-        w.onerror = (e) => reject(e);
-        w.postMessage({ id, data: image.data, w: W, h: H, options }, [image.data.buffer]);
-      });
-      palette.current = result.palette;
-      c.width = result.sw;
-      c.height = result.sh;
-      c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(result.out), result.sw, result.sh), 0, 0);
-      c.style.width = `${W}px`;
-      c.style.height = `${H}px`;
-      shot.current = region;
-      // the camera may have moved on while this was drawn
-      c.style.transform = follow(region, shownRegion(viewRef.current ?? v, sz.w, sz.h));
-      setReady(true);
+      const h = homeRef.current ?? v;
+      const atHome = sameView(v, h);
+      const key = `${versionRef.current}|${f}|${sz.w}x${sz.h}|${h.x},${h.y},${h.w},${h.h}`;
+      // the close picture first, when the camera is somewhere else: it's what's on screen
+      if (!atHome) {
+        const { region, W, H } = shotFor(v, sz.w, sz.h, f);
+        await paint(c, region, W, H, f);
+        shot.current = region;
+        c.style.visibility = "visible";
+        setReady(true);
+      }
+      if (baseKey.current !== key || (atHome && force)) {
+        const { region, W, H } = shotFor(h, sz.w, sz.h, f, lowPower ? 0.1 : MARGIN);
+        await paint(b, region, W, H, f);
+        baseShot.current = region;
+        baseKey.current = key;
+        setReady(true);
+      }
+      // at the overview the base is the picture, so the close one would only be in the way
+      if (atHome) {
+        shot.current = null;
+        c.style.visibility = "hidden";
+      }
+      // the camera may have moved on while these were drawn
+      glide(viewRef.current ?? v);
     } catch (e) {
       // the smooth flat it is
       console.warn("Pixel art is off: couldn't draw it.", e);
@@ -204,21 +262,21 @@ export function usePixelArt({
       busy.current = false;
       if (again.current) {
         again.current = false;
-        void take();
+        void take(force);
       }
     }
-  }, [on, svg, world, canvas, lowPower, pixelSize]);
+  }, [on, svg, world, canvas, base, lowPower, pixelSize, paint, glide]);
 
   const takeRef = useRef(take);
   takeRef.current = take;
   const redraw = useCallback(async () => {
     // a picture already being drawn may predate the change, so let it finish first
     while (busy.current) await new Promise((r) => setTimeout(r, 30));
-    await takeRef.current();
+    await takeRef.current(true);
   }, []);
 
   // a new picture once the scene has changed and the camera has come to rest
-  const key = `${version}|${pixelSizeOf(pixelSize)}|${size?.w}x${size?.h}|${view ? `${view.x},${view.y},${view.w},${view.h}` : ""}`;
+  const key = `${version}|${pixelSizeOf(pixelSize)}|${size?.w}x${size?.h}|${view ? `${view.x},${view.y},${view.w},${view.h}` : ""}|${home ? `${home.x},${home.y},${home.w},${home.h}` : ""}`;
   useEffect(() => {
     if (!on) {
       setReady(false);

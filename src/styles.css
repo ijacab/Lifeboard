@@ -5695,3 +5695,26 @@ kbd {
     bottom: 120px;
   }
 }
+
+/* the flat can be dragged and pinched to look round it, so the browser mustn't scroll or zoom the page there */
+.scene-wrap {
+  touch-action: none;
+}
+
+/* nothing to show: an icon instead of words (ClearIcon) */
+.clear-icon {
+  display: inline-flex;
+  vertical-align: middle;
+  line-height: 0;
+}
+.clear-tasks {
+  color: #7f9e85;
+}
+.clear-plans,
+.clear-shopping {
+  color: var(--card-soft, currentColor);
+  opacity: 0.85;
+}
+.glance-uv-peak {
+  font-weight: 600;
+}

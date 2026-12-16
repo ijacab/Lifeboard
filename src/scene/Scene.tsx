@@ -23,7 +23,8 @@ import { RoomLight } from "./light";
 import type { Reaction } from "./reactions";
 import { asleep, avatarSpot, visitorSpot, type AvatarSpot } from "./avatarSpot";
 import type { Look } from "../data/look";
-import { usePixelArt } from "./usePixelArt";
+import { sameView, usePixelArt } from "./usePixelArt";
+import { useLookAround } from "./lookAround";
 import { Fireworks, SeasonCtx } from "./seasonal";
 import { seasonKey, type Season } from "../data/season";
 import { FlatLabels } from "./FlatLabels";
@@ -141,6 +142,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   const svg = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const baseCanvas = useRef<HTMLCanvasElement>(null);
   const size = useSize(wrap);
   const view = useRef<Rect | null>(null);
   // the pixel-art layer follows the camera (set once the hook below is ready)
@@ -174,31 +176,46 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
     return fitView(inflate(roomFrame(room), 1.12), size, visibleArea(size, sheets), size.w < 600 ? 4 : 24);
   }, [size, open, overview, sheets, builtKey, frameUnbuilt]);
 
-  // Glide the viewBox to the target. Written straight to the DOM so the scene does not re-render each frame.
+  // Where you've moved the camera to by hand, if you have. It holds only while the camera would
+  // otherwise be where it was then: opening or closing a room, or the screen changing, takes over.
+  const [free, setFree] = useState<{ rect: Rect; under: Rect | null } | null>(null);
+  const goal = free && free.under === target ? free.rect : target;
+  const raf = useRef(0);
+  const [firstView] = useState(() => viewBoxString(SCENE));
+  const put = (r: Rect) => {
+    view.current = r;
+    svg.current?.setAttribute("viewBox", viewBoxString(r));
+    glideRef.current(r);
+  };
+  useLookAround(wrap, {
+    now: () => view.current,
+    home: () => overview,
+    begin: () => cancelAnimationFrame(raf.current),
+    move: put,
+    done: (r) => setFree({ rect: r, under: target }),
+    reset: () => setFree(null),
+  });
+
+  // Glide the viewBox to where the camera should be. Written straight to the DOM so the scene does
+  // not re-render each frame (and React never sets the viewBox after the first render).
   useEffect(() => {
-    if (!target || !svg.current) return;
-    const el = svg.current;
+    if (!goal || !svg.current) return;
     const from = view.current;
     if (!from || reducedMotion()) {
-      view.current = target;
-      el.setAttribute("viewBox", viewBoxString(target));
-      glideRef.current(target);
+      put(goal);
       return;
     }
+    if (sameView(from, goal)) return;
     const start = performance.now();
     const dur = 650;
-    let raf = 0;
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / dur);
-      const r = lerpRect(from, target, easeInOut(t));
-      view.current = r;
-      el.setAttribute("viewBox", viewBoxString(r));
-      glideRef.current(r);
-      if (t < 1) raf = requestAnimationFrame(step);
+      put(lerpRect(from, goal, easeInOut(t)));
+      if (t < 1) raf.current = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+  }, [goal]);
 
   // you, somewhere in the flat, and a neighbour if one has dropped by (never while you're asleep)
   const me = you ? avatarSpot(amb, glance, glance.home) : null;
@@ -420,7 +437,7 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
   }, [reaction?.id, hops]);
 
   // pixel art: the picture above, redrawn through a canvas; the camera keeps it lined up as it moves
-  const art = usePixelArt({ on: pixel, svg, world: worldRef, canvas, size, view: target, version: worldKey, lowPower, pixelSize });
+  const art = usePixelArt({ on: pixel, svg, world: worldRef, canvas, base: baseCanvas, size, view: goal, home: overview, version: worldKey, lowPower, pixelSize });
   glideRef.current = art.glide;
   redrawRef.current = art.ready ? art.redraw : async () => {};
 
@@ -433,11 +450,12 @@ export function Scene({ amb, glance, lit, open, catHappy, lowPower = false, desc
 
   return (
     <div ref={wrap} className={`scene-wrap${art.ready ? " is-pixel" : ""}`}>
+      <canvas ref={baseCanvas} className="pixel-layer" aria-hidden="true" />
       <canvas ref={canvas} className="pixel-layer" aria-hidden="true" />
       <svg
         ref={svg}
         className={`scene sky-${amb.sky} phase-${amb.phase}${open ? " has-open" : ""}${art.ready ? " is-pixel" : ""}`}
-        viewBox={viewBoxString(target ?? SCENE)}
+        viewBox={firstView}
         preserveAspectRatio="xMidYMid meet"
         role="group"
         aria-label={label}

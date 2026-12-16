@@ -231,3 +231,21 @@ export function sunWindowText(sun: SunWindow, now: number, time: (ms: number) =>
   if (to !== undefined) return `Sun protection until ${time(to)}`;
   return from !== undefined ? "Sun protection now" : undefined;
 }
+
+/**
+ * The UV index at `now`: the forecast's hourly figures, read between the hours, or the reading the
+ * forecast came with when it's fresh and the hours don't say. Undefined when neither does.
+ */
+export function uvNow(w: Weather, now: number): number | undefined {
+  const fresh = w.now.uv !== undefined && Math.abs(now - w.fetchedAt) < 30 * 60e3;
+  const hours = w.hours.filter((h) => h.uv !== undefined);
+  const i = hours.findIndex((h) => h.at > now);
+  if (i > 0) {
+    const a = hours[i - 1], b = hours[i];
+    if (b.at - a.at <= 2 * 3600e3) return Math.max(0, a.uv! + ((b.uv! - a.uv!) * (now - a.at)) / (b.at - a.at));
+  }
+  if (fresh) return w.now.uv;
+  // just before the first hour or just after the last
+  const near = hours.find((h) => Math.abs(h.at - now) <= 3600e3);
+  return near?.uv;
+}
