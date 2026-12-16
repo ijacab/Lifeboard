@@ -137,6 +137,8 @@ export interface Settings {
 
   /** Korean tags (Hangul, with the English under it) on the things in the flat. This screen's own; unset: off. */
   flatLabels?: boolean;
+  /** The flat drawn as a house, or a plain list of everything instead. This screen's own; unset: the house. */
+  view?: "house" | "list";
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

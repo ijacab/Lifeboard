@@ -11,10 +11,20 @@ export function DisplaySettings() {
   const pixel = settings.pixel !== false;
   const seasonal = settings.seasonal !== false;
   const size = pixelSizeOf(settings.pixelSize);
+  const list = settings.view === "list";
   return (
     <>
       <section className="group">
         <h3>Look</h3>
+        <ul className="switches">
+          <li>
+            <span>A plain list instead of the flat</span>
+            <button type="button" role="switch" aria-checked={list} className="switch" onClick={() => dispatch({ type: "settings/set", patch: { view: list ? "house" : "list" } })}>
+              <span className="sr-only">A plain list instead of the flat</span>
+            </button>
+          </li>
+        </ul>
+        <p className="muted small">Everything on one page, easy to check on a phone. The button in the top bar switches too (V on a keyboard). Just for this screen.</p>
         <ul className="switches">
           <li>
             <span>Draw the flat as pixel art</span>

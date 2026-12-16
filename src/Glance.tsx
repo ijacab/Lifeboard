@@ -9,6 +9,7 @@ import { BagIcon, RepeatIcon, SkyIcon, TagIcon } from "./sheets/icons";
 import { Say, useKoreanVoice } from "./sheets/Say";
 import { Star } from "./sheets/HomeSheet";
 import { MicIcon } from "./voice/VoicePanel";
+import { ListIcon } from "./sheets/icons";
 
 /** How long a ticked row stays, struck through, before it leaves the list. A second tap in that time undoes it. */
 const LEAVE_MS = 900;
@@ -37,6 +38,8 @@ interface Props {
   onHome: () => void;
   /** Open the voice panel. */
   onVoice: () => void;
+  /** Swap the house for the plain list view. */
+  onView?: () => void;
   /** The hallway display's wide card: two columns, more tasks, and the shopping list written out. */
   wide?: boolean;
   /** Out of touch with the hub or account for a while: what's shown is the last copy. */
@@ -50,7 +53,7 @@ const WIDE_TASKS = 8;
  * The glance panel: the time, the date, the weather, the next plan and the tasks most worth doing,
  * on a paper card large enough to read from a few steps away and to tick things off with a finger.
  */
-export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, onSale = [], meaning, koreanAudio, onKorean, onHome, onVoice, wide = false, stale = false }, ref) {
+export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, facts, sky, night, weather, now, unit, clock, onTick, onCheer, onMore, onShopping, onSale = [], meaning, koreanAudio, onKorean, onHome, onVoice, onView, wide = false, stale = false }, ref) {
   const voice = useKoreanVoice();
   const { todayLabel: d, nextEvent, tasks, temp } = facts;
   const [leaving, setLeaving] = useState<Record<string, number>>({});
@@ -248,6 +251,11 @@ export const Glance = forwardRef<HTMLElement, Props>(function Glance({ time, fac
             <button type="button" className="glance-mic" onClick={onVoice} aria-label="Voice: say or type a command">
               <MicIcon size={18} />
             </button>
+            {onView && (
+              <button type="button" className="glance-view" onClick={onView} aria-label="List view" title="List view (V)">
+                <ListIcon size={18} />
+              </button>
+            )}
             <PointsPill points={facts.points} onOpen={onHome} />
           </div>
         }
@@ -290,7 +298,7 @@ function KoreanWord({ word, meaning, onOpen }: { word: NonNullable<Facts["korean
  * The weather, enough to dress by: now and how it feels, today's range, humidity, rain and UV,
  * the parts of the day ahead, and one plain sentence about what's coming.
  */
-function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: Sky; night: boolean; now: Date; unit: "c" | "f"; clock: "12" | "24" }) {
+export function GlanceWeather({ w, sky, night, now, unit, clock }: { w: Weather; sky: Sky; night: boolean; now: Date; unit: "c" | "f"; clock: "12" | "24" }) {
   const u = (c: number) => `${toUnit(c, unit)}°`;
   const today = w.days[0];
   const parts = dayAhead(w, now);

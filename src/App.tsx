@@ -32,7 +32,8 @@ import { AccountNudge, useAccountNudge } from "./sheets/Account";
 import { UpdateNotices } from "./UpdateNotices";
 import { applyUpdate, useUpdates } from "./update";
 import { Crash } from "./Crash";
-import { TagIcon } from "./sheets/icons";
+import { HouseIcon, ListIcon, TagIcon } from "./sheets/icons";
+import { ListView } from "./ListView";
 import { useSpecials } from "./data/specials";
 import { useSpecialAlerts } from "./notify";
 import { MicIcon, VoicePanel } from "./voice/VoicePanel";
@@ -42,7 +43,7 @@ import { ensureWidgetKey, takePendingSentence } from "./quickAdd";
 
 import { useReaction } from "./useReaction";
 import { asleep } from "./scene/avatarSpot";
-import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, wakeOnly } from "./kiosk";
+import { WAKE_MS, dimmedAt, driftAt, readKioskFlags, useIdle, viewFromSearch, wakeOnly } from "./kiosk";
 import type { Reserve } from "./scene/camera";
 import { fireworksNow, readSeasonOverride, seasonFor } from "./data/season";
 
@@ -53,6 +54,7 @@ const PIXEL_SIZE_PREVIEW = ((p) => (p && /^[1-4]$/.test(p) ? Number(p) : undefin
 /** `?season=christmas|newyear|seollal|chuseok|halloween|none`: dress the flat for that on this page, whatever the date. */
 const SEASON_PREVIEW = readSeasonOverride(window.location.search);
 const PIXEL_PREVIEW = ((p) => (p === "0" ? false : p === "1" ? true : undefined))(new URLSearchParams(window.location.search).get("pixel"));
+const VIEW_PREVIEW = viewFromSearch(window.location.search);
 /** `?visit=Name`: someone dropping by now, for trying the look out (nothing is saved). */
 const VISIT_PREVIEW = new URLSearchParams(window.location.search).get("visit")?.slice(0, 18) || undefined;
 const ROOM_IDS: RoomId[] = ["study", "kitchen", "attic", "hearth", "bedroom"];
@@ -203,8 +205,19 @@ export function App() {
   sleeping.current = kiosk && wakeOnly(idle, dimmed);
   const swallow = useRef(false);
 
+  // the house, or a plain list of everything (this screen's own choice; `?view=` for this visit)
+  const [viewPreview, setViewPreview] = useState(VIEW_PREVIEW);
+  const listView = (viewPreview ?? state.settings.view) === "list";
+  const toggleView = useCallback(() => {
+    setViewPreview(undefined);
+    dispatch({ type: "settings/set", patch: { view: listView ? "house" : "list" } });
+  }, [dispatch, listView]);
+
   const [openRaw, setOpen] = useState<SheetRoom | null>(roomFromHash);
-  const open = openRaw === "bedroom" && !admin ? null : openRaw;
+  const [kitchenTab, setKitchenTab] = useState<KitchenTab>(tabFromHash);
+  // in the list view the to-dos and the shopping are on the page already, so their sheets don't open
+  const onPage = listView && (openRaw === "study" || (openRaw === "kitchen" && kitchenTab === "shopping"));
+  const open = (openRaw === "bedroom" && !admin) || onPage ? null : openRaw;
   // "Your flat", where points buy things; the camera frames the room being shopped for
   const [homeOpen, setHomeOpen] = useState(homeFromHash);
   // the weekly look back: the day whose week it shows
@@ -217,6 +230,8 @@ export function App() {
   // an invite being looked at, from a `#join=` link
   const [joinCode, setJoinCode] = useState<string | null>(joinCodeFromHash);
   const visiting = visitId ? (neighbours.flats.find((f) => f.id === visitId) ?? null) : null;
+  // a friend's flat is always shown as the house
+  const list = listView && !visiting;
   // a neighbour dropping by, a few times a day
   const dropIn = VISIT_PREVIEW ? { id: `preview-${VISIT_PREVIEW}`, name: VISIT_PREVIEW } : visitorAt(amb.now, neighbours.flats);
   const guest = dropIn ? { look: cleanLook((dropIn as { look?: unknown }).look) ?? lookFor(dropIn.id), name: flatName(dropIn) } : null;
@@ -242,9 +257,14 @@ export function App() {
   const happyTimer = useRef<number | undefined>(undefined);
   const returnFocus = useRef<HTMLElement | null>(null);
 
-  const [kitchenTab, setKitchenTab] = useState<KitchenTab>(tabFromHash);
   const openRoom = useCallback((room: SheetRoom, tab?: KitchenTab) => {
     if (room === "bedroom" && !admin) return;
+    if (listView && (room === "study" || (room === "kitchen" && tab === "shopping"))) {
+      // already on the page: go to it
+      const el = document.getElementById(room === "study" ? "list-todo" : "list-shopping");
+      el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      return;
+    }
     if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
     const t = room === "kitchen" ? (tab ?? "calendar") : undefined;
     if (room === "kitchen") setKitchenTab(t!);
@@ -252,7 +272,13 @@ export function App() {
     setHomeOpen(false);
     setWeekDay(null);
     setOpen(room);
-  }, [admin]);
+  }, [admin, listView]);
+  useEffect(() => {
+    if (!onPage) return;
+    const el = document.getElementById(openRaw === "study" ? "list-todo" : "list-shopping");
+    el?.scrollIntoView({ block: "start" });
+    setOpen(null);
+  }, [onPage, openRaw]);
   const openHome = useCallback(() => {
     if (!returnFocus.current && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
     history.replaceState(null, "", "#home");
@@ -337,11 +363,12 @@ export function App() {
       const room = sheetRooms.find((r) => r.key === e.key);
       if (room) openRoom(room.id);
       else if (e.key === "m" || e.key === "M") setVoice(true);
+      else if (e.key === "v" || e.key === "V") toggleView();
       else if ((e.key === "l" || e.key === "L") && open) toggleLamp(open);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, homeOpen, weekOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit, sheetRooms]);
+  }, [open, homeOpen, weekOpen, close, openRoom, toggleLamp, visiting, visitRoom, endVisit, sheetRooms, toggleView]);
 
   const describe = (room: SheetRoom): string => {
     switch (room) {
@@ -421,7 +448,7 @@ export function App() {
 
   return (
     <div
-      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}${visiting && state.neighbourhood.flatId ? " has-gestures" : ""}`}
+      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}${visiting && state.neighbourhood.flatId ? " has-gestures" : ""}${list ? " is-list" : ""}`}
       style={{
         ["--sky-top" as string]: paint.top,
         ["--sky-bottom" as string]: paint.bottom,
@@ -442,6 +469,7 @@ export function App() {
     >
       <h1 className="sr-only">Lifeboard</h1>
       {/* the flat and the card each carry on if the other can't draw */}
+      {!list && (
       <Crash fallback={() => null}>
       <Scene
         amb={amb}
@@ -474,8 +502,29 @@ export function App() {
         labels={admin && !visiting && state.settings.flatLabels === true}
       />
       </Crash>
-      <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />
-      {showGlance && (
+      )}
+      {!list && <Precipitation sky={amb.sky} dark={amb.dark} lowPower={lowPower} />}
+      {list && (
+        <ListView
+          time={time}
+          facts={glance}
+          sky={amb.sky}
+          night={nightish && amb.phase !== "dawn"}
+          weather={w}
+          now={amb.now}
+          unit={state.settings.unit}
+          clock={state.settings.clock}
+          specials={specials}
+          meaning={state.settings.koreanMeaning}
+          top={weekCard.review && <WeekRow review={weekCard.review} onOpen={seeWeek} onDismiss={weekCard.dismiss} />}
+          onWeather={() => openRoom("attic")}
+          onCalendar={() => openRoom("kitchen", "calendar")}
+          onKorean={() => openRoom("bedroom")}
+          onCompleted={cheer}
+          onWeek={() => openWeek(dayKey(amb.now))}
+        />
+      )}
+      {showGlance && !list && (
         <Crash
           fallback={() => (
             <section className="glance" aria-label="At a glance">
@@ -506,6 +555,7 @@ export function App() {
           onKorean={() => openRoom("bedroom")}
           onHome={openHome}
           onVoice={openVoice}
+          onView={kiosk ? undefined : toggleView}
           wide={wideHall}
           stale={stale}
         />
@@ -545,6 +595,11 @@ export function App() {
           <button type="button" className="mic-pill" onClick={openVoice} aria-label="Voice: say or type a command" title="Voice (M)">
             <MicIcon size={16} />
           </button>
+          {!kiosk && (
+            <button type="button" className="mic-pill view-pill" onClick={toggleView} aria-label={list ? "House view" : "List view"} title={`${list ? "House view" : "List view"} (V)`}>
+              {list ? <HouseIcon size={16} /> : <ListIcon size={16} />}
+            </button>
+          )}
           <button type="button" className="pts-pill" onClick={openHome} aria-label={`Your flat: ${state.game.points} points`}>
             <Star size={14} />
             {state.game.points}
@@ -561,7 +616,7 @@ export function App() {
         </header>
       )}
 
-      {showToday && (
+      {showToday && !list && (
         <PhoneToday
           ref={setTodayEl}
           facts={glance}
@@ -580,10 +635,10 @@ export function App() {
           top={weekCard.review && <WeekRow review={weekCard.review} onOpen={seeWeek} onDismiss={weekCard.dismiss} />}
         />
       )}
-      {weekCard.review && showGlance && !kiosk && <WeekCard review={weekCard.review} clock={state.settings.clock} onOpen={seeWeek} onDismiss={weekCard.dismiss} />}
-      {weekCard.review && kiosk && <WeekHall review={weekCard.review} clock={state.settings.clock} onDismiss={weekCard.dismiss} />}
+      {weekCard.review && showGlance && !kiosk && !list && <WeekCard review={weekCard.review} clock={state.settings.clock} onOpen={seeWeek} onDismiss={weekCard.dismiss} />}
+      {weekCard.review && kiosk && !list && <WeekHall review={weekCard.review} clock={state.settings.clock} onDismiss={weekCard.dismiss} />}
 
-      {!visiting && (
+      {!visiting && !list && (
         <nav className="room-nav" aria-label="Rooms">
           {sheetRooms.map((r) => {
             // with its own Shopping button, the kitchen's button stands for the calendar alone

@@ -1,5 +1,5 @@
 import type { CalEvent } from "./types";
-import { formatTime, minutesOf, relativeDay } from "./dates";
+import { dayKey, formatTime, minutesOf, relativeDay } from "./dates";
 
 /**
  * Where calendar events come from. Today only the local store feeds the calendar;
@@ -53,3 +53,18 @@ export function whenLabel(e: CalEvent, now: Date, clock: "12" | "24"): string {
   const day = relativeDay(e.date, now);
   return e.start ? `${day} · ${formatTime(e.start, clock)}` : day;
 }
+
+/** The plans in the next `days` days (today included, unless already over), by day: for a plain list. */
+export function comingUp(events: CalEvent[], now: Date, clock: "12" | "24", days = 7): { date: string; day: string; plans: { id: string; time: string; title: string }[] }[] {
+  const today = dayKey(now);
+  const end = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+  const out: { date: string; day: string; plans: { id: string; time: string; title: string }[] }[] = [];
+  for (const e of upcomingEvents(events, today, now.getHours() * 60 + now.getMinutes())) {
+    if (e.date >= end) break;
+    let g = out[out.length - 1];
+    if (!g || g.date !== e.date) out.push((g = { date: e.date, day: relativeDay(e.date, now), plans: [] }));
+    g.plans.push({ id: e.id, time: e.start ? formatTime(e.start, clock) + (e.end ? `–${formatTime(e.end, clock)}` : "") : "All day", title: e.title });
+  }
+  return out;
+}
+

@@ -41,6 +41,16 @@ The flat also shows how much is waiting. A couple of things is a mug left out; t
 
 Drag the flat with a finger or the mouse to look round it, and pinch or scroll to zoom in and out. Taps still open rooms. Opening or closing a room puts the camera back, and so does leaving it alone for a minute and a half.
 
+**List view.** The button with three lines in the top bar (or on the card, beside the microphone) swaps the flat for a plain page with everything on it, like an ordinary web app. It's handy on a phone when you only want to check things. You get:
+
+- today, with the leave-by nudge and the next plan;
+- the weather, with the UV now;
+- the whole to-do list and shopping list, ticked and added to right there;
+- the week's plans;
+- the Korean word.
+
+Tap a section's title for its full screen: the 7-day forecast, the month calendar, or the Korean review. On a phone it's one column, with to-dos and shopping near the top; on a bigger screen it's two columns. The house button switches back, and so does `V` on a keyboard or **Settings → Look**. Each device remembers its own choice; everyone starts in the house, and the hallway display stays the house. `?view=list` or `?view=house` chooses for one visit.
+
 Where there's nothing to show, the card shows an icon rather than words: a tick when there's nothing to do, a calendar with a tick when nothing's planned, and a bag with a tick when nothing's on the shopping list.
 
 Add `?flat=full` to the address to see the flat with everything in it.

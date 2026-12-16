@@ -84,3 +84,9 @@ export function readKioskFlags(search: string): { kiosk?: boolean; lowPower?: bo
   const flag = (k: string) => (q.has(k) ? q.get(k) !== "0" : undefined);
   return { kiosk: flag("kiosk"), lowPower: flag("lowpower") };
 }
+
+/** `?view=list` or `?view=house`: this page shows the plain list or the house, whatever the setting. */
+export function viewFromSearch(search: string): "list" | "house" | undefined {
+  const v = new URLSearchParams(search).get("view");
+  return v === "list" || v === "house" ? v : undefined;
+}

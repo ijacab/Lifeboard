@@ -5718,3 +5718,234 @@ kbd {
 .glance-uv-peak {
   font-weight: 600;
 }
+
+/* ---------- the plain list view: everything on one page, no house ---------- */
+.list-view {
+  --card: #fffdf8;
+  --card-ink: var(--ink);
+  --card-soft: var(--ink-soft);
+  --card-well: rgba(234, 224, 207, 0.6);
+  --card-rule: rgba(46, 34, 48, 0.08);
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--paper-2);
+  color: var(--ink);
+  padding: 72px 16px 120px;
+}
+.app.is-list {
+  background: var(--paper-2);
+}
+.is-list .topbar {
+  display: flex;
+  z-index: 3;
+}
+.is-list .has-glance .topbar,
+.app.is-list.has-glance .topbar {
+  display: flex;
+}
+.lv-cols {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+}
+.lv-col {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .lv-cols {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+}
+.lv-section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 16px 14px;
+  min-width: 0;
+}
+.lv-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.lv-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.lv-more {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--plum);
+}
+.lv-open:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.lv-time {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.lv-date {
+  margin: 2px 0 10px;
+  color: var(--ink-soft);
+}
+.lv-today .week-row {
+  margin: 0 0 10px;
+}
+.lv-leave {
+  margin: 0 0 8px;
+}
+.lv-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.lv-key {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.lv-empty {
+  margin: 2px 0;
+}
+.lv-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.lv-day {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.lv-plans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lv-plans li {
+  display: flex;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--card-rule);
+}
+.lv-plan-time {
+  flex: none;
+  min-width: 5.5em;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.lv-word {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.lv-word strong {
+  font-family: var(--ko);
+  font-size: 1.4rem;
+}
+/* the sheets' own lists, set into a section: no extra top gap */
+.lv-body > .add-form:first-child {
+  margin-top: 0;
+}
+.lv-weather .glance-wx {
+  margin: 0;
+}
+/* the top bar's view toggle: the paper twin of the mic */
+.view-pill {
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.glance-foot .glance-view {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card-well);
+  color: var(--card-ink);
+  cursor: pointer;
+}
+.glance-foot .glance-view:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.glance-foot .glance-view + .glance-pts {
+  margin-left: 0;
+}
+/* phones hide the top bar's mic (the big button has it), but not the view toggle */
+@media (max-width: 699px) {
+  .mic-pill.view-pill {
+    display: inline-grid;
+  }
+  .is-list .stamp {
+    display: none;
+  }
+  /* one column, the things you check most first */
+  .lv-cols,
+  .lv-col {
+    display: contents;
+  }
+  .list-view {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 66px 10px 110px;
+  }
+  .lv-today {
+    order: 1;
+  }
+  .lv-weather {
+    order: 2;
+  }
+  .lv-todo {
+    order: 3;
+  }
+  .lv-shopping {
+    order: 4;
+  }
+  .lv-coming {
+    order: 5;
+  }
+  .lv-korean {
+    order: 6;
+  }
+  .lv-time {
+    font-size: 2.1rem;
+  }
+}

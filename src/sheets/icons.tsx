@@ -122,3 +122,26 @@ export function SkyIcon({ sky, size = 28, night = false }: { sky: Sky; size?: nu
     </svg>
   );
 }
+
+/** The plain list view (what the toggle switches to from the house). */
+export function ListIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg {...common} width={size} height={size}>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx={4.5} cy={6} r={1.2} fill="currentColor" stroke="none" />
+      <circle cx={4.5} cy={12} r={1.2} fill="currentColor" stroke="none" />
+      <circle cx={4.5} cy={18} r={1.2} fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** The house (what the toggle switches back to from the list). */
+export function HouseIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg {...common} width={size} height={size}>
+      <path d="M3.5 11L12 4l8.5 7" />
+      <path d="M5.5 9.5V20h13V9.5" />
+      <path d="M10 20v-5.5h4V20" />
+    </svg>
+  );
+}

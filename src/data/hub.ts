@@ -11,6 +11,8 @@ export interface DeviceConfig {
   pixelSize?: number;
   /** Korean word tags on the things in the flat (unset: off). */
   flatLabels?: boolean;
+  /** The house, or a plain list instead (unset: the house). */
+  view?: "house" | "list";
   /** The hub's address, for a device that isn't served by it (the Android app). */
   hub?: string;
   /** Given by the hub when this device paired. */
