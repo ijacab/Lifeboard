@@ -139,6 +139,8 @@ export interface Settings {
   flatLabels?: boolean;
   /** The flat drawn as a house, or a plain list of everything instead. This screen's own; unset: the house. */
   view?: "house" | "list";
+  /** Light or dark pages, or whichever the device itself is set to. This screen's own; unset: light. */
+  theme?: "light" | "dark" | "system";
 }
 
 /** A lamp the user switched by hand. It holds until the automatic state changes. */

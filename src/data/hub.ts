@@ -13,6 +13,8 @@ export interface DeviceConfig {
   flatLabels?: boolean;
   /** The house, or a plain list instead (unset: the house). */
   view?: "house" | "list";
+  /** Light or dark pages, or as the device is set (unset: light). */
+  theme?: "light" | "dark" | "system";
   /** The hub's address, for a device that isn't served by it (the Android app). */
   hub?: string;
   /** Given by the hub when this device paired. */

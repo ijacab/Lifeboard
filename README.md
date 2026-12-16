@@ -51,6 +51,8 @@ Drag the flat with a finger or the mouse to look round it, and pinch or scroll t
 
 Tap a section's title for its full screen: the 7-day forecast, the month calendar, or the Korean review. On a phone it's one column, with to-dos and shopping near the top; on a bigger screen it's two columns. The house button switches back, and so does `V` on a keyboard or **Settings → Look**. Each device remembers its own choice; everyone starts in the house, and the hallway display stays the house. `?view=list` or `?view=house` chooses for one visit.
 
+**Dark mode.** **Settings → Look → Theme** chooses Light, Dark or Match this device (it follows the phone's or computer's own dark setting). It changes the pages, cards, lists and top bar; the flat itself keeps the real time of day. Each device keeps its own choice.
+
 Where there's nothing to show, the card shows an icon rather than words: a tick when there's nothing to do, a calendar with a tick when nothing's planned, and a bag with a tick when nothing's on the shopping list.
 
 Add `?flat=full` to the address to see the flat with everything in it.

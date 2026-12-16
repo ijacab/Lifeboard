@@ -153,7 +153,7 @@ function SignedIn() {
         (m) => {
           setMe(m);
           // only a shared home has anyone to list
-          if (m.people > 1) void cloudApi.members(token).then((r) => setMembers(r.members), () => undefined);
+          if (m.people > 1) void cloudApi.members(token).then((r) => setMembers(Array.isArray(r?.members) ? r.members : []), () => undefined);
           else setMembers([]);
         },
         () => undefined,

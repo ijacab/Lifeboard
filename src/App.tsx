@@ -208,6 +208,13 @@ export function App() {
   // the house, or a plain list of everything (this screen's own choice; `?view=` for this visit)
   const [viewPreview, setViewPreview] = useState(VIEW_PREVIEW);
   const listView = (viewPreview ?? state.settings.view) === "list";
+  // light or dark pages: this screen's choice, or the device's own when it's set to match
+  const deviceDark = useMedia("(prefers-color-scheme: dark)");
+  const themeDark = state.settings.theme === "dark" || (state.settings.theme === "system" && deviceDark);
+  useEffect(() => {
+    document.documentElement.classList.toggle("theme-dark", themeDark);
+    document.documentElement.style.colorScheme = themeDark ? "dark" : "light";
+  }, [themeDark]);
   const toggleView = useCallback(() => {
     setViewPreview(undefined);
     dispatch({ type: "settings/set", patch: { view: listView ? "house" : "list" } });
@@ -448,7 +455,7 @@ export function App() {
 
   return (
     <div
-      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}${visiting && state.neighbourhood.flatId ? " has-gestures" : ""}${list ? " is-list" : ""}`}
+      className={`app${open || homeOpen || weekOpen ? " has-sheet" : ""}${showGlance ? " has-glance" : ""}${amb.dark > 0.45 ? " is-dark" : ""}${kiosk ? " is-kiosk" : ""}${kiosk && idle ? " is-idle" : ""}${lowPower ? " low-power" : ""}${visiting && state.neighbourhood.flatId ? " has-gestures" : ""}${list ? " is-list" : ""}${themeDark ? " theme-dark" : ""}`}
       style={{
         ["--sky-top" as string]: paint.top,
         ["--sky-bottom" as string]: paint.bottom,

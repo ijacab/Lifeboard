@@ -25,6 +25,10 @@ describe("the plain list view", () => {
     expect(DEVICE_SETTINGS).toContain("view");
   });
 
+  it("keeps the light or dark theme on this screen only", () => {
+    expect(DEVICE_SETTINGS).toContain("theme");
+  });
+
   it("can be chosen for one visit with ?view=", () => {
     expect(viewFromSearch("?view=list")).toBe("list");
     expect(viewFromSearch("?time=13:00&view=house")).toBe("house");

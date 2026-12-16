@@ -1738,7 +1738,9 @@ a {
   --chart-rain: #4a78b8;
 }
 
-.is-kiosk.is-dark .sheet {
+.is-kiosk.is-dark .sheet,
+.theme-dark .sheet,
+.theme-dark .list-view {
   --chart-temp: #d4822f;
   --chart-rain: #5f95e6;
 }
@@ -2110,8 +2112,9 @@ kbd {
   scrollbar-width: none;
 }
 
-/* after dark a pale card would glare in a dim hallway; it turns to dusk instead */
-.is-dark .glance {
+/* after dark a pale card would glare in a dim hallway; it turns to dusk instead (and in dark mode) */
+.is-dark .glance,
+.theme-dark .glance {
   --card: rgba(30, 28, 50, 0.8);
   --card-ink: #f3ecdf;
   --card-soft: #b9b0c4;
@@ -2860,7 +2863,9 @@ kbd {
 }
 
 /* the hallway display after dark: sheets turn to dusk too, so opening one doesn't light up the hall */
-.is-kiosk.is-dark .sheet {
+.is-kiosk.is-dark .sheet,
+.theme-dark .sheet,
+.theme-dark .list-view {
   --paper: #25223a;
   --paper-2: #322e4a;
   --line: #433e5c;
@@ -2881,49 +2886,90 @@ kbd {
 .is-kiosk.is-dark .sheet .watch-chip:not(.on),
 .is-kiosk.is-dark .sheet .repeat-panel,
 .is-kiosk.is-dark .sheet .shop-aisle select,
-.is-kiosk.is-dark .sheet .tick {
+.is-kiosk.is-dark .sheet .tick,
+.theme-dark .sheet input[type="text"],
+.theme-dark .list-view input[type="text"],
+.theme-dark .sheet input[type="email"],
+.theme-dark .list-view input[type="email"],
+.theme-dark .sheet input[type="password"],
+.theme-dark .list-view input[type="password"],
+.theme-dark .sheet input:not([type]),
+.theme-dark .list-view input:not([type]),
+.theme-dark .sheet input[type="date"],
+.theme-dark .list-view input[type="date"],
+.theme-dark .sheet .time-field-inputs,
+.theme-dark .list-view .time-field-inputs,
+.theme-dark .sheet .due-chip:not([aria-pressed="true"]),
+.theme-dark .list-view .due-chip:not([aria-pressed="true"]),
+.theme-dark .sheet .watch-chip:not(.on),
+.theme-dark .list-view .watch-chip:not(.on),
+.theme-dark .sheet .repeat-panel,
+.theme-dark .list-view .repeat-panel,
+.theme-dark .sheet .shop-aisle select,
+.theme-dark .list-view .shop-aisle select,
+.theme-dark .sheet .tick,
+.theme-dark .list-view .tick {
   background: #1c1a2e;
   color: var(--ink);
 }
 
-.is-kiosk.is-dark .sheet .btn {
+.is-kiosk.is-dark .sheet .btn,
+.theme-dark .sheet .btn,
+.theme-dark .list-view .btn {
   color: #25223a;
 }
 
-.is-kiosk.is-dark .sheet .btn.ghost {
+.is-kiosk.is-dark .sheet .btn.ghost,
+.theme-dark .sheet .btn.ghost,
+.theme-dark .list-view .btn.ghost {
   color: var(--ink);
 }
 
 .is-kiosk.is-dark .sheet .btn:disabled,
-.is-kiosk.is-dark .sheet .composer .btn.add:disabled {
+.is-kiosk.is-dark .sheet .composer .btn.add:disabled,
+.theme-dark .sheet .btn:disabled,
+.theme-dark .list-view .btn:disabled,
+.theme-dark .sheet .composer .btn.add:disabled,
+.theme-dark .list-view .composer .btn.add:disabled {
   background: #3a3654;
   color: #8f86a0;
 }
 
-.is-kiosk.is-dark .sheet .chip.warn {
+.is-kiosk.is-dark .sheet .chip.warn,
+.theme-dark .sheet .chip.warn,
+.theme-dark .list-view .chip.warn {
   background: rgba(232, 128, 112, 0.22);
   color: #f3b3a8;
 }
 
 .is-kiosk.is-dark .sheet .next-up,
-.is-kiosk.is-dark .sheet .notice {
+.is-kiosk.is-dark .sheet .notice,
+.theme-dark .sheet .next-up,
+.theme-dark .list-view .next-up,
+.theme-dark .sheet .notice,
+.theme-dark .list-view .notice {
   background: #2f3a40;
 }
 
-.is-kiosk.is-dark .sheet .sheet-head.is-scrolled {
+.is-kiosk.is-dark .sheet .sheet-head.is-scrolled,
+.theme-dark .sheet .sheet-head.is-scrolled,
+.theme-dark .list-view .sheet-head.is-scrolled {
   box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.6);
 }
 
-.is-kiosk.is-dark .room-nav {
+.is-kiosk.is-dark .room-nav,
+.theme-dark .room-nav {
   background: rgba(37, 34, 58, 0.86);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
-.is-kiosk.is-dark .room-nav button {
+.is-kiosk.is-dark .room-nav button,
+.theme-dark .room-nav button {
   color: #e6ddd0;
 }
 
-.is-kiosk.is-dark .room-nav button[aria-pressed="true"] {
+.is-kiosk.is-dark .room-nav button[aria-pressed="true"],
+.theme-dark .room-nav button[aria-pressed="true"] {
   background: #f3e6d0;
   color: #25223a;
 }
@@ -3218,11 +3264,15 @@ kbd {
   outline-offset: 1px;
 }
 
-.is-kiosk.is-dark .sheet .pair-code {
+.is-kiosk.is-dark .sheet .pair-code,
+.theme-dark .sheet .pair-code,
+.theme-dark .list-view .pair-code {
   background: rgb(255 255 255 / 0.06);
 }
 
-.is-kiosk.is-dark .sheet .pair-digits {
+.is-kiosk.is-dark .sheet .pair-digits,
+.theme-dark .sheet .pair-digits,
+.theme-dark .list-view .pair-digits {
   color: var(--paper);
 }
 
@@ -4314,11 +4364,15 @@ kbd {
   }
 }
 
-.is-kiosk.is-dark .sheet .watch-chip.on {
+.is-kiosk.is-dark .sheet .watch-chip.on,
+.theme-dark .sheet .watch-chip.on,
+.theme-dark .list-view .watch-chip.on {
   background: color-mix(in srgb, var(--honey) 28%, var(--paper-2));
 }
 
-.is-kiosk.is-dark .sheet .special-off {
+.is-kiosk.is-dark .sheet .special-off,
+.theme-dark .sheet .special-off,
+.theme-dark .list-view .special-off {
   color: var(--honey);
 }
 
@@ -5948,4 +6002,79 @@ kbd {
   .lv-time {
     font-size: 2.1rem;
   }
+}
+
+/* ---------- dark mode (Settings → Look → Theme): the pages and cards at dusk; the flat keeps the real time of day ---------- */
+html.theme-dark {
+  --paper: #25223a;
+  --paper-2: #1b1930;
+  --line: #433e5c;
+  --ink: #f1eadf;
+  --ink-soft: #b4abc2;
+  --plum: #f3e6d0;
+  color-scheme: dark;
+}
+.theme-dark .topbar,
+.theme-dark .room-nav,
+.theme-dark.low-power .room-nav,
+.theme-dark .visit-banner,
+.theme-dark .hood-nudge,
+.theme-dark .daycard,
+.theme-dark .week-card,
+.theme-dark .gesture-bar {
+  background: rgba(37, 34, 58, 0.9);
+  color: var(--ink);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+.theme-dark .room-nav button {
+  color: #e6ddd0;
+}
+.theme-dark .room-nav button[aria-pressed="true"] {
+  background: #f3e6d0;
+  color: #25223a;
+}
+.theme-dark input[type="text"],
+.theme-dark input[type="email"],
+.theme-dark input[type="password"],
+.theme-dark input[type="date"],
+.theme-dark input:not([type]),
+.theme-dark textarea,
+.theme-dark select,
+.theme-dark .tick,
+.theme-dark .due-chip:not([aria-pressed="true"]),
+.theme-dark .repeat-panel,
+.theme-dark .time-field-inputs,
+.theme-dark .pair-input,
+.theme-dark .watch-chip:not(.on) {
+  background: #1c1a2e;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.theme-dark .list-view {
+  --card: #25223a;
+  --card-ink: var(--ink);
+  --card-soft: var(--ink-soft);
+  --card-well: rgba(255, 255, 255, 0.07);
+  --card-rule: rgba(255, 255, 255, 0.08);
+}
+.app.is-list.theme-dark {
+  background: var(--paper-2);
+}
+.theme-dark .lv-more {
+  color: #f3c98a;
+}
+.theme-dark .view-pill {
+  background: #322e4a;
+  color: var(--ink);
+}
+.theme-dark .sheet {
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.theme-dark .voice .btn {
+  color: #25223a;
+}
+
+.theme-dark .voice-said.is-miss {
+  color: #f0a08c;
 }

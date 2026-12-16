@@ -12,10 +12,27 @@ export function DisplaySettings() {
   const seasonal = settings.seasonal !== false;
   const size = pixelSizeOf(settings.pixelSize);
   const list = settings.view === "list";
+  const theme = settings.theme ?? "light";
   return (
     <>
       <section className="group">
         <h3>Look</h3>
+        <fieldset className="segmented">
+          <legend>Theme</legend>
+          {(
+            [
+              ["light", "Light"],
+              ["dark", "Dark"],
+              ["system", "Match this device"],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v}>
+              <input type="radio" name="theme" checked={theme === v} onChange={() => dispatch({ type: "settings/set", patch: { theme: v } })} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="muted small">The pages, cards and lists; the flat keeps the real time of day. Just for this screen.</p>
         <ul className="switches">
           <li>
             <span>A plain list instead of the flat</span>
