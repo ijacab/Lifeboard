@@ -131,3 +131,23 @@ describe("as speech-to-text writes it", () => {
     expect(p("go to the night market")).toEqual({ kind: "task", title: "Go to the night market" });
   });
 });
+
+describe("saying it's a to-do", () => {
+  // speech-to-text writes "to-do"; the words asking for it never end up in the title
+  it.each([
+    ["Add a to-do to go to Chemist Warehouse at lunch tomorrow.", "Go to Chemist Warehouse at lunch"],
+    ["Add to-do go to Chemist Warehouse at lunch tomorrow", "Go to Chemist Warehouse at lunch"],
+    ["add a to do to go to Chemist Warehouse at lunch tomorrow", "Go to Chemist Warehouse at lunch"],
+  ])("%s", (said, title) => {
+    expect(p(said)).toEqual({ kind: "task", title, due: "2026-12-10" });
+  });
+
+  it.each([
+    ["Add a to-do item to buy a present", "Buy a present"],
+    ["Add to my to-do list call Mum", "Call Mum"],
+    ["Add a reminder to call the bank", "Call the bank"],
+    ["New to-do: book the car service", "Book the car service"],
+  ])("%s", (said, title) => {
+    expect(p(said)).toMatchObject({ kind: "task", title });
+  });
+});

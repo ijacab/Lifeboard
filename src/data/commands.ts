@@ -52,6 +52,8 @@ function asHeard(text: string): string {
       // "three pm", "at three", "three o'clock" → digits
       .replace(new RegExp(`\\b${HOUR_RE}(?=[ap]m\\b| o'clock\\b)`, "g"), (w) => String(HOURS.indexOf(w) + 1))
       .replace(new RegExp(`\\bat ${HOUR_RE}\\b(?! (?:of|days?|weeks?|months?|hours?|minutes?)\\b)`, "g"), (_, w: string) => `at ${HOURS.indexOf(w) + 1}`)
+      // "to-do", "to-dos": speech-to-text's spelling of "todo"
+      .replace(/\bto-dos?\b/g, "todo")
       // "u v", "u.v"
       .replace(/\bu\.? ?v\b/g, "uv")
   );
@@ -253,7 +255,7 @@ export function parseCommand(said: string, now: Date): Command {
 
   // a task or a plan, with its day, time and repeat
   const s = { text };
-  const forceTask = take(s, /^(?:remind me to|remind me|i need to|i have to|i've got to|i must|don't forget to|todo|to do|add (?:a )?(?:task|to ?do)(?: to)?|new (?:task|to ?do)|task)\b:? ?/);
+  const forceTask = take(s, /^(?:remind me to|remind me|i need to|i have to|i've got to|i must|don't forget to|add (?:an? )?(?:new )?(?:task|to ?do|reminder)(?: item)?(?: (?:to|for|that))?|add (?:to|on|onto) (?:my |the )?(?:to ?do(?: list)?|tasks?(?: list)?)|new (?:task|to ?do|reminder)(?: item)?(?: to)?|todo|to do|task|reminder(?: to)?)\b:? ?/);
   const forceEvent = take(s, /^(?:add (?:an? )?(?:event|appointment|plan)(?: for)?|new (?:event|appointment)|schedule|book in|put in the calendar)\b:? ?/);
   const added = take(s, /^(?:add|create) /);
   take(s, / (?:to|on|in|onto) (?:my |the )?(?:to ?do(?: list)?|list|tasks|calendar|diary|schedule)\b/);
